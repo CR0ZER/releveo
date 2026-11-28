@@ -17,7 +17,7 @@
 
 ---
 
-## Étape 0 — Préparer ton PC (à faire par toi, ~30 min)
+## Étape 0 — Préparer ton PC ✅ fait
 
 Constaté sur ta machine : Git ✅, WebView2 ✅ (v158), **Rust ❌, Node.js ❌, outils de compilation C++ ❌**.
 
@@ -44,7 +44,7 @@ En parallèle : fais une **copie de ton fichier HomeBank `.xhb`** (il servira à
 
 ---
 
-## Étape 1 — Fondations · branche `feat/squelette`
+## Étape 1 — Fondations · branche `feat/squelette` ✅ terminée (PR #1, #2)
 
 **But** : une app qui démarre, propre, avec toute l'architecture en place.
 
@@ -84,30 +84,30 @@ Séparer le cœur Rust de la coquille Tauri permet de tester toute la logique sa
 | CI | GitHub Actions sur Windows |
 
 ### Livrables
-- [ ] Projet Tauri + React initialisé, qui démarre
-- [ ] Les 3 crates Rust créés et branchés
-- [ ] Base SQLite créée automatiquement dans `%APPDATA%\com.releveo.desktop\releveo.db`, migrations en place
-- [ ] Bindings TypeScript générés automatiquement
-- [ ] **Coquille visuelle** : barre latérale (comptes), zone principale, barre de titre, thème clair/sombre, palette de commandes `Ctrl+K`
-- [ ] Charte visuelle de base : couleurs, typographie, espacements, couleurs dépense/revenu
-- [ ] `.gitignore` qui protège les données financières
-- [ ] CI GitHub : lint + tests + build
-- [ ] README : comment lancer le projet
+- [x] Projet Tauri + React initialisé, qui démarre
+- [x] Les 3 crates Rust créés et branchés
+- [x] Base SQLite créée automatiquement dans `%APPDATA%\com.releveo.desktop\releveo.db`, migrations en place
+- [x] Bindings TypeScript générés automatiquement
+- [x] **Coquille visuelle** : barre latérale (comptes), zone principale, barre de titre, thème clair/sombre, palette de commandes `Ctrl+K`
+- [x] Charte visuelle de base : couleurs, typographie, espacements, couleurs dépense/revenu
+- [x] `.gitignore` qui protège les données financières
+- [x] CI GitHub : lint + tests + build
+- [x] README : comment lancer le projet
 
 **Présentation** : je te montre l'app vide qui démarre et le thème. Tu valides le style avant qu'on construise dessus.
 
 ---
 
-## Étape 2 — Modèle de données + import HomeBank · `feat/modele-donnees`, puis `feat/import-xhb`
+## Étape 2 — Modèle de données + import HomeBank · `feat/modele-donnees`, puis `feat/import-xhb` ✅ terminée (PR #3, #4 ; soldes vérifiés identiques à HomeBank)
 
 **But** : tes vraies données dans Releveo, avec des soldes **identiques au centime** à ceux de HomeBank.
 
-- [ ] Schéma complet de la base : portefeuille, devises, comptes, tiers, catégories (2 niveaux), tags, opérations, ventilations, virements liés, modèles et planifications, règles d'affectation, budget, filtres favoris
-- [ ] Champs prévus dès maintenant pour l'IA : **libellé brut conservé**, **origine de la catégorie** (manuelle, règle, IA) et sa confiance
-- [ ] Calcul des **4 soldes** (rapproché, pointé, aujourd'hui, futur), testé automatiquement
-- [ ] **Lecteur `.xhb`** : analyse de la structure à partir de ton fichier, puis import complet
-- [ ] **Rapport de vérification** après import : nombre d'éléments importés et soldes par compte, à comparer avec HomeBank
-- [ ] Tests avec un `.xhb` fictif (le fichier d'exemple de HomeBank ou un fichier généré)
+- [x] Schéma complet de la base : portefeuille, devises, comptes, tiers, catégories (2 niveaux), tags, opérations, ventilations, virements liés, modèles et planifications, règles d'affectation, budget, filtres favoris
+- [x] Champs prévus dès maintenant pour l'IA : **libellé brut conservé**, **origine de la catégorie** (manuelle, règle, IA) et sa confiance
+- [x] Calcul des **4 soldes** (rapproché, pointé, aujourd'hui, futur), testé automatiquement
+- [x] **Lecteur `.xhb`** : analyse de la structure à partir de ton fichier, puis import complet
+- [x] **Rapport de vérification** après import : nombre d'éléments importés et soldes par compte, à comparer avec HomeBank
+- [x] Tests avec un `.xhb` fictif (le fichier d'exemple de HomeBank ou un fichier généré)
 
 **Présentation** : on compare ensemble les soldes de chaque compte entre HomeBank et Releveo.
 
