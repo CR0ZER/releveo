@@ -9,9 +9,57 @@ import type { InvokeOptions } from "@tauri-apps/api/core";
 /** Commands */
 export const commands = {
 	appInfo: (options?: InvokeOptions) => __TAURI_INVOKE<AppInfo_Serialize>("app_info", undefined, options),
+	/**  Nombre d'éléments du portefeuille (vide = rien d'importé encore). */
+	walletStats: (options?: InvokeOptions) => __TAURI_INVOKE<WalletStats_Serialize>("wallet_stats", undefined, options),
+	/**  Les comptes et leurs 4 soldes à la date du jour. */
+	accounts: (options?: InvokeOptions) => __TAURI_INVOKE<AccountSummary_Serialize[]>("accounts", undefined, options),
+	/**
+	 *  Les mois qui contiennent des opérations, du plus ancien au plus récent.
+	 *  `account_id` absent : tous les comptes suivis.
+	 */
+	months: (accountId: number | null, options?: InvokeOptions) => __TAURI_INVOKE<MonthSummary[]>("months", { accountId }, options),
+	/**  Le détail d'un mois (`AAAA-MM`) : résumé, registre, dépenses par catégorie. */
+	monthDetail: (month: string, accountId: number | null, options?: InvokeOptions) => __TAURI_INVOKE<MonthDetail_Serialize>("month_detail", { month, accountId }, options),
 };
 
 /* Types */
+/**  Un compte et ses 4 soldes. */
+export type AccountSummary = AccountSummary_Serialize | AccountSummary_Deserialize;
+
+/**  Un compte et ses 4 soldes. */
+export type AccountSummary_Deserialize = {
+	id: number,
+	name: string,
+	kind: string,
+	groupName?: string | null,
+	currency: string,
+	closed: boolean,
+	position: number,
+	balanceReconciled: number,
+	balanceCleared: number,
+	balanceToday: number,
+	balanceFuture: number,
+	overdraftLimit?: number | null,
+	lastReconciledOn?: string | null,
+};
+
+/**  Un compte et ses 4 soldes. */
+export type AccountSummary_Serialize = {
+	id: number,
+	name: string,
+	kind: string,
+	groupName: string | null,
+	currency: string,
+	closed: boolean,
+	position: number,
+	balanceReconciled: number,
+	balanceCleared: number,
+	balanceToday: number,
+	balanceFuture: number,
+	overdraftLimit: number | null,
+	lastReconciledOn: string | null,
+};
+
 /**  Informations générales sur l'application et sa base de données. */
 export type AppInfo = AppInfo_Serialize | AppInfo_Deserialize;
 
@@ -31,7 +79,140 @@ export type AppInfo_Serialize = {
 	dbCreatedAt: string,
 };
 
+/**  Dépenses d'une catégorie principale sur un mois, et sa moyenne. */
+export type CategorySpendingRow = CategorySpendingRow_Serialize | CategorySpendingRow_Deserialize;
+
+/**  Dépenses d'une catégorie principale sur un mois, et sa moyenne. */
+export type CategorySpendingRow_Deserialize = {
+	categoryId?: number | null,
+	/**  Nom de la catégorie principale ; `None` = sans catégorie. */
+	name?: string | null,
+	spent: number,
+	average: number,
+};
+
+/**  Dépenses d'une catégorie principale sur un mois, et sa moyenne. */
+export type CategorySpendingRow_Serialize = {
+	categoryId: number | null,
+	/**  Nom de la catégorie principale ; `None` = sans catégorie. */
+	name: string | null,
+	spent: number,
+	average: number,
+};
+
 /**  Erreur renvoyée à l'interface : un message lisible. */
 export type CommandError = {
 	message: string,
+};
+
+/**  Le détail d'un mois. */
+export type MonthDetail = MonthDetail_Serialize | MonthDetail_Deserialize;
+
+/**  Le détail d'un mois. */
+export type MonthDetail_Deserialize = {
+	summary: MonthSummary,
+	transactions: TransactionRow_Deserialize[],
+	categories: CategorySpendingRow_Deserialize[],
+	toCategorize: number,
+	toCheck: number,
+};
+
+/**  Le détail d'un mois. */
+export type MonthDetail_Serialize = {
+	summary: MonthSummary,
+	transactions: TransactionRow_Serialize[],
+	categories: CategorySpendingRow_Serialize[],
+	toCategorize: number,
+	toCheck: number,
+};
+
+export type MonthStateDto = "reconciled" | "in_progress" | "empty";
+
+/**  Résumé d'un mois pour la frise. */
+export type MonthSummary = {
+	/**  `AAAA-MM` */
+	month: string,
+	income: number,
+	expense: number,
+	net: number,
+	count: number,
+	state: MonthStateDto,
+};
+
+/**  Une ligne du registre. */
+export type TransactionRow = TransactionRow_Serialize | TransactionRow_Deserialize;
+
+/**  Une ligne du registre. */
+export type TransactionRow_Deserialize = {
+	id: number,
+	accountId: number,
+	accountName: string,
+	date: string,
+	amount: number,
+	status: string,
+	pending: boolean,
+	payment: string,
+	number?: string | null,
+	payee?: string | null,
+	/**  « Catégorie » ou « Catégorie:Sous-catégorie » ; `None` si ventilée ou sans catégorie. */
+	category?: string | null,
+	memo?: string | null,
+	flag?: string | null,
+	isTransfer: boolean,
+	/**  Nombre de lignes de ventilation (0 = pas ventilée). */
+	splitCount: number,
+	/**  Solde du compte après cette opération (dans l'ordre du registre). */
+	runningBalance: number,
+};
+
+/**  Une ligne du registre. */
+export type TransactionRow_Serialize = {
+	id: number,
+	accountId: number,
+	accountName: string,
+	date: string,
+	amount: number,
+	status: string,
+	pending: boolean,
+	payment: string,
+	number: string | null,
+	payee: string | null,
+	/**  « Catégorie » ou « Catégorie:Sous-catégorie » ; `None` si ventilée ou sans catégorie. */
+	category: string | null,
+	memo: string | null,
+	flag: string | null,
+	isTransfer: boolean,
+	/**  Nombre de lignes de ventilation (0 = pas ventilée). */
+	splitCount: number,
+	/**  Solde du compte après cette opération (dans l'ordre du registre). */
+	runningBalance: number,
+};
+
+/**  Nombre d'éléments par type, pour le rapport d'import et les réglages. */
+export type WalletStats = WalletStats_Serialize | WalletStats_Deserialize;
+
+/**  Nombre d'éléments par type, pour le rapport d'import et les réglages. */
+export type WalletStats_Deserialize = {
+	accounts: number,
+	transactions: number,
+	categories: number,
+	payees: number,
+	tags: number,
+	templates: number,
+	rules: number,
+	firstDate?: string | null,
+	lastDate?: string | null,
+};
+
+/**  Nombre d'éléments par type, pour le rapport d'import et les réglages. */
+export type WalletStats_Serialize = {
+	accounts: number,
+	transactions: number,
+	categories: number,
+	payees: number,
+	tags: number,
+	templates: number,
+	rules: number,
+	firstDate: string | null,
+	lastDate: string | null,
 };

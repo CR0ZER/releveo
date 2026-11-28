@@ -1,0 +1,289 @@
+use chrono::NaiveDate;
+use releveo_core::Money;
+use releveo_core::model::{
+    AccountKind, CategoryKind, Id, Payment, StatementSource, Status, YearMonth,
+};
+
+use super::*;
+
+fn d(m: u32, day: u32) -> NaiveDate {
+    NaiveDate::from_ymd_opt(2026, m, day).unwrap()
+}
+
+fn ym(m: u32) -> YearMonth {
+    YearMonth::new(2026, m).unwrap()
+}
+
+fn account(currency_id: Id, name: &str, initial: i64) -> NewAccount {
+    NewAccount {
+        name: name.into(),
+        kind: AccountKind::Bank,
+        group_name: None,
+        institution: None,
+        number: None,
+        currency_id,
+        initial_balance: Money::from_cents(initial),
+        overdraft_limit: None,
+        max_balance: None,
+        closed: false,
+        exclude_summary: false,
+        exclude_budget: false,
+        exclude_reports: false,
+        last_reconciled_on: None,
+        website: None,
+        notes: None,
+        position: 0,
+        external_id: None,
+    }
+}
+
+fn txn(account_id: Id, date: NaiveDate, cents: i64, status: Status) -> NewTransaction {
+    NewTransaction {
+        account_id,
+        date,
+        amount: Money::from_cents(cents),
+        status,
+        pending: false,
+        payment: Payment::None,
+        number: None,
+        payee_id: None,
+        category_id: None,
+        memo: None,
+        raw_label: None,
+        flag: None,
+        bank_ref: None,
+        external_id: None,
+        splits: Vec::new(),
+        tag_ids: Vec::new(),
+    }
+}
+
+fn category(name: &str, parent: Option<Id>, kind: CategoryKind) -> NewCategory {
+    NewCategory {
+        parent_id: parent,
+        name: name.into(),
+        kind,
+        hidden: false,
+        budget_forced: false,
+        external_id: None,
+    }
+}
+
+/// Portefeuille de test : un compte courant et un livret, un virement entre
+/// les deux, une ventilation, un salaire, une opération annulée.
+struct Fixture {
+    db: Database,
+    courant: Id,
+    livret: Id,
+    alimentation: Id,
+}
+
+fn fixture() -> Fixture {
+    let mut db = Database::open_in_memory().unwrap();
+    let ids = db
+        .write(|w| {
+            let eur = w.insert_currency(&NewCurrency {
+                iso_code: "EUR".into(),
+                name: "Euro".into(),
+                symbol: "€".into(),
+                rate: 1.0,
+                frac_digits: 2,
+                is_base: true,
+                ..Default::default()
+            })?;
+            let courant = w.insert_account(&account(eur, "Courant", 100_000))?;
+            let livret = w.insert_account(&account(eur, "Livret", 500_000))?;
+            let alimentation =
+                w.insert_category(&category("Alimentation", None, CategoryKind::Expense))?;
+            let courses = w.insert_category(&category(
+                "Courses",
+                Some(alimentation),
+                CategoryKind::Expense,
+            ))?;
+            let logement = w.insert_category(&category("Logement", None, CategoryKind::Expense))?;
+            let salaire = w.insert_category(&category("Salaire", None, CategoryKind::Income))?;
+            let payee = w.insert_payee(&NewPayee {
+                name: "Supermarché".into(),
+                ..Default::default()
+            })?;
+
+            // Octobre : courses rapprochées.
+            let mut t = txn(courant, d(10, 10), -9_000, Status::Reconciled);
+            t.category_id = Some(courses);
+            w.insert_transaction(&t)?;
+
+            // Novembre.
+            let mut t = txn(courant, d(11, 1), 245_000, Status::Reconciled);
+            t.category_id = Some(salaire);
+            w.insert_transaction(&t)?;
+            let mut t = txn(courant, d(11, 2), -78_000, Status::Cleared);
+            t.category_id = Some(logement);
+            w.insert_transaction(&t)?;
+            let mut t = txn(courant, d(11, 4), -10_000, Status::None);
+            t.payee_id = Some(payee);
+            t.splits = vec![
+                NewSplit {
+                    category_id: Some(courses),
+                    amount: Money::from_cents(-6_000),
+                    memo: None,
+                },
+                NewSplit {
+                    category_id: Some(logement),
+                    amount: Money::from_cents(-4_000),
+                    memo: Some("ampoules".into()),
+                },
+            ];
+            w.insert_transaction(&t)?;
+            w.insert_transaction(&txn(courant, d(11, 6), -999, Status::Void))?;
+            let a = w.insert_transaction(&txn(courant, d(11, 20), -20_000, Status::None))?;
+            let b = w.insert_transaction(&txn(livret, d(11, 20), 20_000, Status::None))?;
+            w.link_transfer(a, b)?;
+            w.upsert_statement(courant, ym(11), StatementSource::HomeBank, false, None)?;
+            Ok((courant, livret, alimentation))
+        })
+        .unwrap();
+    Fixture {
+        db,
+        courant: ids.0,
+        livret: ids.1,
+        alimentation: ids.2,
+    }
+}
+
+#[test]
+fn les_migrations_sont_valides() {
+    assert!(MIGRATIONS.validate().is_ok());
+}
+
+#[test]
+fn base_en_memoire_a_jour() {
+    let db = Database::open_in_memory().unwrap();
+    assert_eq!(db.schema_version().unwrap(), 2);
+    assert!(db.created_at().unwrap().ends_with('Z'));
+    assert!(db.is_empty().unwrap());
+}
+
+#[test]
+fn cree_le_fichier_et_ses_dossiers_puis_le_rouvre() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("sous-dossier").join("releveo.db");
+
+    let created_at = {
+        let db = Database::open(&path).unwrap();
+        assert_eq!(db.path(), Some(path.as_path()));
+        db.created_at().unwrap()
+    };
+    assert!(path.exists());
+
+    let db = Database::open(&path).unwrap();
+    assert_eq!(db.schema_version().unwrap(), 2);
+    assert_eq!(db.created_at().unwrap(), created_at);
+}
+
+#[test]
+fn une_ecriture_qui_echoue_n_ecrit_rien() {
+    let mut db = Database::open_in_memory().unwrap();
+    let result: Result<()> = db.write(|w| {
+        w.insert_tag("vacances", None)?;
+        Err(DbError::Invalid("échec volontaire".into()))
+    });
+    assert!(result.is_err());
+    assert_eq!(db.stats().unwrap().tags, 0);
+}
+
+#[test]
+fn les_contraintes_refusent_les_valeurs_invalides() {
+    let mut db = Database::open_in_memory().unwrap();
+    let result = db.write(|w| {
+        // Compte sans devise existante : clé étrangère violée.
+        w.insert_account(&account(999, "Orphelin", 0))
+    });
+    assert!(result.is_err());
+}
+
+#[test]
+fn soldes_des_comptes() {
+    let f = fixture();
+    let accounts = f.db.accounts(d(11, 15)).unwrap();
+    let courant = accounts.iter().find(|a| a.id == f.courant).unwrap();
+    // 100 000 − 9 000 + 245 000 − 78 000 − 10 000 (annulée exclue)
+    assert_eq!(courant.balance_today, 248_000);
+    // + virement du 20 novembre
+    assert_eq!(courant.balance_future, 228_000);
+    assert_eq!(courant.balance_reconciled, 100_000 - 9_000 + 245_000);
+    assert_eq!(courant.balance_cleared, 100_000 - 9_000 + 245_000 - 78_000);
+    assert_eq!(courant.currency, "EUR");
+
+    let livret = accounts.iter().find(|a| a.id == f.livret).unwrap();
+    assert_eq!(livret.balance_future, 520_000);
+}
+
+#[test]
+fn mois_tous_comptes_et_par_compte() {
+    let f = fixture();
+    let all = f.db.months(None).unwrap();
+    assert_eq!(
+        all.iter().map(|m| m.month.as_str()).collect::<Vec<_>>(),
+        ["2026-10", "2026-11"]
+    );
+    let nov = &all[1];
+    // Le virement interne n'est ni une entrée ni une sortie.
+    assert_eq!(nov.income, 245_000);
+    assert_eq!(nov.expense, 88_000);
+    assert_eq!(nov.net, 157_000);
+    assert_eq!(nov.state, MonthStateDto::InProgress);
+    assert_eq!(all[0].state, MonthStateDto::Reconciled);
+
+    let livret = f.db.months(Some(f.livret)).unwrap();
+    assert_eq!(livret.len(), 1);
+    assert_eq!(livret[0].income, 0);
+}
+
+#[test]
+fn detail_d_un_mois() {
+    let f = fixture();
+    let detail = f.db.month_detail(ym(11), Some(f.courant)).unwrap();
+    let t = &detail.transactions;
+    assert_eq!(t.len(), 5, "toutes les opérations, annulée comprise");
+    // Du plus récent au plus ancien.
+    assert_eq!(t[0].date, "2026-11-20");
+    assert!(t[0].is_transfer);
+    // Solde courant après chaque opération ; l'annulée ne le change pas.
+    assert_eq!(t[0].running_balance, 228_000);
+    assert_eq!(t[1].status, "void");
+    assert_eq!(t[1].running_balance, 248_000);
+    let split = t.iter().find(|x| x.split_count == 2).unwrap();
+    assert_eq!(split.payee.as_deref(), Some("Supermarché"));
+    assert_eq!(split.category, None);
+
+    // Ventilation et virement n'ont pas à être catégorisés ; l'opération
+    // annulée non plus.
+    assert_eq!(detail.to_categorize, 0);
+    // La ventilation et le virement ; pas l'opération annulée.
+    assert_eq!(detail.to_check, 2);
+
+    // Dépenses par catégorie principale, ventilation comprise.
+    let alim = detail
+        .categories
+        .iter()
+        .find(|c| c.category_id == Some(f.alimentation))
+        .unwrap();
+    assert_eq!(alim.name.as_deref(), Some("Alimentation"));
+    assert_eq!(alim.spent, 6_000);
+    // Octobre : 9 000 sur 12 mois de référence.
+    assert_eq!(alim.average, 750);
+    assert_eq!(detail.categories[0].name.as_deref(), Some("Logement"));
+    assert_eq!(detail.categories[0].spent, 82_000);
+}
+
+#[test]
+fn statistiques() {
+    let f = fixture();
+    let s = f.db.stats().unwrap();
+    assert_eq!(s.accounts, 2);
+    assert_eq!(s.transactions, 7);
+    assert_eq!(s.categories, 4);
+    assert_eq!(s.payees, 1);
+    assert_eq!(s.first_date.as_deref(), Some("2026-10-10"));
+    assert_eq!(s.last_date.as_deref(), Some("2026-11-20"));
+}
