@@ -51,8 +51,15 @@ npm install          # dépendances de l'interface
 npm run app          # lance l'application en mode développement
 npm run check        # interface : types, lint, format, tests
 cargo test           # Rust : tests (régénère aussi src/lib/bindings.ts)
+npm run verify       # tout vérifier (interface + Rust + bindings)
 npx tauri build      # installeur Windows dans target/release/bundle/
 ```
+
+### Vérification avant chaque push
+
+`npm install` active un hook git (`.githooks/pre-push`) qui lance `npm run verify` avant chaque `git push` : types, lint, format et tests de l'interface, format, clippy et tests Rust, bindings à jour. Si une étape échoue, le push est annulé.
+
+Cette vérification locale remplace la CI GitHub, qui ne se lance que manuellement (quota gratuit de GitHub Actions épuisé). En cas d'urgence : `git push --no-verify`.
 
 ### Données
 
@@ -62,7 +69,7 @@ Aucune donnée financière réelle ne doit entrer dans le dépôt : le `.gitigno
 
 ### Méthode de travail
 
-Une branche par fonctionnalité, une Pull Request, la CI au vert, puis merge dans `main` après validation. `main` n'est jamais cassée.
+Une branche par fonctionnalité, une Pull Request, la vérification locale au vert, puis merge dans `main` après validation. `main` n'est jamais cassée.
 
 ## Licence
 

@@ -12,7 +12,7 @@
 - À la fin de chaque fonctionnalité, je te **présente** le résultat : ce qui a été fait, captures ou démo, tests passés. Une Pull Request GitHub est possible si tu veux relire le code.
 - **Tu valides, puis je merge** dans `main`. Sans validation, pas de merge.
 - La documentation et les petites corrections vont directement sur `main`.
-- La **logique métier est testée automatiquement** (soldes, imports, récurrences, règles…). Une intégration continue GitHub vérifie chaque branche : formatage, lint, tests, build Windows.
+- La **logique métier est testée automatiquement** (soldes, imports, récurrences, règles…). Avant chaque push, une vérification locale automatique (`npm run verify`) contrôle formatage, lint et tests ; la CI GitHub ne se lance qu'à la main, faute de quota gratuit.
 - **Aucune donnée financière réelle dans le dépôt** : `*.xhb`, `*.db`, `*.ofx`, `*.qif` et `*.csv` bancaires sont ignorés par git. Les tests utilisent des données fictives.
 
 ---
