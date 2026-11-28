@@ -1,7 +1,7 @@
 # Plan de travail — Releveo
 
 > Application de bureau Windows de gestion de comptes personnels, qui remplace HomeBank.
-> Documents liés : [HOMEBANK_FEATURES.md](HOMEBANK_FEATURES.md) (inventaire des fonctionnalités) · [IA_LOCALE.md](IA_LOCALE.md) (IA locale).
+> Documents liés : [HOMEBANK_FEATURES.md](HOMEBANK_FEATURES.md) (inventaire des fonctionnalités) · [IA_LOCALE.md](IA_LOCALE.md) (IA locale) · [CHARTE.md](CHARTE.md) (charte graphique).
 > Rédigé le 28/11/2026.
 
 ---
@@ -35,6 +35,8 @@ winget install OpenJS.NodeJS.LTS
 ```powershell
 winget install GitHub.cli
 ```
+
+⚠️ **Smart App Control** (Windows 11) doit être **désactivé** : il bloque tous les petits programmes que cargo compile pendant le build (erreur `os error 4551`). Réglage : *Sécurité Windows → Contrôle des applications et du navigateur → Paramètres de Smart App Control*.
 
 Ensuite, **redémarre le PC** pour que les chemins soient pris en compte. Je vérifierai moi-même que tout répond (`rustc`, `cargo`, `node`, `npm`) avant de commencer.
 
@@ -84,7 +86,7 @@ Séparer le cœur Rust de la coquille Tauri permet de tester toute la logique sa
 ### Livrables
 - [ ] Projet Tauri + React initialisé, qui démarre
 - [ ] Les 3 crates Rust créés et branchés
-- [ ] Base SQLite créée automatiquement dans `%APPDATA%\Releveo\`, migrations en place
+- [ ] Base SQLite créée automatiquement dans `%APPDATA%\com.releveo.app\releveo.db`, migrations en place
 - [ ] Bindings TypeScript générés automatiquement
 - [ ] **Coquille visuelle** : barre latérale (comptes), zone principale, barre de titre, thème clair/sombre, palette de commandes `Ctrl+K`
 - [ ] Charte visuelle de base : couleurs, typographie, espacements, couleurs dépense/revenu

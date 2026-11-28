@@ -1,0 +1,70 @@
+import { useNavigate } from "@tanstack/react-router";
+import { Monitor, Moon, Sun } from "lucide-react";
+import {
+  CommandDialog,
+  CommandEmpty,
+  CommandGroup,
+  CommandInput,
+  CommandItem,
+  CommandList,
+  CommandSeparator,
+} from "@/components/ui/command";
+import { type Theme, useTheme } from "@/hooks/use-theme";
+import { MAIN_NAV, SETTINGS_NAV } from "@/routes/nav";
+
+const THEMES: { value: Theme; label: string; icon: typeof Sun }[] = [
+  { value: "light", label: "Thème clair", icon: Sun },
+  { value: "dark", label: "Thème sombre", icon: Moon },
+  { value: "system", label: "Thème comme Windows", icon: Monitor },
+];
+
+export function CommandPalette({
+  open,
+  onOpenChange,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+}) {
+  const navigate = useNavigate();
+  const { setTheme } = useTheme();
+
+  const run = (action: () => void) => {
+    onOpenChange(false);
+    action();
+  };
+
+  return (
+    <CommandDialog
+      open={open}
+      onOpenChange={onOpenChange}
+      title="Palette de commandes"
+      description="Aller à une page ou lancer une action"
+    >
+      <CommandInput placeholder="Aller à… ou lancer une action" />
+      <CommandList>
+        <CommandEmpty>Aucun résultat.</CommandEmpty>
+        <CommandGroup heading="Aller à">
+          {[...MAIN_NAV, SETTINGS_NAV].map((item) => (
+            <CommandItem
+              key={item.to}
+              keywords={item.keywords}
+              onSelect={() => run(() => navigate({ to: item.to }))}
+            >
+              <item.icon />
+              {item.label}
+            </CommandItem>
+          ))}
+        </CommandGroup>
+        <CommandSeparator />
+        <CommandGroup heading="Apparence">
+          {THEMES.map((t) => (
+            <CommandItem key={t.value} onSelect={() => run(() => setTheme(t.value))}>
+              <t.icon />
+              {t.label}
+            </CommandItem>
+          ))}
+        </CommandGroup>
+      </CommandList>
+    </CommandDialog>
+  );
+}

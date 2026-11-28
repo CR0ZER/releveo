@@ -1,0 +1,54 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verifier:
+    name: Lint, tests et build (Windows)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: lts/*
+          cache: npm
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Dépendances npm
+        run: npm ci
+
+      - name: Interface — types, lint, format, tests
+        run: npm run check
+
+      - name: Rust — format
+        run: cargo fmt --all --check
+
+      - name: Rust — clippy
+        run: cargo clippy --workspace --all-targets -- -D warnings
+
+      - name: Rust — tests (régénère aussi les bindings TypeScript)
+        run: cargo test --workspace
+
+      - name: Bindings TypeScript à jour
+        shell: bash
+        run: |
+          if ! git diff --exit-code -- src/lib/bindings.ts; then
+            echo "::error::src/lib/bindings.ts n'est pas à jour : lance 'cargo test -p releveo' et commite le fichier."
+            exit 1
+          fi
+
+      - name: Build de l'application
+        run: npx tauri build --no-bundle

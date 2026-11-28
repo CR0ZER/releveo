@@ -1,0 +1,72 @@
+//! Coquille Tauri de Releveo : ouvre la fenêtre, la base de données, et expose
+//! à l'interface les commandes du cœur Rust.
+//!
+//! Les types TypeScript de ces commandes sont **générés** dans
+//! `src/lib/bindings.ts` (tauri-specta) : l'interface ne peut pas se désynchroniser
+//! du Rust.
+
+mod commands;
+
+use std::sync::Mutex;
+
+use releveo_db::Database;
+use tauri::Manager;
+use tauri_specta::{Builder, collect_commands};
+
+/// Nom du fichier de la base, dans le dossier de données de l'application
+/// (`%APPDATA%\com.releveo.app\` sous Windows).
+const DB_FILE_NAME: &str = "releveo.db";
+
+/// État partagé entre les commandes.
+pub struct AppState {
+    pub db: Mutex<Database>,
+}
+
+/// Liste des commandes exposées à l'interface.
+pub fn specta_builder() -> Builder<tauri::Wry> {
+    Builder::<tauri::Wry>::new().commands(collect_commands![commands::app_info])
+}
+
+/// Écrit les types TypeScript des commandes dans `src/lib/bindings.ts`.
+pub fn export_bindings(builder: &Builder<tauri::Wry>) {
+    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../src/lib/bindings.ts");
+    builder
+        .export(
+            specta_typescript::Typescript::default()
+                .header("// Fichier généré par tauri-specta : ne pas modifier à la main.\n// @ts-nocheck\n/* eslint-disable */"),
+            &path,
+        )
+        .expect("échec de l'export des bindings TypeScript");
+}
+
+#[cfg_attr(mobile, tauri::mobile_entry_point)]
+pub fn run() {
+    let builder = specta_builder();
+
+    #[cfg(debug_assertions)]
+    export_bindings(&builder);
+
+    tauri::Builder::default()
+        .plugin(tauri_plugin_opener::init())
+        .invoke_handler(builder.invoke_handler())
+        .setup(move |app| {
+            builder.mount_events(app);
+
+            let data_dir = app.path().app_data_dir()?;
+            let db = Database::open(data_dir.join(DB_FILE_NAME))?;
+            app.manage(AppState { db: Mutex::new(db) });
+            Ok(())
+        })
+        .run(tauri::generate_context!())
+        .expect("erreur au lancement de Releveo");
+}
+
+#[cfg(test)]
+mod tests {
+    /// Régénère les bindings. La CI vérifie ensuite que le fichier commité
+    /// n'a pas changé (sinon, quelqu'un a oublié de le régénérer).
+    #[test]
+    fn exporte_les_bindings_typescript() {
+        super::export_bindings(&super::specta_builder());
+    }
+}
