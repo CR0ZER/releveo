@@ -54,6 +54,44 @@ export function useImportHomebank() {
   });
 }
 
+export function useCategories() {
+  return useQuery({ queryKey: [...WALLET, "categories"], queryFn: () => commands.categories() });
+}
+
+export function useSetStatus() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: ({ ids, status }: { ids: number[]; status: string }) =>
+      commands.setStatus(ids, status),
+    onSuccess: () => client.invalidateQueries({ queryKey: WALLET }),
+  });
+}
+
+export function useSetCategory() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, categoryId }: { id: number; categoryId: number | null }) =>
+      commands.setCategory(id, categoryId),
+    onSuccess: () => client.invalidateQueries({ queryKey: WALLET }),
+  });
+}
+
+export function useReconcileMonth() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      accountId,
+      month,
+      closingBalance,
+    }: {
+      accountId: number;
+      month: string;
+      closingBalance: number;
+    }) => commands.reconcileMonth(accountId, month, closingBalance),
+    onSuccess: () => client.invalidateQueries({ queryKey: WALLET }),
+  });
+}
+
 export function useResetWallet() {
   const client = useQueryClient();
   return useMutation({

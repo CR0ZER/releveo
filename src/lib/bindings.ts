@@ -30,6 +30,20 @@ export const commands = {
 	 *  Renvoie le chemin de la sauvegarde.
 	 */
 	resetWallet: (options?: InvokeOptions) => __TAURI_INVOKE<string>("reset_wallet", undefined, options),
+	/**  Toutes les catégories, pour les listes de choix. */
+	categories: (options?: InvokeOptions) => __TAURI_INVOKE<CategoryOption_Serialize[]>("categories", undefined, options),
+	/**
+	 *  Change le statut d'une ou plusieurs opérations (`none`, `cleared`,
+	 *  `reconciled`, `remind`, `void`).
+	 */
+	setStatus: (transactionIds: number[], status: string, options?: InvokeOptions) => __TAURI_INVOKE<number>("set_status", { transactionIds, status }, options),
+	/**  Choisit (ou retire) la catégorie d'une opération non ventilée. */
+	setCategory: (transactionId: number, categoryId: number | null, options?: InvokeOptions) => __TAURI_INVOKE<null>("set_category", { transactionId, categoryId }, options),
+	/**
+	 *  Rapproche un mois avec le solde de fin du relevé bancaire (en centimes).
+	 *  Refusé s'il reste un écart. Renvoie le nombre d'opérations rapprochées.
+	 */
+	reconcileMonth: (accountId: number, month: string, closingBalance: number | null, options?: InvokeOptions) => __TAURI_INVOKE<number>("reconcile_month", { accountId, month, closingBalance }, options),
 };
 
 /* Types */
@@ -109,6 +123,31 @@ export type AppInfo_Serialize = {
 	dbCreatedAt: string,
 };
 
+/**  Une catégorie, pour les listes de choix. */
+export type CategoryOption = CategoryOption_Serialize | CategoryOption_Deserialize;
+
+/**  Une catégorie, pour les listes de choix. */
+export type CategoryOption_Deserialize = {
+	id: number,
+	parentId?: number | null,
+	name: string,
+	/**  « Catégorie » ou « Catégorie:Sous-catégorie ». */
+	fullName: string,
+	kind: string,
+	hidden: boolean,
+};
+
+/**  Une catégorie, pour les listes de choix. */
+export type CategoryOption_Serialize = {
+	id: number,
+	parentId: number | null,
+	name: string,
+	/**  « Catégorie » ou « Catégorie:Sous-catégorie ». */
+	fullName: string,
+	kind: string,
+	hidden: boolean,
+};
+
 /**  Dépenses d'une catégorie principale sur un mois, et sa moyenne. */
 export type CategorySpendingRow = CategorySpendingRow_Serialize | CategorySpendingRow_Deserialize;
 
@@ -168,6 +207,8 @@ export type MonthDetail_Deserialize = {
 	categories: CategorySpendingRow_Deserialize[],
 	toCategorize: number,
 	toCheck: number,
+	/**  Rapprochement du mois ; seulement quand un compte est choisi. */
+	reconciliation?: Reconciliation_Deserialize | null,
 };
 
 /**  Le détail d'un mois. */
@@ -177,6 +218,8 @@ export type MonthDetail_Serialize = {
 	categories: CategorySpendingRow_Serialize[],
 	toCategorize: number,
 	toCheck: number,
+	/**  Rapprochement du mois ; seulement quand un compte est choisi. */
+	reconciliation: Reconciliation_Serialize | null,
 };
 
 export type MonthStateDto = "reconciled" | "in_progress" | "empty";
@@ -190,6 +233,41 @@ export type MonthSummary = {
 	net: number,
 	count: number,
 	state: MonthStateDto,
+};
+
+/**  État du rapprochement d'un compte pour un mois. */
+export type Reconciliation = Reconciliation_Serialize | Reconciliation_Deserialize;
+
+/**  État du rapprochement d'un compte pour un mois. */
+export type Reconciliation_Deserialize = {
+	accountId: number,
+	/**
+	 *  Solde pointé à la fin du mois : solde initial + opérations pointées ou
+	 *  rapprochées datées jusqu'au dernier jour du mois.
+	 */
+	clearedBalanceAtEnd: number,
+	/**  Solde de fin indiqué par la banque, s'il a déjà été saisi. */
+	statementClosing?: number | null,
+	/**  Date du rapprochement de ce mois (ISO), s'il est fait. */
+	reconciledAt?: string | null,
+	/**  Opérations pointées du mois qui deviendront rapprochées. */
+	clearedCount: number,
+};
+
+/**  État du rapprochement d'un compte pour un mois. */
+export type Reconciliation_Serialize = {
+	accountId: number,
+	/**
+	 *  Solde pointé à la fin du mois : solde initial + opérations pointées ou
+	 *  rapprochées datées jusqu'au dernier jour du mois.
+	 */
+	clearedBalanceAtEnd: number,
+	/**  Solde de fin indiqué par la banque, s'il a déjà été saisi. */
+	statementClosing: number | null,
+	/**  Date du rapprochement de ce mois (ISO), s'il est fait. */
+	reconciledAt: string | null,
+	/**  Opérations pointées du mois qui deviendront rapprochées. */
+	clearedCount: number,
 };
 
 /**  Une ligne du registre. */

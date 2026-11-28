@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { Amount } from "@/components/money/amount";
 import type { Status } from "@/components/money/status";
 import { StatusDot } from "@/components/money/status-dot";
+import { CategoryPicker } from "@/features/releves/category-picker";
 import { isActive, needsCategory } from "@/features/releves/transaction-state";
 import type { TransactionRow } from "@/features/wallet/queries";
 import { formatShortDay } from "@/lib/format";
@@ -15,7 +16,24 @@ function dotStatus(status: string): Status {
   return status === "cleared" || status === "reconciled" ? status : "none";
 }
 
-function CategoryCell({ t }: { t: TransactionRow }) {
+function categoryLabel(category: string) {
+  const [main, sub] = category.split(":");
+  return sub ? (
+    <>
+      {main} <span className="text-muted-foreground/50">/</span> {sub}
+    </>
+  ) : (
+    main
+  );
+}
+
+function CategoryCell({
+  t,
+  onCategorize,
+}: {
+  t: TransactionRow;
+  onCategorize?: (categoryId: number | null) => void;
+}) {
   if (t.isTransfer) {
     return <span className="text-muted-foreground">Virement interne</span>;
   }
@@ -27,26 +45,28 @@ function CategoryCell({ t }: { t: TransactionRow }) {
       </span>
     );
   }
-  if (!t.category) {
-    return needsCategory(t) ? (
+  const content = !t.category ? (
+    needsCategory(t) ? (
       <span className="w-fit rounded-md border border-dashed border-expense/50 px-2 py-0.5 text-[12.5px] font-medium text-expense">
-        À catégoriser
+        {onCategorize ? "Choisir une catégorie" : "À catégoriser"}
       </span>
     ) : (
       <span className="text-muted-foreground/60">Sans catégorie</span>
-    );
-  }
-  const [main, sub] = t.category.split(":");
+    )
+  ) : (
+    <span className="min-w-0 truncate text-muted-foreground">{categoryLabel(t.category)}</span>
+  );
+
+  if (!onCategorize || !isActive(t)) return content;
   return (
-    <span className="min-w-0 truncate text-muted-foreground">
-      {sub ? (
-        <>
-          {main} <span className="text-muted-foreground/50">/</span> {sub}
-        </>
-      ) : (
-        main
-      )}
-    </span>
+    <CategoryPicker
+      value={t.category}
+      income={t.amount > 0}
+      onSelect={onCategorize}
+      triggerClassName="-ml-1 px-1 py-0.5 hover:bg-foreground/[0.05]"
+    >
+      {content}
+    </CategoryPicker>
   );
 }
 
@@ -62,7 +82,13 @@ export function MonthLedger({
   counts,
   emptyState,
   currency = "EUR",
+  onAdvance,
+  onCategorize,
 }: {
+  /** Clic sur le point de pointage ; absent = lecture seule. */
+  onAdvance?: (t: TransactionRow) => void;
+  /** Choix d'une catégorie dans la ligne ; absent = lecture seule. */
+  onCategorize?: (t: TransactionRow, categoryId: number | null) => void;
   /** Devise du compte affiché. */
   currency?: string;
   title: string;
@@ -169,7 +195,11 @@ export function MonthLedger({
                     muted && "text-muted-foreground",
                   )}
                 >
-                  <StatusDot status={dotStatus(t.status)} className="justify-self-center" />
+                  <StatusDot
+                    status={dotStatus(t.status)}
+                    onAdvance={onAdvance && !muted ? () => onAdvance(t) : undefined}
+                    className="justify-self-center"
+                  />
                   <span className="text-muted-foreground tabular">
                     {formatShortDay(t.date).replace(/^\S+ /, "")}
                   </span>
@@ -190,7 +220,10 @@ export function MonthLedger({
                       <span className="ml-2 text-xs text-muted-foreground">{t.accountName}</span>
                     )}
                   </span>
-                  <CategoryCell t={t} />
+                  <CategoryCell
+                    t={t}
+                    onCategorize={onCategorize ? (id) => onCategorize(t, id) : undefined}
+                  />
                   <Amount
                     cents={t.amount}
                     currency={currency}

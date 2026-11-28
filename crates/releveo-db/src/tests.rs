@@ -276,6 +276,111 @@ fn detail_d_un_mois() {
     assert_eq!(detail.categories[0].spent, 82_000);
 }
 
+fn nov_rows(f: &Fixture) -> Vec<TransactionRow> {
+    f.db.month_detail(ym(11), Some(f.courant))
+        .unwrap()
+        .transactions
+}
+
+#[test]
+fn etat_du_rapprochement_d_un_mois() {
+    let f = fixture();
+    let detail = f.db.month_detail(ym(11), Some(f.courant)).unwrap();
+    let r = detail.reconciliation.unwrap();
+    // 100 000 − 9 000 (octobre) + 245 000 (rapproché) − 78 000 (pointé)
+    assert_eq!(r.cleared_balance_at_end, 258_000);
+    assert_eq!(r.cleared_count, 1);
+    assert_eq!(r.statement_closing, None);
+    assert_eq!(r.reconciled_at, None);
+    // Pas de rapprochement « tous comptes ».
+    assert!(
+        f.db.month_detail(ym(11), None)
+            .unwrap()
+            .reconciliation
+            .is_none()
+    );
+}
+
+#[test]
+fn pointer_et_catégoriser() {
+    let mut f = fixture();
+    let rows = nov_rows(&f);
+    let split = rows.iter().find(|t| t.split_count == 2).unwrap().id;
+    let transfer = rows.iter().find(|t| t.is_transfer).unwrap().id;
+
+    f.db.write(|w| w.set_status(&[split, transfer], Status::Cleared))
+        .unwrap();
+    let r =
+        f.db.month_detail(ym(11), Some(f.courant))
+            .unwrap()
+            .reconciliation
+            .unwrap();
+    assert_eq!(r.cleared_count, 3);
+    assert_eq!(r.cleared_balance_at_end, 258_000 - 10_000 - 20_000);
+
+    // Une ventilation ne prend pas de catégorie globale.
+    assert!(
+        f.db.write(|w| w.set_category(split, Some(f.alimentation)))
+            .is_err()
+    );
+    f.db.write(|w| w.set_category(transfer, Some(f.alimentation)))
+        .unwrap();
+    let row = nov_rows(&f).into_iter().find(|t| t.id == transfer).unwrap();
+    assert_eq!(row.category.as_deref(), Some("Alimentation"));
+}
+
+#[test]
+fn rapprocher_un_mois() {
+    let mut f = fixture();
+    // Un écart, même d'un centime, bloque le rapprochement.
+    let err =
+        f.db.reconcile_month(f.courant, ym(11), Money::from_cents(257_999))
+            .unwrap_err();
+    assert!(err.to_string().contains("écart de 0,01 €"));
+
+    let n =
+        f.db.reconcile_month(f.courant, ym(11), Money::from_cents(258_000))
+            .unwrap();
+    assert_eq!(n, 1, "le loyer pointé devient rapproché");
+
+    let detail = f.db.month_detail(ym(11), Some(f.courant)).unwrap();
+    let r = detail.reconciliation.unwrap();
+    assert_eq!(r.statement_closing, Some(258_000));
+    assert!(r.reconciled_at.is_some());
+    assert_eq!(r.cleared_count, 0);
+    let loyer = detail
+        .transactions
+        .iter()
+        .find(|t| t.amount == -78_000)
+        .unwrap();
+    assert_eq!(loyer.status, "reconciled");
+
+    let accounts = f.db.accounts(d(11, 30)).unwrap();
+    let courant = accounts.iter().find(|a| a.id == f.courant).unwrap();
+    assert_eq!(courant.balance_reconciled, 258_000);
+    assert_eq!(courant.last_reconciled_on.as_deref(), Some("2026-11-30"));
+}
+
+#[test]
+fn liste_des_categories() {
+    let f = fixture();
+    let names: Vec<String> =
+        f.db.category_options()
+            .unwrap()
+            .into_iter()
+            .map(|c| c.full_name)
+            .collect();
+    assert_eq!(
+        names,
+        [
+            "Alimentation",
+            "Alimentation:Courses",
+            "Logement",
+            "Salaire"
+        ]
+    );
+}
+
 #[test]
 fn sauvegarde_puis_reinitialisation() {
     let mut f = fixture();

@@ -427,4 +427,66 @@ impl Writer<'_> {
         )?;
         Ok(())
     }
+
+    /// Change le statut d'opérations. Renvoie le nombre d'opérations modifiées.
+    pub fn set_status(&self, ids: &[Id], status: Status) -> Result<usize> {
+        let mut changed = 0;
+        for id in ids {
+            changed += self.tx.execute(
+                "UPDATE transactions SET status = ?2 WHERE id = ?1",
+                params![id, status.as_str()],
+            )?;
+        }
+        Ok(changed)
+    }
+
+    /// Choisit la catégorie d'une opération (choix manuel). Refusé pour une
+    /// opération ventilée : ses catégories sont celles des ventilations.
+    pub fn set_category(&self, id: Id, category_id: Option<Id>) -> Result<()> {
+        let changed = self.tx.execute(
+            "UPDATE transactions
+             SET category_id = ?2,
+                 category_source = CASE WHEN ?2 IS NULL THEN NULL ELSE 'manual' END,
+                 category_confidence = NULL
+             WHERE id = ?1 AND NOT EXISTS (SELECT 1 FROM splits WHERE transaction_id = ?1)",
+            params![id, category_id],
+        )?;
+        if changed == 0 {
+            return Err(crate::DbError::Invalid(
+                "opération introuvable, ou ventilée : sa catégorie se choisit ligne par ligne"
+                    .into(),
+            ));
+        }
+        Ok(())
+    }
+
+    /// Rapproche un mois : les opérations pointées du compte jusqu'à la fin du
+    /// mois deviennent rapprochées, le relevé est marqué rapproché avec son
+    /// solde de fin. Renvoie le nombre d'opérations rapprochées.
+    pub(crate) fn reconcile(
+        &self,
+        account_id: Id,
+        month: YearMonth,
+        closing: Money,
+    ) -> Result<usize> {
+        let end = month.last_day().to_string();
+        let changed = self.tx.execute(
+            "UPDATE transactions SET status = 'reconciled'
+             WHERE account_id = ?1 AND date <= ?2 AND status = 'cleared' AND pending = 0",
+            params![account_id, end],
+        )?;
+        self.upsert_statement(
+            account_id,
+            month,
+            StatementSource::Manual,
+            true,
+            Some(closing),
+        )?;
+        self.tx.execute(
+            "UPDATE accounts SET last_reconciled_on = ?2
+             WHERE id = ?1 AND (last_reconciled_on IS NULL OR last_reconciled_on < ?2)",
+            params![account_id, end],
+        )?;
+        Ok(changed)
+    }
 }
