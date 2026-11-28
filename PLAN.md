@@ -1,0 +1,174 @@
+# Plan de travail — Releveo
+
+> Application de bureau Windows de gestion de comptes personnels, qui remplace HomeBank.
+> Documents liés : [HOMEBANK_FEATURES.md](HOMEBANK_FEATURES.md) (inventaire des fonctionnalités) · [IA_LOCALE.md](IA_LOCALE.md) (IA locale).
+> Rédigé le 28/11/2026.
+
+---
+
+## Méthode de travail
+
+- **Une branche par fonctionnalité** (`feat/…`, `fix/…`). `main` n'est jamais cassée.
+- À la fin de chaque fonctionnalité, je te **présente** le résultat : ce qui a été fait, captures ou démo, tests passés. Une Pull Request GitHub est possible si tu veux relire le code.
+- **Tu valides, puis je merge** dans `main`. Sans validation, pas de merge.
+- La documentation et les petites corrections vont directement sur `main`.
+- La **logique métier est testée automatiquement** (soldes, imports, récurrences, règles…). Une intégration continue GitHub vérifie chaque branche : formatage, lint, tests, build Windows.
+- **Aucune donnée financière réelle dans le dépôt** : `*.xhb`, `*.db`, `*.ofx`, `*.qif` et `*.csv` bancaires sont ignorés par git. Les tests utilisent des données fictives.
+
+---
+
+## Étape 0 — Préparer ton PC (à faire par toi, ~30 min)
+
+Constaté sur ta machine : Git ✅, WebView2 ✅ (v158), **Rust ❌, Node.js ❌, outils de compilation C++ ❌**.
+
+Commandes à lancer dans PowerShell, une par une :
+
+```powershell
+winget install Microsoft.VisualStudio.2022.BuildTools --override "--wait --passive --add Microsoft.VisualStudio.Workload.VCTools --includeRecommended"
+```
+```powershell
+winget install Rustlang.Rustup
+```
+```powershell
+winget install OpenJS.NodeJS.LTS
+```
+```powershell
+winget install GitHub.cli
+```
+
+Ensuite, **redémarre le PC** pour que les chemins soient pris en compte. Je vérifierai moi-même que tout répond (`rustc`, `cargo`, `node`, `npm`) avant de commencer.
+
+En parallèle : fais une **copie de ton fichier HomeBank `.xhb`** (il servira à l'étape 2 et restera hors du dépôt).
+
+---
+
+## Étape 1 — Fondations · branche `feat/squelette`
+
+**But** : une app qui démarre, propre, avec toute l'architecture en place.
+
+### Architecture du dépôt
+```
+releveo/
+├── src/                     # Interface React + TypeScript
+│   ├── components/          # Composants (shadcn/ui personnalisés)
+│   ├── features/            # Un dossier par domaine : comptes, opérations, rapports…
+│   ├── lib/                 # Appels au cœur Rust (bindings générés), utilitaires
+│   └── routes/              # Pages
+├── src-tauri/               # Coquille Tauri : fenêtre, commandes exposées à l'UI
+├── crates/
+│   ├── releveo-core/        # Logique métier pure Rust (modèle, soldes, règles…), testable sans UI
+│   ├── releveo-db/          # SQLite : schéma, migrations, requêtes
+│   └── releveo-import/      # Imports : .xhb, OFX/QFX, QIF, CSV
+├── docs/                    # Documentation (les .md actuels y seront rangés)
+└── .github/workflows/       # Intégration continue
+```
+
+Séparer le cœur Rust de la coquille Tauri permet de tester toute la logique sans lancer l'app. Cela prépare aussi l'IA, qui appellera ces mêmes fonctions.
+
+### Choix techniques
+| Sujet | Choix |
+|---|---|
+| App | Tauri 2 |
+| Interface | React 19 + TypeScript + Vite |
+| Style | Tailwind CSS + shadcn/ui, thème clair et sombre |
+| Navigation | TanStack Router |
+| Données côté UI | TanStack Query (cache, rechargement) |
+| Tableaux | TanStack Table + virtualisation |
+| Graphiques | Recharts (ECharts si besoin de plus) |
+| Lien Rust ↔ TypeScript | **tauri-specta** : les types TypeScript sont **générés depuis le Rust**, donc aucun décalage possible entre les deux |
+| Base de données | SQLite (rusqlite, embarqué) + migrations versionnées |
+| Montants | Entiers en **centimes** (`i64`), jamais de nombres à virgule |
+| Qualité | rustfmt, clippy, ESLint, Prettier ; tests `cargo test` + Vitest |
+| CI | GitHub Actions sur Windows |
+
+### Livrables
+- [ ] Projet Tauri + React initialisé, qui démarre
+- [ ] Les 3 crates Rust créés et branchés
+- [ ] Base SQLite créée automatiquement dans `%APPDATA%\Releveo\`, migrations en place
+- [ ] Bindings TypeScript générés automatiquement
+- [ ] **Coquille visuelle** : barre latérale (comptes), zone principale, barre de titre, thème clair/sombre, palette de commandes `Ctrl+K`
+- [ ] Charte visuelle de base : couleurs, typographie, espacements, couleurs dépense/revenu
+- [ ] `.gitignore` qui protège les données financières
+- [ ] CI GitHub : lint + tests + build
+- [ ] README : comment lancer le projet
+
+**Présentation** : je te montre l'app vide qui démarre et le thème. Tu valides le style avant qu'on construise dessus.
+
+---
+
+## Étape 2 — Modèle de données + import HomeBank · `feat/modele-donnees`, puis `feat/import-xhb`
+
+**But** : tes vraies données dans Releveo, avec des soldes **identiques au centime** à ceux de HomeBank.
+
+- [ ] Schéma complet de la base : portefeuille, devises, comptes, tiers, catégories (2 niveaux), tags, opérations, ventilations, virements liés, modèles et planifications, règles d'affectation, budget, filtres favoris
+- [ ] Champs prévus dès maintenant pour l'IA : **libellé brut conservé**, **origine de la catégorie** (manuelle, règle, IA) et sa confiance
+- [ ] Calcul des **4 soldes** (rapproché, pointé, aujourd'hui, futur), testé automatiquement
+- [ ] **Lecteur `.xhb`** : analyse de la structure à partir de ton fichier, puis import complet
+- [ ] **Rapport de vérification** après import : nombre d'éléments importés et soldes par compte, à comparer avec HomeBank
+- [ ] Tests avec un `.xhb` fictif (le fichier d'exemple de HomeBank ou un fichier généré)
+
+**Présentation** : on compare ensemble les soldes de chaque compte entre HomeBank et Releveo.
+
+---
+
+## Étape 3 — MVP, utilisation au quotidien
+
+Une branche par bloc :
+
+| Branche | Contenu |
+|---|---|
+| `feat/comptes` | Résumé des comptes groupés (type, groupe, établissement), 4 soldes, création et modification de compte, découvert et plafond |
+| `feat/registre` | Liste des opérations rapide (des milliers de lignes), solde courant, tri, colonnes configurables, recherche rapide, filtres rapides, totaux de la sélection |
+| `feat/saisie` | Saisie et modification d'une opération, ventilation, virements liés, statuts, saisie au clavier, autocomplétion, « hériter », édition multiple |
+| `feat/pointage` | Pointage et rapprochement rapides, verrouillage des rapprochées. Puis l'**assistant de rapprochement** (amélioration par rapport à HomeBank) |
+| `feat/referentiels` | Catégories, tiers et tags : création, modification, fusion, masquage, compteurs d'utilisation |
+| `feat/sauvegardes` | Sauvegarde automatique quotidienne, nombre de sauvegardes conservées, restauration |
+
+---
+
+## Étape 4 — MVP, automatisation
+
+| Branche | Contenu |
+|---|---|
+| `feat/planifiees` | Modèles, opérations récurrentes (avec « dernier vendredi du mois » et la gestion du week-end), insertion au démarrage, liste des échéances et des retards |
+| `feat/regles` | Règles d'affectation (texte, regex, montant ; « si vide » ou « écraser » ; ordre des règles) |
+| `feat/import-bancaire` | Import OFX/QFX, QIF et CSV avec **mappeur de colonnes** mémorisé par banque, détection des doublons, application des règles après l'import |
+
+---
+
+## Étape 5 — MVP, analyse, puis bascule
+
+| Branche | Contenu |
+|---|---|
+| `feat/tableau-de-bord` | Accueil : soldes, donut des dépenses, évolution mensuelle, échéances à venir |
+| `feat/filtres` | Filtre avancé (inclure/exclure par compte, catégorie, tiers, tag, statut, montant, texte), périodes prédéfinies |
+| `feat/statistiques` | Rapport Statistiques : par catégorie, tiers, tag, mois… ; tableau, barres, donut ; exploration des sous-catégories ; détail des opérations |
+| `feat/budget` | Budget par catégorie (mensuel ou par mois), **par année** (amélioration par rapport à HomeBank), rapport budget avec la ligne « hors budget » |
+| `feat/installeur` | Installeur Windows (`.exe`), icône, **mises à jour automatiques** via les releases GitHub |
+
+🎉 **Fin du MVP : tu peux arrêter HomeBank.** Publication de la v0.1.0.
+
+---
+
+## Étape 6 — V1
+
+- Le reste des fonctionnalités **[V1]** de l'inventaire : rapports Tendance et Solde, prévision de trésorerie, multi-devises, filtres favoris, exports, drapeaux, statut « en attente », préférences complètes…
+- **IA, étages 1 et 2** (voir IA_LOCALE.md) : récurrences, anomalies, prévision réaliste, budget suggéré, **catégorisation par embeddings** avec niveau de confiance, fusion de tiers, règles proposées
+- **Banc d'essai IA** sur tes données
+
+## Étape 7 — V2
+
+- **IA, étage 3** : modèle de langage local (llama-server embarqué), nettoyage des libellés, import CSV universel, **chat avec outils typés**, simulations « et si… », bilan mensuel
+- Import de relevés **PDF**
+- Les fonctionnalités **[+]** si elles te manquent (coût des véhicules, module crédit, « qui me doit quoi »…)
+
+---
+
+## Ce dont j'ai besoin de toi
+
+| Quand | Quoi |
+|---|---|
+| **Maintenant** | Installer les outils de l'étape 0, puis redémarrer |
+| Étape 1 | Valider le style visuel de la coquille |
+| Étape 2 | Une copie de ton `.xhb` (elle reste sur ton PC, jamais dans git) et 5 minutes pour comparer les soldes |
+| À chaque fonctionnalité | Tester et valider, pour que je merge |
