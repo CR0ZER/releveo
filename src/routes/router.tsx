@@ -1,26 +1,16 @@
 import { createRootRoute, createRoute, createRouter } from "@tanstack/react-router";
-import { CalendarClock, ChartColumn, PiggyBank, ReceiptText } from "lucide-react";
+import { CalendarClock, ChartColumn, PiggyBank } from "lucide-react";
 import { AppShell } from "@/components/layout/app-shell";
 import { ComingSoon } from "@/components/layout/coming-soon";
 import { AccueilPage } from "@/features/accueil/accueil-page";
+import { OperationsPage } from "@/features/operations/operations-page";
 import { ReglagesPage } from "@/features/reglages/reglages-page";
 
 const rootRoute = createRootRoute({ component: AppShell });
 
 const routes = [
   createRoute({ getParentRoute: () => rootRoute, path: "/", component: AccueilPage }),
-  createRoute({
-    getParentRoute: () => rootRoute,
-    path: "/operations",
-    component: () => (
-      <ComingSoon
-        icon={ReceiptText}
-        title="Opérations"
-        description="Le registre de toutes tes opérations, avec recherche, filtres et pointage."
-        step="Étape 3"
-      />
-    ),
-  }),
+  createRoute({ getParentRoute: () => rootRoute, path: "/operations", component: OperationsPage }),
   createRoute({
     getParentRoute: () => rootRoute,
     path: "/planifiees",

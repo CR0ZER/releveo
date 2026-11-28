@@ -35,9 +35,9 @@ Lisibilité vérifiée de 128 px à 16 px.
 | **Blanc** | `#FFFFFF` | Gros points de l'icône | Cartes en thème clair |
 | **Fond nuit** | `#0F172A` | Fond du logo sombre | Fond de l'app en thème sombre |
 
-Neutres de l'interface : texte `#111827`, texte secondaire `#4B5563`, bordures `#E5E7EB`, fond clair `#F8FAFC`.
+Neutres de l'interface : encre `#0E1B3D` (texte), texte secondaire `#56627E`, bordures `#E1E6EF`, papier `#F4F6FA` (fond clair).
 
-Montants : revenus en vert (`#047857` clair, `#34D399` sombre), dépenses en rouge (`#B91C1C` clair, `#FCA5A5` sombre). Les deux se distinguent aussi par la luminosité, pas seulement par la teinte.
+Montants : revenus en sarcelle (`#0F766E` clair, `#2DD4BF` sombre), dépenses en orange brûlé (`#C2410C` clair, `#FB923C` sombre). Ce couple reste lisible pour les daltoniens et ne se confond pas avec le bleu de la marque.
 
 Toutes les couleurs sont définies en variables CSS dans `src/styles/index.css` (thèmes clair et sombre).
 
@@ -45,9 +45,13 @@ Toutes les couleurs sont définies en variables CSS dans `src/styles/index.css` 
 
 | Police | Usage | Licence |
 |---|---|---|
-| **Lexend** SemiBold (600), approche −3 % | Logo, titres (`font-display`) | OFL (Google Fonts) |
-| **Inter** | Texte de l'interface et montants (chiffres tabulaires : classe `tabular`) | OFL |
+| **Lexend** SemiBold (600), approche −3 % | Logo, titres et grands montants (`font-display`) | OFL (Google Fonts) |
+| **Instrument Sans** | Texte de l'interface et tableaux, avec chiffres tabulaires (classe `tabular`) pour aligner les montants | OFL |
 
 Les deux polices sont **embarquées dans l'app** (paquets `@fontsource-variable`) : rien n'est chargé depuis Internet.
 
-> Inter pour le texte courant est un choix de l'interface, pas de la charte du logo : elle est plus compacte que Lexend pour les tableaux denses et ses chiffres s'alignent en colonnes. À changer si tu préfères tout en Lexend.
+Lexend n'a pas de chiffres tabulaires : elle sert pour les montants isolés (le solde de l'Accueil), jamais pour des colonnes.
+
+## Interface
+
+La direction de l'interface (couleurs complètes, mise en page, principes) est décrite dans [DESIGN.md](DESIGN.md).

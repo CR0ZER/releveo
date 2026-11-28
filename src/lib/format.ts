@@ -32,3 +32,49 @@ export function formatMoney(
   }
   return moneyFormatter(currency, signed ? "exceptZero" : "auto").format(cents / 100);
 }
+
+/**
+ * Découpe un montant pour un affichage typographique :
+ * `-123456` → `{ units: "-1 234", fraction: "56", currency: "€" }`.
+ */
+export function splitMoney(cents: number, currency = "EUR") {
+  const parts = moneyFormatter(currency, "auto").formatToParts(cents / 100);
+  const pick = (...types: string[]) =>
+    parts
+      .filter((p) => types.includes(p.type))
+      .map((p) => p.value)
+      .join("");
+  return {
+    units: pick("minusSign", "integer", "group").trim(),
+    fraction: pick("fraction"),
+    currency: pick("currency"),
+  };
+}
+
+const LONG_DAY = new Intl.DateTimeFormat("fr-FR", {
+  weekday: "long",
+  day: "numeric",
+  month: "long",
+});
+const SHORT_DAY = new Intl.DateTimeFormat("fr-FR", {
+  weekday: "short",
+  day: "numeric",
+  month: "short",
+});
+
+/** Date ISO `AAAA-MM-JJ` en date locale, sans décalage de fuseau. */
+export function parseIsoDate(iso: string): Date {
+  const [y, m, d] = iso.split("-").map(Number);
+  return new Date(y, m - 1, d);
+}
+
+/** `2026-11-25` → `Mercredi 25 novembre`. */
+export function formatLongDay(iso: string): string {
+  const s = LONG_DAY.format(parseIsoDate(iso));
+  return s.charAt(0).toUpperCase() + s.slice(1);
+}
+
+/** `2026-12-01` → `mar. 1 déc.`. */
+export function formatShortDay(iso: string): string {
+  return SHORT_DAY.format(parseIsoDate(iso));
+}

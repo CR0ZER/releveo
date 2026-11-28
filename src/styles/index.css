@@ -1,6 +1,6 @@
 @import "tailwindcss";
 @import "tw-animate-css";
-@import "@fontsource-variable/inter";
+@import "@fontsource-variable/instrument-sans";
 @import "@fontsource-variable/lexend";
 
 /* Mode sombre piloté par la classe `.dark` sur <html> (voir lib/theme.tsx). */
@@ -16,78 +16,88 @@
 :root {
   --radius: 0.625rem;
 
-  --background: #f8fafc;
-  --foreground: #111827;
+  /* Papier, encre et bleus de la charte (docs/DESIGN.md) */
+  --background: #f4f6fa;
+  --foreground: #0e1b3d;
   --card: #ffffff;
-  --card-foreground: #111827;
+  --card-foreground: #0e1b3d;
   --popover: #ffffff;
-  --popover-foreground: #111827;
+  --popover-foreground: #0e1b3d;
   --primary: #1e3a8a;
   --primary-foreground: #ffffff;
-  --secondary: #eff6ff;
+  --secondary: #e8eef8;
   --secondary-foreground: #1e3a8a;
-  --muted: #f1f5f9;
-  --muted-foreground: #4b5563;
-  --accent: #eff6ff;
+  --muted: #eef1f6;
+  --muted-foreground: #56627e;
+  --accent: #e8eef8;
   --accent-foreground: #1e3a8a;
-  --destructive: #dc2626;
-  --border: #e5e7eb;
-  --input: #e5e7eb;
+  --destructive: #c2410c;
+  --border: #e1e6ef;
+  --input: #d7deea;
   --ring: #3b82f6;
 
-  --sidebar: #ffffff;
-  --sidebar-foreground: #111827;
+  --sidebar: #eaeef5;
+  --sidebar-foreground: #0e1b3d;
   --sidebar-primary: #1e3a8a;
   --sidebar-primary-foreground: #ffffff;
-  --sidebar-accent: #eff6ff;
+  --sidebar-accent: #dde5f2;
   --sidebar-accent-foreground: #1e3a8a;
-  --sidebar-border: #e5e7eb;
+  --sidebar-border: #dde3ee;
   --sidebar-ring: #3b82f6;
 
-  /* Montants : se distinguent aussi par la luminosité, pas seulement la teinte */
-  --income: #047857;
-  --expense: #b91c1c;
+  /* Montants : sarcelle / orange brûlé (lisibles pour les daltoniens) */
+  --income: #0f766e;
+  --expense: #c2410c;
+
+  /* Points du calendrier, comme ceux du logo */
+  --dot-strong: #1e3a8a;
+  --dot-soft: #93c5fd;
+
   --brand-wordmark-1: #1e3a8a;
   --brand-wordmark-2: #3b82f6;
 }
 
 .dark {
   --background: #0f172a;
-  --foreground: #f1f5f9;
-  --card: #111c33;
-  --card-foreground: #f1f5f9;
-  --popover: #111c33;
-  --popover-foreground: #f1f5f9;
-  --primary: #3b82f6;
+  --foreground: #e6ecf7;
+  --card: #141e36;
+  --card-foreground: #e6ecf7;
+  --popover: #172241;
+  --popover-foreground: #e6ecf7;
+  --primary: #2563eb;
   --primary-foreground: #ffffff;
-  --secondary: #1e293b;
-  --secondary-foreground: #e2e8f0;
-  --muted: #1e293b;
-  --muted-foreground: #94a3b8;
-  --accent: #1e3a8a;
-  --accent-foreground: #dbeafe;
-  --destructive: #f87171;
-  --border: #1e293b;
-  --input: #334155;
+  --secondary: #1b2746;
+  --secondary-foreground: #dbe6fb;
+  --muted: #18223d;
+  --muted-foreground: #94a3c0;
+  --accent: #1b2a52;
+  --accent-foreground: #dbe6fb;
+  --destructive: #fb923c;
+  --border: #1f2b48;
+  --input: #2a3858;
   --ring: #93c5fd;
 
-  --sidebar: #0b1222;
-  --sidebar-foreground: #e2e8f0;
-  --sidebar-primary: #3b82f6;
+  --sidebar: #0b1223;
+  --sidebar-foreground: #dbe3f2;
+  --sidebar-primary: #2563eb;
   --sidebar-primary-foreground: #ffffff;
-  --sidebar-accent: #1e3a8a;
-  --sidebar-accent-foreground: #dbeafe;
-  --sidebar-border: #1e293b;
+  --sidebar-accent: #17234a;
+  --sidebar-accent-foreground: #e6ecf7;
+  --sidebar-border: #18223d;
   --sidebar-ring: #93c5fd;
 
-  --income: #34d399;
-  --expense: #fca5a5;
+  --income: #2dd4bf;
+  --expense: #fb923c;
+
+  --dot-strong: #ffffff;
+  --dot-soft: #93c5fd;
+
   --brand-wordmark-1: #ffffff;
   --brand-wordmark-2: #93c5fd;
 }
 
 @theme inline {
-  --font-sans: "Inter Variable", system-ui, sans-serif;
+  --font-sans: "Instrument Sans Variable", system-ui, sans-serif;
   --font-display: "Lexend Variable", system-ui, sans-serif;
 
   --radius-sm: calc(var(--radius) - 4px);
@@ -122,6 +132,8 @@
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-ring: var(--sidebar-ring);
   --color-income: var(--income);
+  --color-dot-strong: var(--dot-strong);
+  --color-dot-soft: var(--dot-soft);
   --color-expense: var(--expense);
   --color-brand-wordmark-1: var(--brand-wordmark-1);
   --color-brand-wordmark-2: var(--brand-wordmark-2);
@@ -156,4 +168,21 @@
 /* Chiffres alignés en colonnes pour tous les montants */
 @utility tabular {
   font-variant-numeric: tabular-nums;
+}
+
+/* Le seul mouvement non déclenché : les points du mois apparaissent jour après jour. */
+@keyframes dot-in {
+  from {
+    transform: scale(0);
+  }
+}
+.dot-in {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: dot-in 420ms cubic-bezier(0.2, 0.9, 0.3, 1.15) both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .dot-in {
+    animation: none;
+  }
 }

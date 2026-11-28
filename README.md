@@ -10,6 +10,7 @@ Application de bureau Windows pour gérer ses comptes personnels : une alternati
 - [Inventaire des fonctionnalités de HomeBank](docs/HOMEBANK_FEATURES.md)
 - [IA locale](docs/IA_LOCALE.md)
 - [Charte graphique](docs/CHARTE.md)
+- [Direction UI / UX](docs/DESIGN.md)
 
 ## Technologies
 
