@@ -34,7 +34,11 @@ export function installApercu() {
     // Les modifications ne sont pas conservées dans l'aperçu.
     set_status: (a) => (a?.transactionIds as unknown[] | undefined)?.length ?? 0,
     set_category: () => null,
-    reconcile_month: () => 1,
+    reconcile_transactions: (a) => (a?.transactionIds as unknown[] | undefined)?.length ?? 0,
+    payees: () => data.payees,
+    create_transaction: () => 999,
+    update_transaction: () => null,
+    delete_transactions: (a) => (a?.transactionIds as unknown[] | undefined)?.length ?? 0,
   };
 
   (window as unknown as { __TAURI_INTERNALS__: unknown }).__TAURI_INTERNALS__ = {

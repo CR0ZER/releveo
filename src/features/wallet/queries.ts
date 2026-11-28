@@ -5,6 +5,7 @@ import {
   type ImportReport_Serialize as ImportReport,
   type MonthDetail_Serialize as MonthDetail,
   type MonthSummary,
+  type TransactionInput_Deserialize as TransactionInput,
   type TransactionRow_Serialize as TransactionRow,
   type WalletStats_Serialize as WalletStats,
 } from "@/lib/bindings";
@@ -14,6 +15,7 @@ export type {
   ImportReport,
   MonthDetail,
   MonthSummary,
+  TransactionInput,
   TransactionRow,
   WalletStats,
 };
@@ -76,18 +78,39 @@ export function useSetCategory() {
   });
 }
 
-export function useReconcileMonth() {
+export function usePayees() {
+  return useQuery({ queryKey: [...WALLET, "payees"], queryFn: () => commands.payees() });
+}
+
+export function useCreateTransaction() {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: ({
-      accountId,
-      month,
-      closingBalance,
-    }: {
-      accountId: number;
-      month: string;
-      closingBalance: number;
-    }) => commands.reconcileMonth(accountId, month, closingBalance),
+    mutationFn: (input: TransactionInput) => commands.createTransaction(input),
+    onSuccess: () => client.invalidateQueries({ queryKey: WALLET }),
+  });
+}
+
+export function useUpdateTransaction() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, input }: { id: number; input: TransactionInput }) =>
+      commands.updateTransaction(id, input),
+    onSuccess: () => client.invalidateQueries({ queryKey: WALLET }),
+  });
+}
+
+export function useDeleteTransactions() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (ids: number[]) => commands.deleteTransactions(ids),
+    onSuccess: () => client.invalidateQueries({ queryKey: WALLET }),
+  });
+}
+
+export function useReconcileTransactions() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (ids: number[]) => commands.reconcileTransactions(ids),
     onSuccess: () => client.invalidateQueries({ queryKey: WALLET }),
   });
 }

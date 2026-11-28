@@ -35,7 +35,11 @@ pub fn specta_builder() -> Builder<tauri::Wry> {
         commands::categories,
         commands::set_status,
         commands::set_category,
-        commands::reconcile_month,
+        commands::reconcile_transactions,
+        commands::payees,
+        commands::create_transaction,
+        commands::update_transaction,
+        commands::delete_transactions,
     ])
 }
 

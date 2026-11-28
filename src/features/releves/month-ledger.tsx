@@ -1,12 +1,14 @@
 import { Search, Split } from "lucide-react";
-import type { ReactNode } from "react";
+import type { KeyboardEvent, ReactNode } from "react";
 import { Amount } from "@/components/money/amount";
 import type { Status } from "@/components/money/status";
 import { StatusDot } from "@/components/money/status-dot";
+import { ContextMenu, ContextMenuContent, ContextMenuTrigger } from "@/components/ui/context-menu";
 import { CategoryPicker } from "@/features/releves/category-picker";
 import { isActive, needsCategory } from "@/features/releves/transaction-state";
+import type { Selection } from "@/features/releves/use-selection";
 import type { TransactionRow } from "@/features/wallet/queries";
-import { formatShortDay } from "@/lib/format";
+import { formatMoney, formatShortDay } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 export type LedgerFilter = "all" | "uncategorized" | "unchecked";
@@ -70,6 +72,9 @@ function CategoryCell({
   );
 }
 
+/** Raccourcis du registre, traités par la page. */
+export type LedgerShortcut = "point" | "delete" | "open";
+
 export function MonthLedger({
   title,
   rows,
@@ -82,13 +87,22 @@ export function MonthLedger({
   counts,
   emptyState,
   currency = "EUR",
-  onAdvance,
   onCategorize,
+  actions,
+  selection,
+  onShortcut,
+  renderMenu,
 }: {
-  /** Clic sur le point de pointage ; absent = lecture seule. */
-  onAdvance?: (t: TransactionRow) => void;
+  /** Boutons affichés à côté du titre (ajout d'une opération…). */
+  actions?: ReactNode;
   /** Choix d'une catégorie dans la ligne ; absent = lecture seule. */
   onCategorize?: (t: TransactionRow, categoryId: number | null) => void;
+  /** Sélection des lignes (clic, Ctrl, Maj, clavier). */
+  selection: Selection;
+  /** Raccourci clavier ou double-clic, appliqué à la sélection. */
+  onShortcut: (shortcut: LedgerShortcut) => void;
+  /** Contenu du menu du clic droit, pour la sélection en cours. */
+  renderMenu: () => ReactNode;
   /** Devise du compte affiché. */
   currency?: string;
   title: string;
@@ -113,12 +127,51 @@ export function MonthLedger({
     ? "grid-cols-[2.25rem_4.5rem_minmax(0,1.3fr)_minmax(0,1fr)_7.5rem_7.5rem]"
     : "grid-cols-[2.25rem_4.5rem_minmax(0,1.3fr)_minmax(0,1fr)_7.5rem]";
 
+  const order = rows.map((t) => t.id);
+  const { selected, active } = selection;
+
+  const move = (delta: number, extend: boolean) => {
+    if (order.length === 0) return;
+    const index = active === null ? (delta > 0 ? -1 : order.length) : order.indexOf(active);
+    const next = order[Math.min(order.length - 1, Math.max(0, index + delta))];
+    selection.select(next, extend ? "range" : "single");
+    document.getElementById(`op-${next}`)?.scrollIntoView({ block: "nearest" });
+  };
+
+  const onKeyDown = (e: KeyboardEvent<HTMLUListElement>) => {
+    const key = e.key.toLowerCase();
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+      e.preventDefault();
+      move(e.key === "ArrowDown" ? 1 : -1, e.shiftKey);
+    } else if (key === "a" && (e.ctrlKey || e.metaKey)) {
+      e.preventDefault();
+      selection.selectAll();
+    } else if (e.key === "Escape") {
+      selection.clear();
+    } else if (e.key === " " && active !== null) {
+      e.preventDefault();
+      selection.select(active, "toggle");
+    } else if (e.key === "Enter") {
+      e.preventDefault();
+      onShortcut("open");
+    } else if (key === "p" && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      e.preventDefault();
+      onShortcut("point");
+    } else if (e.key === "Delete") {
+      e.preventDefault();
+      onShortcut("delete");
+    }
+  };
+
   return (
     <section aria-labelledby="operations-du-mois" className="flex min-w-0 flex-col gap-3">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 id="operations-du-mois" className="text-[15px] font-semibold">
-          {title}
-        </h2>
+        <div className="flex items-center gap-3">
+          <h2 id="operations-du-mois" className="text-[15px] font-semibold">
+            {title}
+          </h2>
+          {actions}
+        </div>
         <div className="flex flex-wrap items-center gap-2">
           <div
             role="radiogroup"
@@ -182,66 +235,102 @@ export function MonthLedger({
             </div>
           ))
         ) : (
-          <ul>
-            {rows.map((t) => {
-              const muted = !isActive(t);
-              return (
-                <li
-                  key={t.id}
-                  className={cn(
-                    "grid min-h-10 items-center border-b border-border/50 px-2 text-[13.5px] transition-colors last:border-0 hover:bg-foreground/[0.025]",
-                    columns,
-                    needsCategory(t) && "bg-expense/[0.03]",
-                    muted && "text-muted-foreground",
-                  )}
-                >
-                  <StatusDot
-                    status={dotStatus(t.status)}
-                    onAdvance={onAdvance && !muted ? () => onAdvance(t) : undefined}
-                    className="justify-self-center"
-                  />
-                  <span className="text-muted-foreground tabular">
-                    {formatShortDay(t.date).replace(/^\S+ /, "")}
-                  </span>
-                  <span className="min-w-0 truncate pr-3">
-                    <span className={cn("font-medium", t.status === "void" && "line-through")}>
-                      {t.payee ?? t.memo ?? "Sans tiers"}
-                    </span>
-                    {t.payee && t.memo && (
-                      <span className="text-muted-foreground">{`  ${t.memo}`}</span>
-                    )}
-                    {t.status === "remind" && (
-                      <span className="ml-2 text-xs text-muted-foreground">(rappel)</span>
-                    )}
-                    {t.status === "void" && (
-                      <span className="ml-2 text-xs text-muted-foreground">(annulée)</span>
-                    )}
-                    {showAccount && (
-                      <span className="ml-2 text-xs text-muted-foreground">{t.accountName}</span>
-                    )}
-                  </span>
-                  <CategoryCell
-                    t={t}
-                    onCategorize={onCategorize ? (id) => onCategorize(t, id) : undefined}
-                  />
-                  <Amount
-                    cents={t.amount}
-                    currency={currency}
-                    signed
-                    tone={!muted}
-                    className={cn("text-right font-medium", t.status === "void" && "line-through")}
-                  />
-                  {showBalance && (
-                    <Amount
-                      cents={t.runningBalance}
-                      currency={currency}
-                      className="pr-2 text-right text-muted-foreground"
-                    />
-                  )}
-                </li>
-              );
-            })}
-          </ul>
+          <ContextMenu>
+            <ContextMenuTrigger asChild>
+              <ul
+                role="listbox"
+                aria-label={title}
+                aria-multiselectable="true"
+                aria-activedescendant={active !== null ? `op-${active}` : undefined}
+                tabIndex={0}
+                onKeyDown={onKeyDown}
+                className="outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
+              >
+                {rows.map((t) => {
+                  const muted = !isActive(t);
+                  const isSelected = selected.has(t.id);
+                  return (
+                    <li
+                      key={t.id}
+                      id={`op-${t.id}`}
+                      role="option"
+                      aria-selected={isSelected}
+                      aria-label={`${formatShortDay(t.date)}, ${t.payee ?? t.memo ?? "sans tiers"}, ${formatMoney(t.amount, { signed: true, currency })}`}
+                      onClick={(e) =>
+                        selection.select(
+                          t.id,
+                          e.shiftKey ? "range" : e.ctrlKey || e.metaKey ? "toggle" : "single",
+                        )
+                      }
+                      onDoubleClick={() => {
+                        selection.select(t.id, "single");
+                        onShortcut("open");
+                      }}
+                      onContextMenu={() => {
+                        if (!isSelected) selection.select(t.id, "single");
+                      }}
+                      className={cn(
+                        "relative grid min-h-10 cursor-default items-center border-b border-border/50 px-2 text-[13.5px] transition-colors last:border-0",
+                        columns,
+                        !isSelected && "hover:bg-foreground/[0.03]",
+                        !isSelected && needsCategory(t) && "bg-expense/[0.03]",
+                        isSelected &&
+                          "bg-primary/[0.09] before:absolute before:inset-y-0 before:left-0 before:w-0.5 before:bg-primary dark:bg-dot-soft/[0.12] dark:before:bg-dot-soft",
+                        active === t.id && "outline-1 -outline-offset-1 outline-primary/30",
+                        muted && "text-muted-foreground",
+                      )}
+                    >
+                      <StatusDot status={dotStatus(t.status)} className="justify-self-center" />
+                      <span className="text-muted-foreground tabular">
+                        {formatShortDay(t.date).replace(/^\S+ /, "")}
+                      </span>
+                      <span className="min-w-0 truncate pr-3">
+                        <span className={cn("font-medium", t.status === "void" && "line-through")}>
+                          {t.payee ?? t.memo ?? "Sans tiers"}
+                        </span>
+                        {t.payee && t.memo && (
+                          <span className="text-muted-foreground">{`  ${t.memo}`}</span>
+                        )}
+                        {t.status === "remind" && (
+                          <span className="ml-2 text-xs text-muted-foreground">(rappel)</span>
+                        )}
+                        {t.status === "void" && (
+                          <span className="ml-2 text-xs text-muted-foreground">(annulée)</span>
+                        )}
+                        {showAccount && (
+                          <span className="ml-2 text-xs text-muted-foreground">
+                            {t.accountName}
+                          </span>
+                        )}
+                      </span>
+                      <CategoryCell
+                        t={t}
+                        onCategorize={onCategorize ? (id) => onCategorize(t, id) : undefined}
+                      />
+                      <Amount
+                        cents={t.amount}
+                        currency={currency}
+                        signed
+                        tone={!muted}
+                        className={cn(
+                          "text-right font-medium",
+                          t.status === "void" && "line-through",
+                        )}
+                      />
+                      {showBalance && (
+                        <Amount
+                          cents={t.runningBalance}
+                          currency={currency}
+                          className="pr-2 text-right text-muted-foreground"
+                        />
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
+            </ContextMenuTrigger>
+            <ContextMenuContent className="w-64">{renderMenu()}</ContextMenuContent>
+          </ContextMenu>
         )}
       </div>
     </section>

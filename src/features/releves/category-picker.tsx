@@ -48,6 +48,9 @@ export function CategoryPicker({
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger
+        // Choisir une catégorie ne change pas la sélection des lignes du registre.
+        onClick={(e) => e.stopPropagation()}
+        onDoubleClick={(e) => e.stopPropagation()}
         className={cn(
           "group flex min-w-0 items-center gap-1 rounded-md text-left focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
           triggerClassName,

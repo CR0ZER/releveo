@@ -7,7 +7,7 @@ use releveo_core::model::{
     AccountKind, AssignMode, CategoryKind, Flag, Id, Payment, RecurrenceUnit, RuleField,
     StatementSource, Status, WeekendRule, YearMonth,
 };
-use rusqlite::params;
+use rusqlite::{OptionalExtension, params};
 
 use crate::Result;
 
@@ -437,6 +437,10 @@ impl Writer<'_> {
                 params![id, status.as_str()],
             )?;
         }
+        // Un mois n'est rapproché que si toutes ses opérations le sont.
+        for (account_id, month) in self.account_months(ids)? {
+            self.refresh_statement(account_id, month)?;
+        }
         Ok(changed)
     }
 
@@ -460,33 +464,256 @@ impl Writer<'_> {
         Ok(())
     }
 
-    /// Rapproche un mois : les opérations pointées du compte jusqu'à la fin du
-    /// mois deviennent rapprochées, le relevé est marqué rapproché avec son
-    /// solde de fin. Renvoie le nombre d'opérations rapprochées.
-    pub(crate) fn reconcile(
-        &self,
-        account_id: Id,
-        month: YearMonth,
-        closing: Money,
-    ) -> Result<usize> {
-        let end = month.last_day().to_string();
-        let changed = self.tx.execute(
-            "UPDATE transactions SET status = 'reconciled'
-             WHERE account_id = ?1 AND date <= ?2 AND status = 'cleared' AND pending = 0",
-            params![account_id, end],
+    /// Comptes et mois touchés par des opérations.
+    fn account_months(&self, ids: &[Id]) -> Result<Vec<(Id, YearMonth)>> {
+        let mut out: Vec<(Id, YearMonth)> = Vec::new();
+        for id in ids {
+            let row: Option<(Id, String)> = self
+                .tx
+                .query_row(
+                    "SELECT account_id, date FROM transactions WHERE id = ?1",
+                    [id],
+                    |r| Ok((r.get(0)?, r.get(1)?)),
+                )
+                .optional()?;
+            if let Some((account, date)) = row
+                && let Ok(date) = date.parse::<NaiveDate>()
+            {
+                let key = (account, YearMonth::of(date));
+                if !out.contains(&key) {
+                    out.push(key);
+                }
+            }
+        }
+        Ok(out)
+    }
+
+    /// Met à jour le relevé d'un compte pour un mois : rapproché si toutes ses
+    /// opérations actives sont rapprochées.
+    fn refresh_statement(&self, account_id: Id, month: YearMonth) -> Result<()> {
+        let (active, open): (i64, i64) = self.tx.query_row(
+            "SELECT COUNT(*), COALESCE(SUM(status <> 'reconciled'), 0) FROM transactions
+             WHERE account_id = ?1 AND date BETWEEN ?2 AND ?3
+               AND status NOT IN ('remind', 'void') AND pending = 0",
+            params![
+                account_id,
+                month.first_day().to_string(),
+                month.last_day().to_string()
+            ],
+            |r| Ok((r.get(0)?, r.get(1)?)),
         )?;
-        self.upsert_statement(
-            account_id,
-            month,
-            StatementSource::Manual,
-            true,
-            Some(closing),
-        )?;
-        self.tx.execute(
-            "UPDATE accounts SET last_reconciled_on = ?2
-             WHERE id = ?1 AND (last_reconciled_on IS NULL OR last_reconciled_on < ?2)",
-            params![account_id, end],
-        )?;
+        if active == 0 {
+            return Ok(());
+        }
+        self.upsert_statement(account_id, month, StatementSource::Manual, open == 0, None)?;
+        Ok(())
+    }
+
+    /// Rapproche des opérations (celles qu'on a vérifiées sur le relevé) : elles
+    /// deviennent rapprochées et verrouillées. Les rappels, annulées et
+    /// opérations en attente sont ignorés. Renvoie le nombre d'opérations
+    /// rapprochées.
+    pub fn reconcile_transactions(&self, ids: &[Id]) -> Result<usize> {
+        let mut changed = 0;
+        for id in ids {
+            changed += self.tx.execute(
+                "UPDATE transactions SET status = 'reconciled'
+                 WHERE id = ?1 AND status IN ('none', 'cleared') AND pending = 0",
+                [id],
+            )?;
+        }
+        for (account_id, month) in self.account_months(ids)? {
+            self.refresh_statement(account_id, month)?;
+            self.tx.execute(
+                "UPDATE accounts SET last_reconciled_on = (
+                     SELECT MAX(date) FROM transactions
+                     WHERE account_id = ?1 AND status = 'reconciled')
+                 WHERE id = ?1",
+                [account_id],
+            )?;
+        }
         Ok(changed)
     }
+
+    /// Supprime plusieurs opérations ; refusé (et rien n'est supprimé) si
+    /// l'une d'elles est rapprochée.
+    pub fn delete_transactions(&self, ids: &[Id]) -> Result<usize> {
+        let months = self.account_months(ids)?;
+        let mut deleted = 0;
+        for id in ids {
+            let exists: bool = self.tx.query_row(
+                "SELECT EXISTS (SELECT 1 FROM transactions WHERE id = ?1)",
+                [id],
+                |r| r.get(0),
+            )?;
+            // Déjà supprimée avec l'autre moitié de son virement.
+            if !exists {
+                continue;
+            }
+            self.delete_transaction(*id)?;
+            deleted += 1;
+        }
+        for (account_id, month) in months {
+            self.refresh_statement(account_id, month)?;
+        }
+        Ok(deleted)
+    }
+
+    /// Retrouve un tiers par son nom (sans tenir compte de la casse ni des
+    /// espaces autour), ou le crée.
+    pub fn payee_by_name(&self, name: &str) -> Result<Id> {
+        let name = name.trim();
+        let existing: Option<Id> = self
+            .tx
+            .query_row(
+                "SELECT id FROM payees WHERE name = ?1 COLLATE NOCASE ORDER BY id LIMIT 1",
+                [name],
+                |r| r.get(0),
+            )
+            .optional()?;
+        match existing {
+            Some(id) => Ok(id),
+            None => self.insert_payee(&NewPayee {
+                name: name.to_owned(),
+                ..Default::default()
+            }),
+        }
+    }
+
+    /// Statut, ventilation et virement d'une opération : ce qui décide si elle
+    /// peut être modifiée.
+    fn editable(&self, id: Id) -> Result<()> {
+        let row: Option<(String, Option<Id>, i64)> = self
+            .tx
+            .query_row(
+                "SELECT status, transfer_id,
+                        (SELECT COUNT(*) FROM splits WHERE transaction_id = t.id)
+                 FROM transactions t WHERE id = ?1",
+                [id],
+                |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
+            )
+            .optional()?;
+        let Some((status, transfer, splits)) = row else {
+            return Err(crate::DbError::Invalid("opération introuvable".into()));
+        };
+        if status == "reconciled" {
+            return Err(crate::DbError::Invalid(
+                "opération rapprochée : repasse-la en « pointée » pour la modifier".into(),
+            ));
+        }
+        if transfer.is_some() || splits > 0 {
+            return Err(crate::DbError::Invalid(
+                "les virements internes et les opérations ventilées ne se modifient pas encore ici"
+                    .into(),
+            ));
+        }
+        Ok(())
+    }
+
+    /// Ajoute une opération saisie à la main.
+    pub fn create_transaction(&self, e: &EditTransaction) -> Result<Id> {
+        let payee_id = match e.payee.as_deref().map(str::trim) {
+            Some(name) if !name.is_empty() => Some(self.payee_by_name(name)?),
+            _ => None,
+        };
+        let id = self.insert_transaction(&NewTransaction {
+            account_id: e.account_id,
+            date: e.date,
+            amount: e.amount,
+            status: e.status,
+            pending: false,
+            payment: e.payment,
+            number: e.number.clone(),
+            payee_id,
+            category_id: e.category_id,
+            memo: e.memo.clone(),
+            raw_label: None,
+            flag: None,
+            bank_ref: None,
+            external_id: None,
+            splits: Vec::new(),
+            tag_ids: Vec::new(),
+        })?;
+        // Saisie à la main : la catégorie vient de l'utilisateur.
+        self.tx.execute(
+            "UPDATE transactions SET category_source = CASE WHEN category_id IS NULL
+                 THEN NULL ELSE 'manual' END WHERE id = ?1",
+            [id],
+        )?;
+        Ok(id)
+    }
+
+    /// Modifie une opération simple (ni rapprochée, ni ventilée, ni virement).
+    pub fn update_transaction(&self, id: Id, e: &EditTransaction) -> Result<()> {
+        self.editable(id)?;
+        let payee_id = match e.payee.as_deref().map(str::trim) {
+            Some(name) if !name.is_empty() => Some(self.payee_by_name(name)?),
+            _ => None,
+        };
+        self.tx.execute(
+            "UPDATE transactions SET account_id = ?2, date = ?3, amount = ?4, status = ?5,
+                 payment = ?6, number = ?7, payee_id = ?8, memo = ?9,
+                 category_source = CASE
+                     WHEN ?10 IS NULL THEN NULL
+                     WHEN category_id IS ?10 THEN category_source
+                     ELSE 'manual' END,
+                 category_id = ?10
+             WHERE id = ?1",
+            params![
+                id,
+                e.account_id,
+                e.date.to_string(),
+                e.amount.cents(),
+                e.status.as_str(),
+                e.payment.as_str(),
+                e.number,
+                payee_id,
+                e.memo,
+                e.category_id
+            ],
+        )?;
+        Ok(())
+    }
+
+    /// Supprime une opération non rapprochée (et l'autre moitié d'un virement).
+    pub fn delete_transaction(&self, id: Id) -> Result<()> {
+        let row: Option<(String, Option<Id>)> = self
+            .tx
+            .query_row(
+                "SELECT status, transfer_id FROM transactions WHERE id = ?1",
+                [id],
+                |r| Ok((r.get(0)?, r.get(1)?)),
+            )
+            .optional()?;
+        let Some((status, transfer)) = row else {
+            return Err(crate::DbError::Invalid("opération introuvable".into()));
+        };
+        if status == "reconciled" {
+            return Err(crate::DbError::Invalid(
+                "opération rapprochée : repasse-la en « pointée » pour la supprimer".into(),
+            ));
+        }
+        self.tx
+            .execute("DELETE FROM transactions WHERE id = ?1", [id])?;
+        if let Some(other) = transfer {
+            self.tx
+                .execute("DELETE FROM transactions WHERE id = ?1", [other])?;
+        }
+        Ok(())
+    }
+}
+
+/// Opération saisie ou modifiée à la main.
+#[derive(Debug, Clone)]
+pub struct EditTransaction {
+    pub account_id: Id,
+    pub date: NaiveDate,
+    pub amount: Money,
+    /// Nom du tiers : retrouvé, ou créé s'il n'existe pas.
+    pub payee: Option<String>,
+    pub category_id: Option<Id>,
+    pub memo: Option<String>,
+    pub number: Option<String>,
+    pub status: Status,
+    pub payment: Payment,
 }

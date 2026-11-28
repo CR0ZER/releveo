@@ -1,4 +1,4 @@
-import { NEXT_STATUS, type Status } from "@/components/money/status";
+import type { Status } from "@/components/money/status";
 import { cn } from "@/lib/utils";
 
 const LABELS: Record<Status, string> = {
@@ -9,17 +9,10 @@ const LABELS: Record<Status, string> = {
 
 /**
  * Pointage d'une opération, en point qui se remplit (rappel du logo) :
- * ○ non pointée → ◐ pointée → ● rapprochée.
+ * ○ non pointée → ◐ pointée → ● rapprochée. Simple indicateur : le pointage
+ * se fait sur la sélection (barre, clic droit, touche P).
  */
-export function StatusDot({
-  status,
-  onAdvance,
-  className,
-}: {
-  status: Status;
-  onAdvance?: () => void;
-  className?: string;
-}) {
+export function StatusDot({ status, className }: { status: Status; className?: string }) {
   const glyph = (
     <svg viewBox="0 0 16 16" className="size-4" aria-hidden="true">
       <circle
@@ -50,26 +43,9 @@ export function StatusDot({
     </svg>
   );
 
-  if (!onAdvance) {
-    return (
-      <span role="img" aria-label={LABELS[status]} title={LABELS[status]} className={className}>
-        {glyph}
-      </span>
-    );
-  }
-
   return (
-    <button
-      type="button"
-      onClick={onAdvance}
-      aria-label={`${LABELS[status]} — cliquer pour passer à « ${LABELS[NEXT_STATUS[status]]} »`}
-      title={LABELS[status]}
-      className={cn(
-        "flex size-7 items-center justify-center rounded-full transition-colors hover:bg-primary/10 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
-        className,
-      )}
-    >
+    <span role="img" aria-label={LABELS[status]} title={LABELS[status]} className={className}>
       {glyph}
-    </button>
+    </span>
   );
 }

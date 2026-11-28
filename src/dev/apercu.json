@@ -211,13 +211,6 @@
           "spent": 5000
         }
       ],
-      "reconciliation": {
-        "accountId": 3,
-        "clearedBalanceAtEnd": 0,
-        "clearedCount": 0,
-        "reconciledAt": "2026-11-28T21:36:54Z",
-        "statementClosing": null
-      },
       "summary": {
         "count": 1,
         "expense": 5000,
@@ -270,13 +263,6 @@
           "spent": 4000
         }
       ],
-      "reconciliation": {
-        "accountId": 1,
-        "clearedBalanceAtEnd": 228265,
-        "clearedCount": 0,
-        "reconciledAt": "2026-11-28T21:36:54Z",
-        "statementClosing": null
-      },
       "summary": {
         "count": 4,
         "expense": 96735,
@@ -382,13 +368,6 @@
     },
     "2026-10|2": {
       "categories": [],
-      "reconciliation": {
-        "accountId": 2,
-        "clearedBalanceAtEnd": 520000,
-        "clearedCount": 0,
-        "reconciledAt": "2026-11-28T21:36:54Z",
-        "statementClosing": null
-      },
       "summary": {
         "count": 0,
         "expense": 0,
@@ -429,13 +408,6 @@
           "spent": 2000
         }
       ],
-      "reconciliation": {
-        "accountId": 4,
-        "clearedBalanceAtEnd": 8000,
-        "clearedCount": 0,
-        "reconciledAt": "2026-11-28T21:36:54Z",
-        "statementClosing": null
-      },
       "summary": {
         "count": 1,
         "expense": 2000,
@@ -494,7 +466,6 @@
           "spent": 2000
         }
       ],
-      "reconciliation": null,
       "summary": {
         "count": 5,
         "expense": 98735,
@@ -661,13 +632,6 @@
           "spent": 1000
         }
       ],
-      "reconciliation": {
-        "accountId": 1,
-        "clearedBalanceAtEnd": 223666,
-        "clearedCount": 1,
-        "reconciledAt": null,
-        "statementClosing": null
-      },
       "summary": {
         "count": 5,
         "expense": 16099,
@@ -834,7 +798,6 @@
           "spent": 1000
         }
       ],
-      "reconciliation": null,
       "summary": {
         "count": 5,
         "expense": 16099,
@@ -1043,6 +1006,24 @@
       }
     ]
   },
+  "payees": [
+    {
+      "defaultCategoryId": 5,
+      "defaultPayment": "debit_card",
+      "hidden": false,
+      "id": 1,
+      "name": "Supermarché",
+      "usage": 2
+    },
+    {
+      "defaultCategoryId": 3,
+      "defaultPayment": "bank_transfer",
+      "hidden": false,
+      "id": 2,
+      "name": "Employeur",
+      "usage": 1
+    }
+  ],
   "walletStats": {
     "accounts": 4,
     "categories": 5,
