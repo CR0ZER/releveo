@@ -50,7 +50,6 @@ export function CommandPalette({
               keywords={item.keywords}
               onSelect={() => run(() => navigate({ to: item.to }))}
             >
-              <item.icon />
               {item.label}
             </CommandItem>
           ))}

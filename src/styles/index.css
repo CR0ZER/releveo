@@ -170,19 +170,21 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* Le seul mouvement non déclenché : les points du mois apparaissent jour après jour. */
-@keyframes dot-in {
+/* Le seul mouvement non déclenché : la frise des relevés se dessine à l'ouverture. */
+@keyframes rail-grow {
   from {
-    transform: scale(0);
+    transform: scaleY(0);
   }
 }
-.dot-in {
-  transform-box: fill-box;
-  transform-origin: center;
-  animation: dot-in 420ms cubic-bezier(0.2, 0.9, 0.3, 1.15) both;
+.rail-bar {
+  transform-origin: bottom;
+  animation: rail-grow 480ms cubic-bezier(0.2, 0.9, 0.3, 1) both;
+}
+.rail-bar-down {
+  transform-origin: top;
 }
 @media (prefers-reduced-motion: reduce) {
-  .dot-in {
+  .rail-bar {
     animation: none;
   }
 }

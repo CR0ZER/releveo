@@ -1,98 +1,99 @@
 # Direction UI / UX — Releveo
 
-> Proposition du 28/11/2026. Complète la [charte graphique](CHARTE.md), qui fixe le logo et ses couleurs.
+> Version 2 du 28/11/2026, après ton retour sur la première proposition. Complète la [charte graphique](CHARTE.md).
 
-## Le sujet
+## Le sujet, tel que tu l'utilises
 
-- **Quoi** : un logiciel de comptes personnels, sur une tour Windows, pour une seule personne qui tient ses comptes sérieusement depuis des années (venant de HomeBank).
-- **Son travail principal** : savoir en un coup d'œil **où j'en suis** (soldes, fin de mois, ce qui arrive), puis **saisir, pointer et vérifier** des opérations vite, au clavier.
-- **Le vocabulaire du sujet** : le *relevé* bancaire (d'où le nom), les lignes d'un registre, le *pointage* (la petite marque qu'on fait à côté de chaque ligne vérifiée), les jours du mois.
+- **Le rythme est mensuel.** Une fois par mois, la banque envoie le relevé du mois précédent. Tu **importes le fichier OFX du mois entier**, puis tu le passes en revue. Tu ne saisis pas au jour le jour.
+- **Le travail principal de l'app** est donc d'accompagner ce **rituel du relevé** :
+  1. importer le fichier ;
+  2. catégoriser ce que l'app n'a pas reconnu ;
+  3. pointer ;
+  4. rapprocher avec le solde du relevé.
 
-## L'idée qui rend Releveo reconnaissable
+  Ensuite, l'app doit dire comment ce mois se compare aux autres.
+- **L'unité de l'app est le mois**, pas le jour. Le nom le dit d'ailleurs : *relevé*.
 
-Le logo est une **trame de points qui grossissent**. On en fait le langage visuel de l'app, là où il porte une information. Ce n'est pas une décoration.
+Ce qui a changé par rapport à la version 1 :
+- le calendrier par jour **disparaît** : il ne sert à rien pour un import mensuel ;
+- la barre latérale **disparaît** au profit d'une navigation en haut et d'une **frise des mois**.
 
-1. **Le calendrier en points** (élément signature de l'Accueil) : chaque jour du mois est un point dont la **taille est proportionnelle aux dépenses du jour**. Un mois se lit comme une trame : les gros points sautent aux yeux (courses, loyer), les jours calmes restent minuscules. Les jours à venir montrent en **cercles creux** les opérations planifiées. C'est le logo, animé par tes propres données.
-2. **Le pointage en points** : le statut d'une opération est un point qui se remplit, comme la marque au crayon sur un relevé.
-   - `○` aucun
-   - `◐` pointé (la banque l'a enregistrée)
-   - `●` rapproché (vérifié sur le relevé)
+## L'élément signature : la frise des relevés
 
-   Un clic le fait avancer.
+En haut de l'écran Relevés court une frise des 12 derniers mois. C'est à la fois **la navigation et la vue d'ensemble de l'année**. Chaque mois montre :
+- une **barre de solde** : vers le haut en sarcelle si tu as gagné plus que dépensé, vers le bas en orange sinon. Les mois en déficit sautent aux yeux ;
+- son **état**, avec les points du logo :
+  - `●` rapproché (mois terminé) ;
+  - `◐` en cours de traitement ;
+  - `○` relevé pas encore importé.
 
-Toute l'audace est mise là. Le reste est calme et discipliné.
+Un clic ouvre le mois. Toute l'audace visuelle est mise là ; le reste est calme.
 
-## Couleurs
+## L'écran d'un mois
+
+```
+┌ ▣ Releveo   Relevés  Analyse  Budget  Échéances        ⌕ Rechercher  Ctrl K   ⚙   ─ ▢ ✕ ┐
+├────────────────────────────────────────────────────────────────────────────────────────┤
+│  déc. jan. fév. mars avr. mai juin juil. août sept. oct. [nov.] déc.                    │ ← frise
+│   ▂    ▃   ▁    ▅    ▂   ▄   ▃    ▇     ▂    ▃     ▄     ▆    ·                         │   (barres de solde)
+│   ●    ●   ●    ●    ●   ●   ●    ●     ●    ●     ●     ◐    ○                         │   (états)
+├────────────────────────────────────────────────────────────────────────────────────────┤
+│  Novembre 2026                                           [ Catégoriser 3 opérations ]  │ ← titre en Lexend
+│  +385,49 € ce mois   Entrées 2 524,20 €   Sorties 2 138,71 €                            │
+│  ① Importé ✓   ② Catégoriser (3)   ③ Pointer (12)   ④ Rapprocher                       │ ← parcours du relevé
+│                                                                                        │
+│  Compte courant  2 140,52 €    Espèces  85,00 €    Livret A  9 050,00 €    …           │ ← comptes du mois
+│ ┌ Opérations de novembre ────────────────────────┐   Où est parti l'argent            │
+│ │ [Toutes] [À catégoriser 3] [À pointer 12]  ⌕   │   Logement   ███████▏| 915 €        │ ← barres + repère
+│ │ ○ 28 nov.  Supermarché    Courses     −38,90 € │   Alimentation ████▌ |  487 €       │   de moyenne
+│ │ …                                              │   Transport  ███|     307 €         │
+│ └────────────────────────────────────────────────┘                                     │
+└────────────────────────────────────────────────────────────────────────────────────────┘
+```
+
+- **Le parcours du relevé** est une vraie séquence, donc il est numéroté. Le bouton principal propose toujours **l'étape suivante** (« Catégoriser 3 opérations », puis « Pointer 12 opérations », puis « Rapprocher avec le relevé »).
+- **Où est parti l'argent** compare chaque catégorie du mois à **ta moyenne sur 12 mois** (un trait vertical). On voit tout de suite ce qui dérape ce mois-ci.
+- Le contenu est aligné à gauche ; les montants sont alignés à droite sur leurs chiffres.
+
+## La barre du haut et les boutons de fenêtre
+
+- Une seule barre de 48 px : logo, **onglets** (Relevés, Analyse, Budget, Échéances), recherche `Ctrl+K`, menu réglages. On la saisit pour déplacer la fenêtre et on double-clique pour l'agrandir.
+- **Les boutons de fenêtre sont dessinés par l'app** dans le même style que le reste : traits fins, coins arrondis, une petite pastille au survol. « Fermer » se teinte en rouge au survol, pour qu'on ne le confonde jamais. Ils ne copient plus l'aspect de Windows.
+- Supprimer la barre latérale libère ~240 px pour le registre, qui est l'écran où tu passes le plus de temps.
+
+## Couleurs (inchangées)
 
 | Nom | Hex | Rôle |
 |---|---|---|
-| **Encre** | `#0E1B3D` | Texte principal en thème clair : un bleu-noir d'encre, pas un gris |
-| **Bleu nuit** | `#1E3A8A` | Marque, élément actif, gros points du calendrier |
-| **Bleu ciel** | `#93C5FD` | Petits points, accents doux |
-| **Papier** | `#F4F6FA` | Fond de l'app : un blanc légèrement froid, comme un relevé |
-| **Revenu** | `#0F766E` | Sarcelle : montants positifs |
-| **Dépense** | `#C2410C` | Orange brûlé : montants négatifs, dépassements |
+| **Encre** | `#0E1B3D` | Texte principal |
+| **Bleu nuit** | `#1E3A8A` | Marque, onglet actif, mois sélectionné |
+| **Bleu ciel** | `#93C5FD` | Accents doux, états en sombre |
+| **Papier** | `#F4F6FA` | Fond de l'app |
+| **Revenu** | `#0F766E` | Sarcelle : montants positifs, mois excédentaires |
+| **Dépense** | `#C2410C` | Orange brûlé : montants négatifs, mois déficitaires, dépassements |
 
-Les revenus et les dépenses s'opposent en **bleu-vert et orange** plutôt qu'en vert et rouge. Le couple reste lisible pour les daltoniens, il diffère aussi en luminosité, et il ne se confond pas avec le bleu de la marque.
+## Typographie (inchangée)
 
-En thème sombre, le fond est le **bleu nuit profond de la charte** (`#0F172A`), jamais du noir.
+- **Lexend** : titres (le nom du mois en grand) et montants isolés.
+- **Instrument Sans** : texte et tableaux, avec des chiffres tabulaires.
 
-## Typographie
-
-| Police | Rôle |
-|---|---|
-| **Lexend** (celle du logo) | Titres et **gros montants**. Les euros sont en grand et les centimes plus petits et plus clairs : le montant devient un élément graphique |
-| **Instrument Sans** | Texte et tableaux : plus étroite que Lexend, nette dans les listes denses, chiffres tabulaires pour aligner les colonnes |
-
-Échelle de tailles : 12 · 13 · 15 (texte) · 18 · 24 · 32 · 56 (solde principal).
-
-Règles :
-- jamais de libellés en MAJUSCULES espacées ;
-- pas de surtitre au-dessus des titres ;
-- tout en casse de phrase.
-
-## Mise en page
-
-**Une seule surface.** La barre de titre Windows disparaît. La barre latérale monte jusqu'en haut de la fenêtre, avec le logo à la place de la petite icône. La zone de titre est intégrée à la page : on peut la saisir pour déplacer la fenêtre, et on double-clique pour l'agrandir. Les boutons réduire, agrandir et fermer sont dessinés par l'app, aux dimensions et emplacements de Windows. « Fermer » devient rouge au survol, comme partout sous Windows.
-
-```
-┌──────────────┬────────────────────────────────────────────────┬──┬──┬──┐
-│ ▣ Releveo    │ Accueil                    [⌕ Rechercher Ctrl K]│ ─│ ▢│ ✕│ ← zone de titre (déplaçable)
-│              ├────────────────────────────────────────────────┴──┴──┴──┤
-│ ⌂ Accueil    │                                                          │
-│ ≡ Opérations │  Patrimoine            12 480,35 €                       │
-│ ↻ Planifiées │                        +312 € depuis le 1er novembre     │
-│ ◔ Budget     │                                                          │
-│ ▥ Rapports   │  ┌ Novembre ───────────────────┐  ┌ À venir ──────────┐  │
-│              │  │ L  M  M  J  V  S  D         │  │ lun. 1 déc. Loyer │  │
-│ Comptes      │  │ ·  •  ●  ·  ⬤  •  ·         │  │ mar. 2 déc. Box   │  │
-│ Courant 2 140│  │ •  ·  ⬤  •  ·  ○  ○         │  └───────────────────┘  │
-│ Livret A 9 0…│  └─────────────────────────────┘                         │
-│              │  Dernières opérations                                    │
-│ ⚙ Réglages ◐ │  ○ 27 nov. Supermarché     Courses        −64,20 €      │
-└──────────────┴──────────────────────────────────────────────────────────┘
-```
-
-- Le contenu est **aligné à gauche** sur une colonne de lecture. Les montants sont **alignés à droite** sur leurs chiffres.
-- Les comptes de la barre latérale affichent leur **solde** : c'est l'information qu'on cherche le plus souvent.
-- Le registre est une **liste continue groupée par jour** (un en-tête de jour qui reste visible au défilement), et non des cartes. On lit un relevé, pas un tableau de bord.
+Aucun libellé en majuscules ; tout en casse de phrase.
 
 ## Principes
 
-1. **L'information d'abord.** Chaque trait, point ou bordure dit quelque chose : statut, montant, jour. On n'ajoute rien de décoratif.
-2. **Le clavier partout.** `Ctrl+K` pour tout, la navigation dans les listes, et le pointage sans souris.
-3. **Une seule animation qui compte** : à l'ouverture de l'Accueil, les points du mois apparaissent jour après jour. Les autres mouvements répondent à une action (pointer, ouvrir). Tout se coupe si Windows demande de réduire les animations.
-4. **Les états vides donnent la marche à suivre.** Un écran vide dit quoi faire ensuite.
-5. **Les mots de l'utilisateur.** « Pointer », « Rapprocher », « Fin de mois estimée » ; jamais de jargon technique.
+1. **Le mois d'abord.** Tout écran répond à « où en est ce relevé, et comment se compare ce mois ».
+2. **L'étape suivante est toujours visible.** L'app te guide dans le rituel du relevé sans que tu aies à réfléchir.
+3. **Le clavier partout** : `Ctrl+K`, filtres, pointage.
+4. **Une seule animation** : la frise se dessine à l'ouverture. Les autres mouvements répondent à une action. Tout se coupe si Windows demande de réduire les animations.
+5. **Les mots de l'utilisateur** : « Importer le relevé », « Pointer », « Rapprocher ».
 
-## Ce que j'ai écarté (relecture du plan)
+## Relecture du plan (ce que j'ai écarté)
 
-- *Écarté* : le tableau de bord en **cartes identiques avec ombres** et un gros chiffre en dégradé, réflexe classique d'une app de finance. *Remplacé par* : un solde typographique (Lexend, centimes en retrait) et le calendrier en points comme pièce maîtresse.
-- *Écarté* : **Inter** pour le texte, la police par défaut de toutes les interfaces. *Remplacée par* **Instrument Sans**, plus étroite et plus personnelle, avec des chiffres tabulaires (à vérifier au rendu).
-- *Écarté* : **vert et rouge** pour les montants. *Remplacés par* sarcelle et orange brûlé (voir plus haut).
-- *Écarté* : les **libellés en majuscules** (« COMPTES ») de la première version. *Remplacés par* la casse de phrase.
+- *Écarté* : un **tableau de bord générique** (cartes « Solde / Entrées / Sorties » côte à côte). *Remplacé par* : le titre du mois en grand avec son résultat, puis le parcours du relevé, qui dit quoi faire.
+- *Écarté* : des **onglets de navigation dans une barre latérale**. *Remplacés par* : onglets dans la barre de titre et frise des mois, qui navigue dans le temps.
+- *Écarté* : un **graphique en camembert** des catégories. *Remplacé par* : des barres horizontales avec le repère de ta moyenne, plus faciles à comparer.
 
 ## Limites connues
 
-- Avec une barre de titre personnalisée, Windows 11 n'affiche plus le menu des **dispositions d'ancrage** au survol du bouton agrandir. `Win + Z` et le glisser vers les bords de l'écran fonctionnent toujours.
-- Les écrans Accueil et Opérations utilisent pour l'instant des **données d'exemple**, signalées comme telles. Ils seront branchés sur tes vraies données aux étapes 2 et 3.
+- Les boutons de fenêtre étant dessinés par l'app, Windows 11 n'affiche plus le menu d'ancrage au survol du bouton agrandir. `Win+Z` et le glisser vers les bords de l'écran fonctionnent toujours.
+- **Données d'exemple** pour l'instant, signalées comme telles. Seul novembre est détaillé.

@@ -2,24 +2,22 @@ import { createRootRoute, createRoute, createRouter } from "@tanstack/react-rout
 import { CalendarClock, ChartColumn, PiggyBank } from "lucide-react";
 import { AppShell } from "@/components/layout/app-shell";
 import { ComingSoon } from "@/components/layout/coming-soon";
-import { AccueilPage } from "@/features/accueil/accueil-page";
-import { OperationsPage } from "@/features/operations/operations-page";
 import { ReglagesPage } from "@/features/reglages/reglages-page";
+import { RelevesPage } from "@/features/releves/releves-page";
 
 const rootRoute = createRootRoute({ component: AppShell });
 
 const routes = [
-  createRoute({ getParentRoute: () => rootRoute, path: "/", component: AccueilPage }),
-  createRoute({ getParentRoute: () => rootRoute, path: "/operations", component: OperationsPage }),
+  createRoute({ getParentRoute: () => rootRoute, path: "/", component: RelevesPage }),
   createRoute({
     getParentRoute: () => rootRoute,
-    path: "/planifiees",
+    path: "/analyse",
     component: () => (
       <ComingSoon
-        icon={CalendarClock}
-        title="Opérations planifiées"
-        description="Loyer, abonnements, salaire : saisis une fois, insérés automatiquement."
-        step="Étape 4"
+        icon={ChartColumn}
+        title="Analyse"
+        description="Tes mois comparés entre eux : tendances par catégorie, par tiers, d'une année sur l'autre."
+        step="Étape 5"
       />
     ),
   }),
@@ -30,20 +28,20 @@ const routes = [
       <ComingSoon
         icon={PiggyBank}
         title="Budget"
-        description="Un budget par catégorie et par mois, comparé à tes dépenses réelles."
+        description="Un budget par catégorie et par mois, comparé à chaque relevé."
         step="Étape 5"
       />
     ),
   }),
   createRoute({
     getParentRoute: () => rootRoute,
-    path: "/rapports",
+    path: "/echeances",
     component: () => (
       <ComingSoon
-        icon={ChartColumn}
-        title="Rapports"
-        description="Où part ton argent : par catégorie, par tiers, mois après mois."
-        step="Étape 5"
+        icon={CalendarClock}
+        title="Échéances"
+        description="Loyer, abonnements, salaire : ce qui revient chaque mois, reconnu automatiquement à l'import."
+        step="Étape 4"
       />
     ),
   }),

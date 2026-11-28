@@ -4,16 +4,10 @@ import { useEffect, useState } from "react";
 import { cn } from "@/lib/utils";
 
 /**
- * Boutons réduire / agrandir / fermer, dessinés par l'app (la barre de titre
- * Windows est désactivée). Dimensions et glyphes de Windows 11 (police système
- * Segoe Fluent Icons) pour que le geste reste familier.
+ * Boutons réduire / agrandir / fermer, dessinés par l'app dans son propre
+ * style (traits fins, pastille arrondie au survol). « Fermer » se teinte en
+ * rouge au survol pour ne jamais être confondu avec les deux autres.
  */
-const GLYPHS = {
-  minimize: "",
-  maximize: "",
-  restore: "",
-  close: "",
-} as const;
 
 function useIsMaximized() {
   const [maximized, setMaximized] = useState(false);
@@ -29,14 +23,26 @@ function useIsMaximized() {
   return maximized;
 }
 
+const ICONS = {
+  minimize: <path d="M4.5 8h7" />,
+  maximize: <rect x="4.25" y="4.25" width="7.5" height="7.5" rx="2" />,
+  restore: (
+    <>
+      <rect x="3.75" y="5.75" width="6.5" height="6.5" rx="1.75" />
+      <path d="M6 3.75h4.25a2 2 0 0 1 2 2V10" />
+    </>
+  ),
+  close: <path d="M5 5l6 6M11 5l-6 6" />,
+};
+
 function ControlButton({
   label,
-  glyph,
+  icon,
   onClick,
   danger = false,
 }: {
   label: string;
-  glyph: string;
+  icon: keyof typeof ICONS;
   onClick: () => void;
   danger?: boolean;
 }) {
@@ -47,15 +53,25 @@ function ControlButton({
       title={label}
       onClick={onClick}
       className={cn(
-        "flex h-full w-[46px] items-center justify-center text-[10px] text-foreground/80 transition-colors duration-100",
-        "focus-visible:bg-foreground/10 focus-visible:outline-none",
+        "flex size-8 items-center justify-center rounded-lg text-foreground/60 transition-colors duration-150",
+        "hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
         danger
-          ? "hover:bg-[#C42B1C] hover:text-white active:bg-[#C42B1C]/80"
+          ? "hover:bg-[#E5484D] hover:text-white active:bg-[#CE3B40]"
           : "hover:bg-foreground/[0.07] active:bg-foreground/[0.12]",
       )}
-      style={{ fontFamily: '"Segoe Fluent Icons", "Segoe MDL2 Assets", sans-serif' }}
     >
-      {glyph}
+      <svg
+        viewBox="0 0 16 16"
+        className="size-4"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.4"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        aria-hidden="true"
+      >
+        {ICONS[icon]}
+      </svg>
     </button>
   );
 }
@@ -67,14 +83,14 @@ export function WindowControls() {
   };
 
   return (
-    <div className="flex h-full shrink-0">
-      <ControlButton label="Réduire" glyph={GLYPHS.minimize} onClick={run((w) => w.minimize())} />
+    <div className="flex items-center gap-0.5">
+      <ControlButton label="Réduire" icon="minimize" onClick={run((w) => w.minimize())} />
       <ControlButton
         label={maximized ? "Restaurer" : "Agrandir"}
-        glyph={maximized ? GLYPHS.restore : GLYPHS.maximize}
+        icon={maximized ? "restore" : "maximize"}
         onClick={run((w) => w.toggleMaximize())}
       />
-      <ControlButton label="Fermer" glyph={GLYPHS.close} onClick={run((w) => w.close())} danger />
+      <ControlButton label="Fermer" icon="close" onClick={run((w) => w.close())} danger />
     </div>
   );
 }
