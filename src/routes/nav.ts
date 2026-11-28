@@ -1,0 +1,20 @@
+export type NavItem = {
+  to: "/" | "/analyse" | "/budget" | "/echeances" | "/reglages";
+  label: string;
+  /** Mots-clés supplémentaires pour la palette de commandes. */
+  keywords?: string[];
+};
+
+/** Onglets de la barre du haut. */
+export const MAIN_NAV: NavItem[] = [
+  { to: "/", label: "Relevés", keywords: ["mois", "opérations", "registre", "import", "pointer"] },
+  { to: "/analyse", label: "Analyse", keywords: ["statistiques", "rapports", "tendances"] },
+  { to: "/budget", label: "Budget" },
+  { to: "/echeances", label: "Échéances", keywords: ["planifiées", "récurrentes", "abonnements"] },
+];
+
+export const SETTINGS_NAV: NavItem = {
+  to: "/reglages",
+  label: "Réglages",
+  keywords: ["préférences", "paramètres", "thème"],
+};

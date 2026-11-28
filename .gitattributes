@@ -1,0 +1,7 @@
+# Fins de ligne LF dans le dépôt, quel que soit l'OS.
+* text=auto eol=lf
+
+*.png binary
+*.ico binary
+*.icns binary
+*.woff2 binary

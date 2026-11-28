@@ -1,0 +1,46 @@
+# ─── Données financières : ne JAMAIS les commiter ───────────────────────────
+# Portefeuilles HomeBank, bases Releveo, relevés bancaires.
+*.xhb
+*.xhb~
+*.bak
+*.db
+*.db-shm
+*.db-wal
+*.sqlite
+*.sqlite3
+*.ofx
+*.qfx
+*.qif
+*.csv
+*.pdf
+# Dossier libre pour tes fichiers de test personnels
+/private/
+# Exception : jeux de données fictifs des tests
+!**/tests/fixtures/**
+
+# ─── Rust / Tauri ───────────────────────────────────────────────────────────
+/target/
+src-tauri/gen/schemas
+
+# ─── Node / Vite ────────────────────────────────────────────────────────────
+node_modules
+dist
+dist-ssr
+*.local
+*.tsbuildinfo
+
+# ─── Journaux ───────────────────────────────────────────────────────────────
+logs
+*.log
+npm-debug.log*
+
+# ─── Éditeurs ───────────────────────────────────────────────────────────────
+.vscode/*
+!.vscode/extensions.json
+.idea
+.DS_Store
+*.suo
+*.sw?
+
+# ─── Outils locaux ───
+.claude/

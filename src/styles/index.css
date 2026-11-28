@@ -1,0 +1,190 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "@fontsource-variable/instrument-sans";
+@import "@fontsource-variable/lexend";
+
+/* Mode sombre piloté par la classe `.dark` sur <html> (voir lib/theme.tsx). */
+@custom-variant dark (&:is(.dark *));
+
+/*
+ * Charte Releveo (docs/CHARTE.md)
+ *   Bleu nuit  #1E3A8A   identité, actions principales (clair)
+ *   Bleu       #3B82F6   accent, focus, actions principales (sombre)
+ *   Bleu ciel  #93C5FD   accent sur fond sombre
+ *   Fond nuit  #0F172A   fond de l'app en mode sombre
+ */
+:root {
+  --radius: 0.625rem;
+
+  /* Papier, encre et bleus de la charte (docs/DESIGN.md) */
+  --background: #f4f6fa;
+  --foreground: #0e1b3d;
+  --card: #ffffff;
+  --card-foreground: #0e1b3d;
+  --popover: #ffffff;
+  --popover-foreground: #0e1b3d;
+  --primary: #1e3a8a;
+  --primary-foreground: #ffffff;
+  --secondary: #e8eef8;
+  --secondary-foreground: #1e3a8a;
+  --muted: #eef1f6;
+  --muted-foreground: #56627e;
+  --accent: #e8eef8;
+  --accent-foreground: #1e3a8a;
+  --destructive: #c2410c;
+  --border: #e1e6ef;
+  --input: #d7deea;
+  --ring: #3b82f6;
+
+  --sidebar: #eaeef5;
+  --sidebar-foreground: #0e1b3d;
+  --sidebar-primary: #1e3a8a;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #dde5f2;
+  --sidebar-accent-foreground: #1e3a8a;
+  --sidebar-border: #dde3ee;
+  --sidebar-ring: #3b82f6;
+
+  /* Montants : sarcelle / orange brûlé (lisibles pour les daltoniens) */
+  --income: #0f766e;
+  --expense: #c2410c;
+
+  /* Points du calendrier, comme ceux du logo */
+  --dot-strong: #1e3a8a;
+  --dot-soft: #93c5fd;
+
+  --brand-wordmark-1: #1e3a8a;
+  --brand-wordmark-2: #3b82f6;
+}
+
+.dark {
+  --background: #0f172a;
+  --foreground: #e6ecf7;
+  --card: #141e36;
+  --card-foreground: #e6ecf7;
+  --popover: #172241;
+  --popover-foreground: #e6ecf7;
+  --primary: #2563eb;
+  --primary-foreground: #ffffff;
+  --secondary: #1b2746;
+  --secondary-foreground: #dbe6fb;
+  --muted: #18223d;
+  --muted-foreground: #94a3c0;
+  --accent: #1b2a52;
+  --accent-foreground: #dbe6fb;
+  --destructive: #fb923c;
+  --border: #1f2b48;
+  --input: #2a3858;
+  --ring: #93c5fd;
+
+  --sidebar: #0b1223;
+  --sidebar-foreground: #dbe3f2;
+  --sidebar-primary: #2563eb;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #17234a;
+  --sidebar-accent-foreground: #e6ecf7;
+  --sidebar-border: #18223d;
+  --sidebar-ring: #93c5fd;
+
+  --income: #2dd4bf;
+  --expense: #fb923c;
+
+  --dot-strong: #ffffff;
+  --dot-soft: #93c5fd;
+
+  --brand-wordmark-1: #ffffff;
+  --brand-wordmark-2: #93c5fd;
+}
+
+@theme inline {
+  --font-sans: "Instrument Sans Variable", system-ui, sans-serif;
+  --font-display: "Lexend Variable", system-ui, sans-serif;
+
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
+  --color-income: var(--income);
+  --color-dot-strong: var(--dot-strong);
+  --color-dot-soft: var(--dot-soft);
+  --color-expense: var(--expense);
+  --color-brand-wordmark-1: var(--brand-wordmark-1);
+  --color-brand-wordmark-2: var(--brand-wordmark-2);
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  html,
+  body,
+  #root {
+    height: 100%;
+  }
+  body {
+    @apply bg-background font-sans text-foreground antialiased;
+    /* App de bureau : pas de sélection de texte accidentelle sur l'interface */
+    user-select: none;
+  }
+  input,
+  textarea,
+  [contenteditable="true"] {
+    user-select: text;
+  }
+  h1,
+  h2,
+  h3 {
+    @apply font-display tracking-tight;
+  }
+}
+
+/* Chiffres alignés en colonnes pour tous les montants */
+@utility tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Le seul mouvement non déclenché : la frise des relevés se dessine à l'ouverture. */
+@keyframes rail-grow {
+  from {
+    transform: scaleY(0);
+  }
+}
+.rail-bar {
+  transform-origin: bottom;
+  animation: rail-grow 480ms cubic-bezier(0.2, 0.9, 0.3, 1) both;
+}
+.rail-bar-down {
+  transform-origin: top;
+}
+@media (prefers-reduced-motion: reduce) {
+  .rail-bar {
+    animation: none;
+  }
+}
