@@ -1,9 +1,10 @@
 name: CI
 
+# Lancement manuel uniquement (onglet Actions → CI → Run workflow) : le quota
+# gratuit de GitHub Actions est épuisé. La vérification se fait en local avant
+# chaque push (scripts/verify.mjs, via .githooks/pre-push).
 on:
-  push:
-    branches: [main]
-  pull_request:
+  workflow_dispatch:
 
 concurrency:
   group: ci-${{ github.ref }}

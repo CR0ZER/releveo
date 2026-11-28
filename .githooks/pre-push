@@ -1,0 +1,7 @@
+#!/bin/sh
+# Avant chaque `git push` : vérification complète du projet (scripts/verify.mjs).
+# Activé automatiquement par `npm install` (script « prepare » de package.json).
+# Pour pousser sans vérifier : git push --no-verify
+
+echo "Vérification avant push (npm run verify)…"
+exec npm run --silent verify
