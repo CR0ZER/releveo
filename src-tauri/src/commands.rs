@@ -95,6 +95,40 @@ pub fn months(
     Ok(db(&state)?.months(account_id.map(Id::from))?)
 }
 
+/// Importe un portefeuille HomeBank (`.xhb`) dans le portefeuille, qui doit
+/// être vide. Renvoie le rapport : éléments importés, soldes, écarts.
+#[tauri::command]
+#[specta::specta]
+pub fn import_homebank(
+    state: State<'_, AppState>,
+    path: String,
+) -> CommandResult<releveo_import::ImportReport> {
+    let xml = std::fs::read_to_string(&path)
+        .map_err(|e| CommandError::new(format!("impossible de lire le fichier : {e}")))?;
+    let mut db = db(&state)?;
+    releveo_import::import_homebank(&mut db, &xml, today())
+        .map_err(|e| CommandError::new(e.to_string()))
+}
+
+/// Vide le portefeuille après en avoir fait une sauvegarde complète.
+/// Renvoie le chemin de la sauvegarde.
+#[tauri::command]
+#[specta::specta]
+pub fn reset_wallet(state: State<'_, AppState>, app: tauri::AppHandle) -> CommandResult<String> {
+    use tauri::Manager;
+    let dir = app
+        .path()
+        .app_data_dir()
+        .map_err(|e| CommandError::new(e.to_string()))?
+        .join("sauvegardes");
+    let stamp = chrono::Local::now().format("%Y-%m-%d_%Hh%Mm%Ss");
+    let backup = dir.join(format!("avant-reinitialisation_{stamp}.db"));
+    let mut db = db(&state)?;
+    db.backup_to(&backup)?;
+    db.clear_wallet()?;
+    Ok(backup.display().to_string())
+}
+
 /// Le détail d'un mois (`AAAA-MM`) : résumé, registre, dépenses par catégorie.
 #[tauri::command]
 #[specta::specta]

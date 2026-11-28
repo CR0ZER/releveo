@@ -1,32 +1,28 @@
-import { Check, FileUp } from "lucide-react";
+import { Check } from "lucide-react";
 import { useMemo, useState } from "react";
 import { Amount } from "@/components/money/amount";
-import { NEXT_STATUS } from "@/components/money/status";
 import { Button } from "@/components/ui/button";
-import {
-  DEMO_ACCOUNTS,
-  DEMO_CURRENT_MONTH,
-  DEMO_TRANSACTIONS,
-  type MonthState,
-} from "@/features/demo/demo-data";
-import { DemoNotice } from "@/features/demo/demo-notice";
-import {
-  monthName,
-  months,
-  monthSummary,
-  monthTitle,
-  spendingByCategory,
-} from "@/features/demo/demo-selectors";
+import { HomebankImport } from "@/features/import/homebank-import";
+import { ImportReportView } from "@/features/import/import-report";
 import { CategoryBreakdown } from "@/features/releves/category-breakdown";
 import { type LedgerFilter, MonthLedger } from "@/features/releves/month-ledger";
-import { MonthRail } from "@/features/releves/month-rail";
+import { needsCategory, needsCheck } from "@/features/releves/transaction-state";
+import { MonthRail, type RailMonth } from "@/features/releves/month-rail";
 import { type Step, StatementSteps } from "@/features/releves/statement-steps";
+import {
+  type AccountSummary,
+  type ImportReport,
+  type MonthSummary,
+  useAccounts,
+  useMonthDetail,
+  useMonths,
+  useWalletStats,
+} from "@/features/wallet/queries";
+import { currentMonth, monthName, monthTitle, nextMonth } from "@/lib/months";
 import { cn } from "@/lib/utils";
 
-const ACCOUNT = DEMO_ACCOUNTS[0];
-
-function matches(category: string, payee: string, memo: string | undefined, query: string) {
-  const haystack = `${payee} ${category} ${memo ?? ""}`.toLowerCase();
+function matches(text: string, query: string) {
+  const haystack = text.toLowerCase();
   return query
     .toLowerCase()
     .split(/\s+/)
@@ -34,79 +30,125 @@ function matches(category: string, payee: string, memo: string | undefined, quer
     .every((term) => haystack.includes(term));
 }
 
-function AccountsStrip({ selected }: { selected: string }) {
+/** Les mois de la frise, plus le mois suivant « en attente » s'il est passé. */
+function railMonths(months: MonthSummary[]): RailMonth[] {
+  const rail: RailMonth[] = months.map((m) => ({
+    month: m.month,
+    income: m.income,
+    expense: m.expense,
+    state: m.state,
+  }));
+  const last = months.at(-1)?.month;
+  if (last && nextMonth(last) <= currentMonth()) {
+    rail.push({ month: nextMonth(last), income: 0, expense: 0, state: "awaiting" });
+  }
+  return rail;
+}
+
+function AccountsStrip({
+  accounts,
+  selected,
+  onSelect,
+}: {
+  accounts: AccountSummary[];
+  selected: number | null;
+  onSelect: (id: number | null) => void;
+}) {
+  const chip = (active: boolean) =>
+    cn(
+      "flex h-8 items-center gap-2.5 rounded-full border px-3 text-[13px] transition-colors",
+      "focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
+      active
+        ? "border-primary/40 bg-primary/[0.06] text-foreground dark:border-dot-soft/40 dark:bg-dot-soft/10"
+        : "border-border text-muted-foreground hover:border-foreground/20 hover:text-foreground",
+    );
   return (
-    <ul aria-label="Comptes" className="flex flex-wrap gap-2">
-      {DEMO_ACCOUNTS.map((a) => (
-        <li key={a.id}>
-          <span
-            className={cn(
-              "flex h-8 items-center gap-2.5 rounded-full border px-3 text-[13px]",
-              a.id === selected
-                ? "border-primary/40 bg-primary/[0.06] text-foreground dark:border-dot-soft/40 dark:bg-dot-soft/10"
-                : "border-border text-muted-foreground",
-            )}
-          >
-            <span className={cn(a.id === selected && "font-medium")}>{a.name}</span>
-            <Amount cents={a.balance} className="text-foreground/80" />
-          </span>
-        </li>
+    <div role="radiogroup" aria-label="Compte affiché" className="flex flex-wrap gap-2">
+      {accounts.map((a) => (
+        <button
+          key={a.id}
+          type="button"
+          role="radio"
+          aria-checked={a.id === selected}
+          onClick={() => onSelect(a.id)}
+          className={chip(a.id === selected)}
+        >
+          <span className={cn(a.id === selected && "font-medium")}>{a.name}</span>
+          <Amount
+            cents={a.balanceToday}
+            currency={a.currency}
+            className={cn("text-foreground/80", a.balanceToday < 0 && "text-expense")}
+          />
+        </button>
       ))}
-    </ul>
+      {accounts.length > 1 && (
+        <button
+          type="button"
+          role="radio"
+          aria-checked={selected === null}
+          onClick={() => onSelect(null)}
+          className={chip(selected === null)}
+        >
+          <span className={cn(selected === null && "font-medium")}>Tous les comptes</span>
+        </button>
+      )}
+    </div>
   );
 }
 
-export function RelevesPage() {
-  const [month, setMonth] = useState(DEMO_CURRENT_MONTH);
-  const [rows, setRows] = useState(DEMO_TRANSACTIONS);
-  const [closed, setClosed] = useState(false);
+function MonthsView() {
+  const accounts = useAccounts();
+  const open = useMemo(() => (accounts.data ?? []).filter((a) => !a.closed), [accounts.data]);
+  const [chosenAccount, setChosenAccount] = useState<number | null | undefined>(undefined);
+  // Par défaut : le premier compte ouvert (dans l'ordre de HomeBank).
+  const accountId = chosenAccount === undefined ? (open[0]?.id ?? null) : chosenAccount;
+
+  const months = useMonths(accountId);
+  const rail = useMemo(() => railMonths(months.data ?? []), [months.data]);
+  const [chosenMonth, setChosenMonth] = useState<string | null>(null);
+  const month =
+    chosenMonth && rail.some((m) => m.month === chosenMonth && m.state !== "awaiting")
+      ? chosenMonth
+      : ((months.data ?? []).at(-1)?.month ?? null);
+
+  const detail = useMonthDetail(month, accountId);
+  const currency = open.find((a) => a.id === accountId)?.currency ?? "EUR";
   const [filter, setFilter] = useState<LedgerFilter>("all");
   const [query, setQuery] = useState("");
 
-  const isCurrent = month === DEMO_CURRENT_MONTH;
-  const monthRows = useMemo(
-    () =>
-      rows
-        .filter((t) => t.date.startsWith(month))
-        .sort((a, b) => b.date.localeCompare(a.date) || b.id.localeCompare(a.id)),
-    [rows, month],
-  );
+  const selectMonth = (m: string) => {
+    setChosenMonth(m);
+    setFilter("all");
+    setQuery("");
+  };
 
-  // Solde après chaque opération (de la plus récente à la plus ancienne).
-  const balances = useMemo(() => {
-    const map = new Map<string, number>();
-    let balance = ACCOUNT.balance;
-    for (const t of monthRows) {
-      map.set(t.id, balance);
-      balance -= t.amount;
-    }
-    return map;
-  }, [monthRows]);
+  if (accounts.isPending || months.isPending) return null;
 
-  const summary = monthSummary(month);
-  const toCategorize = monthRows.filter((t) => !t.category).length;
-  const toCheck = monthRows.filter((t) => t.status === "none").length;
-  const state: MonthState = isCurrent && closed ? "reconciled" : summary.state;
-  const railMonths = months().map((m) => (m.month === month && isCurrent ? { ...m, state } : m));
+  const d = detail.data;
+  const rows = d?.transactions ?? [];
+  const toCategorize = rows.filter(needsCategory).length;
+  const toCheck = rows.filter(needsCheck).length;
+  const reconciled = d?.summary.state === "reconciled";
 
-  const steps: Step[] =
-    state === "reconciled"
-      ? [
-          { label: "Importé", done: true },
-          { label: "Catégorisé", done: true },
-          { label: "Pointé", done: true },
-          { label: "Rapproché", done: true },
-        ]
-      : [
-          { label: "Importé", detail: `${monthRows.length} opérations`, done: true },
-          {
-            label: "Catégoriser",
-            detail: toCategorize ? String(toCategorize) : undefined,
-            done: toCategorize === 0,
-          },
-          { label: "Pointer", detail: toCheck ? String(toCheck) : undefined, done: toCheck === 0 },
-          { label: "Rapprocher avec le relevé", done: false },
-        ];
+  const visible = rows.filter((t) => {
+    if (filter === "uncategorized" && !needsCategory(t)) return false;
+    if (filter === "unchecked" && !needsCheck(t)) return false;
+    return matches(
+      `${t.payee ?? ""} ${t.category ?? ""} ${t.memo ?? ""} ${t.number ?? ""}`,
+      query.trim(),
+    );
+  });
+
+  const steps: Step[] = [
+    { label: "Importé", detail: `${rows.length} opérations`, done: true },
+    {
+      label: "Catégoriser",
+      detail: toCategorize ? String(toCategorize) : undefined,
+      done: toCategorize === 0,
+    },
+    { label: "Pointer", detail: toCheck ? String(toCheck) : undefined, done: toCheck === 0 },
+    { label: "Rapprocher avec le relevé", done: reconciled },
+  ];
 
   const showLedger = (f: LedgerFilter) => {
     setFilter(f);
@@ -116,36 +158,6 @@ export function RelevesPage() {
       ?.scrollIntoView({ behavior: "smooth", block: "start" });
   };
 
-  const next =
-    state === "reconciled"
-      ? null
-      : toCategorize > 0
-        ? {
-            label: `Catégoriser ${toCategorize} opération${toCategorize > 1 ? "s" : ""}`,
-            run: () => showLedger("uncategorized"),
-          }
-        : toCheck > 0
-          ? {
-              label: `Pointer ${toCheck} opération${toCheck > 1 ? "s" : ""}`,
-              run: () => showLedger("unchecked"),
-            }
-          : {
-              label: "Rapprocher avec le relevé",
-              run: () => {
-                setRows((all) =>
-                  all.map((t) => (t.date.startsWith(month) ? { ...t, status: "reconciled" } : t)),
-                );
-                setClosed(true);
-              },
-            };
-
-  const visible = monthRows.filter((t) => {
-    if (filter === "uncategorized" && t.category) return false;
-    if (filter === "unchecked" && t.status !== "none") return false;
-    return matches(t.category, t.payee, t.memo, query.trim());
-  });
-
-  // Quand un filtre d'étape est vidé, on félicite et on propose l'étape suivante.
   const stepDone =
     !query.trim() &&
     ((filter === "uncategorized" && toCategorize === 0) ||
@@ -155,93 +167,131 @@ export function RelevesPage() {
           <Check className="size-4 text-income" strokeWidth={2.5} aria-hidden="true" />
           {filter === "uncategorized" ? "Tout est catégorisé." : "Tout est pointé."}
         </p>
-        {next && (
-          <Button variant="outline" onClick={next.run}>
-            {next.label}
-          </Button>
-        )}
+        <Button variant="outline" onClick={() => setFilter("all")}>
+          Revoir tout le mois
+        </Button>
       </div>
     ) : undefined;
 
   return (
     <div className="flex flex-col">
       <div className="border-b border-border/70 bg-sidebar/60 px-8 pt-4 pb-3">
-        <MonthRail months={railMonths} selected={month} onSelect={setMonth} />
+        <MonthRail months={rail} selected={month} onSelect={selectMonth} />
       </div>
 
       <div className="mx-auto flex w-full max-w-[1240px] flex-col gap-8 px-8 pt-8 pb-12">
-        <header className="flex flex-wrap items-start justify-between gap-6">
-          <div className="flex flex-col gap-3">
-            <h1 className="font-display text-[44px] leading-none font-semibold tracking-[-0.035em]">
-              {monthTitle(month)}
-            </h1>
-            <p className="flex flex-wrap items-baseline gap-x-6 gap-y-1 text-[15px] text-muted-foreground">
-              <span>
-                <Amount
-                  cents={summary.net}
-                  signed
-                  tone
-                  className="font-display text-[22px] font-semibold"
-                />{" "}
-                sur le mois
-              </span>
-              <span>
-                Entrées <Amount cents={summary.income} className="font-medium text-foreground" />
-              </span>
-              <span>
-                Sorties <Amount cents={summary.expense} className="font-medium text-foreground" />
-              </span>
-            </p>
+        {month === null || !d ? (
+          <div className="flex flex-col items-start gap-1 py-10">
+            <p className="font-medium">Aucune opération sur ce compte.</p>
+            <p className="text-sm text-muted-foreground">Choisis un autre compte ci-dessous.</p>
           </div>
-          {next ? (
-            <Button size="lg" onClick={next.run} className="h-10 rounded-lg px-5">
-              {next.label}
-            </Button>
-          ) : (
-            <Button size="lg" variant="outline" disabled className="h-10 rounded-lg px-5">
-              <FileUp />
-              Importer le relevé suivant
-            </Button>
-          )}
-        </header>
+        ) : (
+          <header className="flex flex-wrap items-start justify-between gap-6">
+            <div className="flex flex-col gap-3">
+              <h1 className="font-display text-[44px] leading-none font-semibold tracking-[-0.035em]">
+                {monthTitle(month)}
+              </h1>
+              <p className="flex flex-wrap items-baseline gap-x-6 gap-y-1 text-[15px] text-muted-foreground">
+                <span>
+                  <Amount
+                    cents={d.summary.net}
+                    currency={currency}
+                    signed
+                    tone
+                    className="font-display text-[22px] font-semibold"
+                  />{" "}
+                  sur le mois
+                </span>
+                <span>
+                  Entrées{" "}
+                  <Amount
+                    cents={d.summary.income}
+                    currency={currency}
+                    className="font-medium text-foreground"
+                  />
+                </span>
+                <span>
+                  Sorties{" "}
+                  <Amount
+                    cents={d.summary.expense}
+                    currency={currency}
+                    className="font-medium text-foreground"
+                  />
+                </span>
+              </p>
+            </div>
+            {toCategorize > 0 ? (
+              <Button
+                size="lg"
+                onClick={() => showLedger("uncategorized")}
+                className="h-10 rounded-lg px-5"
+              >
+                Voir les {toCategorize} opération{toCategorize > 1 ? "s" : ""} à catégoriser
+              </Button>
+            ) : toCheck > 0 ? (
+              <Button
+                size="lg"
+                onClick={() => showLedger("unchecked")}
+                className="h-10 rounded-lg px-5"
+              >
+                Voir les {toCheck} opération{toCheck > 1 ? "s" : ""} à pointer
+              </Button>
+            ) : reconciled ? (
+              <p className="flex h-10 items-center gap-2 text-[15px] font-medium text-income">
+                <Check className="size-4" strokeWidth={2.5} aria-hidden="true" />
+                Mois rapproché
+              </p>
+            ) : null}
+          </header>
+        )}
 
-        <StatementSteps steps={steps} />
-        <AccountsStrip selected={ACCOUNT.id} />
+        {d && <StatementSteps steps={steps} />}
+        <AccountsStrip
+          accounts={open}
+          selected={accountId}
+          onSelect={(id) => {
+            setChosenAccount(id);
+            setFilter("all");
+          }}
+        />
 
-        {summary.detailed ? (
+        {d && month && (
           <div className="grid grid-cols-1 gap-10 xl:grid-cols-[minmax(0,1fr)_300px]">
             <MonthLedger
               title={`Opérations de ${monthName(month)}`}
               rows={visible}
+              showBalance={accountId !== null}
+              showAccount={accountId === null}
               emptyState={stepDone}
-              balances={balances}
+              currency={currency}
               filter={filter}
               onFilter={setFilter}
               query={query}
               onQuery={setQuery}
-              counts={{ all: monthRows.length, uncategorized: toCategorize, unchecked: toCheck }}
-              onAdvance={(id) =>
-                setRows((all) =>
-                  all.map((t) => (t.id === id ? { ...t, status: NEXT_STATUS[t.status] } : t)),
-                )
-              }
-              onCategorize={(id, category) =>
-                setRows((all) => all.map((t) => (t.id === id ? { ...t, category } : t)))
-              }
+              counts={{ all: rows.length, uncategorized: toCategorize, unchecked: toCheck }}
             />
-            <CategoryBreakdown items={spendingByCategory(monthRows)} />
-          </div>
-        ) : (
-          <div className="flex flex-col items-start gap-1 rounded-xl border border-dashed border-border px-6 py-10">
-            <p className="font-medium">Ce mois est rapproché.</p>
-            <p className="text-sm text-muted-foreground">
-              Dans les données d'exemple, seul novembre est détaillé. Avec tes vrais relevés, chaque
-              mois affichera ses opérations et ses catégories.
-            </p>
+            <CategoryBreakdown
+              items={d.categories.map((c) => ({
+                name: c.name ?? "Sans catégorie",
+                spent: c.spent,
+                average: c.average,
+              }))}
+            />
           </div>
         )}
-        <DemoNotice />
       </div>
     </div>
   );
+}
+
+export function RelevesPage() {
+  const stats = useWalletStats();
+  const [report, setReport] = useState<ImportReport | null>(null);
+
+  if (report) return <ImportReportView report={report} onContinue={() => setReport(null)} />;
+  if (stats.isPending) return null;
+  if (stats.error || !stats.data || stats.data.accounts === 0) {
+    return <HomebankImport onImported={setReport} />;
+  }
+  return <MonthsView />;
 }

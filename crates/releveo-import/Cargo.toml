@@ -8,6 +8,16 @@ authors.workspace = true
 repository.workspace = true
 
 [dependencies]
+releveo-core.workspace = true
+releveo-db.workspace = true
+chrono.workspace = true
+serde.workspace = true
+specta.workspace = true
+thiserror.workspace = true
+quick-xml = "0.42.0"
+
+[dev-dependencies]
+serde_json.workspace = true
 
 [lints]
 workspace = true

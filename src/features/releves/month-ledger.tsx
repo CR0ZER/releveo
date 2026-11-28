@@ -1,101 +1,91 @@
-import { ChevronDown, Search } from "lucide-react";
+import { Search, Split } from "lucide-react";
 import type { ReactNode } from "react";
 import { Amount } from "@/components/money/amount";
+import type { Status } from "@/components/money/status";
 import { StatusDot } from "@/components/money/status-dot";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
-import type { DemoTransaction } from "@/features/demo/demo-data";
+import { isActive, needsCategory } from "@/features/releves/transaction-state";
+import type { TransactionRow } from "@/features/wallet/queries";
 import { formatShortDay } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 export type LedgerFilter = "all" | "uncategorized" | "unchecked";
 
-const CATEGORY_CHOICES = [
-  "Alimentation:Courses",
-  "Cadeaux",
-  "Logement:Divers",
-  "Loisirs:Sport",
-  "Loisirs:Sorties",
-  "Revenus:Divers",
-  "Santé:Pharmacie",
-  "Transport:Carburant",
-];
+/** Statut affiché par le point : les rappels et annulées ont leur propre mention. */
+function dotStatus(status: string): Status {
+  return status === "cleared" || status === "reconciled" ? status : "none";
+}
 
-const COLUMNS = "grid-cols-[2.25rem_4.5rem_minmax(0,1.3fr)_minmax(0,1fr)_7.5rem_7.5rem]";
-
-function CategoryCell({
-  category,
-  onPick,
-}: {
-  category: string;
-  onPick: (category: string) => void;
-}) {
-  if (category) {
-    const [main, sub] = category.split(":");
+function CategoryCell({ t }: { t: TransactionRow }) {
+  if (t.isTransfer) {
+    return <span className="text-muted-foreground">Virement interne</span>;
+  }
+  if (t.splitCount > 0) {
     return (
-      <span className="min-w-0 truncate text-muted-foreground">
-        {sub ? (
-          <>
-            {main} <span className="text-muted-foreground/50">/</span> {sub}
-          </>
-        ) : (
-          main
-        )}
+      <span className="flex items-center gap-1.5 text-muted-foreground">
+        <Split className="size-3.5" aria-hidden="true" />
+        Ventilée en {t.splitCount}
       </span>
     );
   }
+  if (!t.category) {
+    return needsCategory(t) ? (
+      <span className="w-fit rounded-md border border-dashed border-expense/50 px-2 py-0.5 text-[12.5px] font-medium text-expense">
+        À catégoriser
+      </span>
+    ) : (
+      <span className="text-muted-foreground/60">Sans catégorie</span>
+    );
+  }
+  const [main, sub] = t.category.split(":");
   return (
-    <DropdownMenu>
-      <DropdownMenuTrigger className="flex h-7 w-fit items-center gap-1.5 rounded-md border border-dashed border-expense/50 px-2 text-[12.5px] font-medium text-expense transition-colors hover:bg-expense/[0.06] focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none">
-        Choisir une catégorie
-        <ChevronDown className="size-3.5" />
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="start" className="w-60">
-        {CATEGORY_CHOICES.map((c) => (
-          <DropdownMenuItem key={c} onSelect={() => onPick(c)}>
-            {c.replace(":", " / ")}
-          </DropdownMenuItem>
-        ))}
-      </DropdownMenuContent>
-    </DropdownMenu>
+    <span className="min-w-0 truncate text-muted-foreground">
+      {sub ? (
+        <>
+          {main} <span className="text-muted-foreground/50">/</span> {sub}
+        </>
+      ) : (
+        main
+      )}
+    </span>
   );
 }
 
 export function MonthLedger({
   title,
   rows,
-  balances,
+  showBalance,
+  showAccount,
   filter,
   onFilter,
   query,
   onQuery,
   counts,
-  onAdvance,
-  onCategorize,
   emptyState,
+  currency = "EUR",
 }: {
-  /** Remplace le message par défaut quand le filtre ne montre plus rien. */
-  emptyState?: ReactNode;
+  /** Devise du compte affiché. */
+  currency?: string;
   title: string;
-  rows: DemoTransaction[];
-  balances: Map<string, number>;
+  rows: TransactionRow[];
+  /** Le solde courant n'a de sens que pour un seul compte. */
+  showBalance: boolean;
+  showAccount: boolean;
   filter: LedgerFilter;
   onFilter: (f: LedgerFilter) => void;
   query: string;
   onQuery: (q: string) => void;
   counts: { all: number; uncategorized: number; unchecked: number };
-  onAdvance: (id: string) => void;
-  onCategorize: (id: string, category: string) => void;
+  /** Remplace le message par défaut quand le filtre ne montre plus rien. */
+  emptyState?: ReactNode;
 }) {
   const filters: { value: LedgerFilter; label: string; count: number }[] = [
     { value: "all", label: "Toutes", count: counts.all },
     { value: "uncategorized", label: "À catégoriser", count: counts.uncategorized },
     { value: "unchecked", label: "À pointer", count: counts.unchecked },
   ];
+  const columns = showBalance
+    ? "grid-cols-[2.25rem_4.5rem_minmax(0,1.3fr)_minmax(0,1fr)_7.5rem_7.5rem]"
+    : "grid-cols-[2.25rem_4.5rem_minmax(0,1.3fr)_minmax(0,1fr)_7.5rem]";
 
   return (
     <section aria-labelledby="operations-du-mois" className="flex min-w-0 flex-col gap-3">
@@ -144,7 +134,7 @@ export function MonthLedger({
         <div
           className={cn(
             "grid border-b border-border px-2 py-2 text-xs text-muted-foreground",
-            COLUMNS,
+            columns,
           )}
         >
           <span>
@@ -154,7 +144,7 @@ export function MonthLedger({
           <span>Tiers</span>
           <span>Catégorie</span>
           <span className="text-right">Montant</span>
-          <span className="pr-2 text-right">Solde</span>
+          {showBalance && <span className="pr-2 text-right">Solde</span>}
         </div>
         {rows.length === 0 ? (
           (emptyState ?? (
@@ -167,31 +157,57 @@ export function MonthLedger({
           ))
         ) : (
           <ul>
-            {rows.map((t) => (
-              <li
-                key={t.id}
-                className={cn(
-                  "grid min-h-10 items-center border-b border-border/50 px-2 text-[13.5px] transition-colors last:border-0 hover:bg-foreground/[0.025]",
-                  COLUMNS,
-                  !t.category && "bg-expense/[0.03]",
-                )}
-              >
-                <StatusDot status={t.status} onAdvance={() => onAdvance(t.id)} />
-                <span className="text-muted-foreground tabular">
-                  {formatShortDay(t.date).replace(/^\S+ /, "")}
-                </span>
-                <span className="min-w-0 truncate pr-3">
-                  <span className="font-medium">{t.payee}</span>
-                  {t.memo && <span className="text-muted-foreground">{`  ${t.memo}`}</span>}
-                </span>
-                <CategoryCell category={t.category} onPick={(c) => onCategorize(t.id, c)} />
-                <Amount cents={t.amount} signed tone className="text-right font-medium" />
-                <Amount
-                  cents={balances.get(t.id) ?? 0}
-                  className="pr-2 text-right text-muted-foreground"
-                />
-              </li>
-            ))}
+            {rows.map((t) => {
+              const muted = !isActive(t);
+              return (
+                <li
+                  key={t.id}
+                  className={cn(
+                    "grid min-h-10 items-center border-b border-border/50 px-2 text-[13.5px] transition-colors last:border-0 hover:bg-foreground/[0.025]",
+                    columns,
+                    needsCategory(t) && "bg-expense/[0.03]",
+                    muted && "text-muted-foreground",
+                  )}
+                >
+                  <StatusDot status={dotStatus(t.status)} className="justify-self-center" />
+                  <span className="text-muted-foreground tabular">
+                    {formatShortDay(t.date).replace(/^\S+ /, "")}
+                  </span>
+                  <span className="min-w-0 truncate pr-3">
+                    <span className={cn("font-medium", t.status === "void" && "line-through")}>
+                      {t.payee ?? t.memo ?? "Sans tiers"}
+                    </span>
+                    {t.payee && t.memo && (
+                      <span className="text-muted-foreground">{`  ${t.memo}`}</span>
+                    )}
+                    {t.status === "remind" && (
+                      <span className="ml-2 text-xs text-muted-foreground">(rappel)</span>
+                    )}
+                    {t.status === "void" && (
+                      <span className="ml-2 text-xs text-muted-foreground">(annulée)</span>
+                    )}
+                    {showAccount && (
+                      <span className="ml-2 text-xs text-muted-foreground">{t.accountName}</span>
+                    )}
+                  </span>
+                  <CategoryCell t={t} />
+                  <Amount
+                    cents={t.amount}
+                    currency={currency}
+                    signed
+                    tone={!muted}
+                    className={cn("text-right font-medium", t.status === "void" && "line-through")}
+                  />
+                  {showBalance && (
+                    <Amount
+                      cents={t.runningBalance}
+                      currency={currency}
+                      className="pr-2 text-right text-muted-foreground"
+                    />
+                  )}
+                </li>
+              );
+            })}
           </ul>
         )}
       </div>

@@ -1,0 +1,39 @@
+<?xml version="1.0"?>
+<!-- Portefeuille HomeBank FICTIF pour les tests d'import de Releveo.
+     Aucune donnée réelle. Chaque opération illustre un cas du format. -->
+<homebank v="1.6000000000000001" d="051000">
+<properties title="Portefeuille d'exemple" curr="1" auto_smode="1" auto_weekday="1"/>
+<cur key="1" flags="0" iso="EUR" name="Euro" symb="€" syprf="0" dchar="," gchar=" " frac="2" rate="0" mdate="0"/>
+<cur key="2" flags="0" iso="USD" name="US Dollar" symb="$" syprf="1" dchar="." gchar="," frac="2" rate="1.0800000000000001" mdate="739917"/>
+<account key="1" pos="1" type="1" curr="1" name="Compte courant" bankname="Banque d'exemple" initial="1000" minimum="-500" rdate="739917"/>
+<account key="2" pos="2" type="7" curr="1" name="Livret" initial="5000"/>
+<account key="3" flags="2" pos="3" type="1" curr="1" name="Ancien compte" initial="50"/>
+<account key="4" pos="4" type="1" curr="2" name="Compte en dollars" initial="100"/>
+<pay key="1" name="Supermarché" category="2" paymode="6"/>
+<pay key="2" name="Employeur" category="4" paymode="4"/>
+<cat key="1" flags="8" name="Alimentation" b0="-300"/>
+<cat key="2" parent="1" flags="1" name="Courses"/>
+<cat key="3" flags="8" name="Logement" b1="-800"/>
+<cat key="4" flags="2" name="Salaire"/>
+<cat key="5" flags="16" name="Loisirs"/>
+<tag key="1" name="vacances"/>
+<asg key="1" pos="2" flags="1284" field="1" name="^SUPER" category="2"/>
+<asg key="2" pos="1" flags="2" name="salaire" payee="2" amount="2450"/>
+<fav key="1" amount="-780" account="1" paymode="11" flags="132" category="3" wording="Loyer" nextdate="739951" every="1" unit="2" limit="12" weekend="2"/>
+<group key="1" name="élément inconnu, à ignorer"/>
+<ope date="739890" amount="2450" account="1" paymode="4" st="2" flags="2" payee="2" category="4" wording="Salaire d'octobre"/>
+<ope date="739894" amount="-87.349999999999994" account="1" paymode="6" st="2" payee="1" category="2" wording="Courses"/>
+<ope date="739899" amount="-780" account="1" paymode="11" st="2" category="3" wording="Loyer"/>
+<ope date="739909" amount="-200" account="1" dst_account="2" paymode="5" st="2" kxfer="1" wording="Épargne"/>
+<ope date="739909" amount="200" account="2" dst_account="1" paymode="5" st="2" kxfer="1" wording="Épargne"/>
+<ope date="739917" amount="-100" account="1" paymode="6" st="2" flags="256" scat="2||5" samt="-60||-40" smem="Courses||Sport"/>
+<ope date="739922" amount="-45.990000000000002" account="1" paymode="6" st="1" payee="1" category="2" tags="vacances"/>
+<ope date="739925" amount="-30" account="1" st="0" category="5" wording="Cinéma"/>
+<ope date="739932" amount="-50" account="1" st="3" category="1" wording="Prêté à un ami (rappel)"/>
+<ope date="739932" amount="-12" account="1" st="4" wording="Opération annulée"/>
+<ope date="739940" amount="-70" account="1" st="0" flags="256" scat="2||3" samt="-50||-10" smem="||"/>
+<ope date="739940" amount="-10" account="1" dst_account="2" paymode="5" st="0" kxfer="2" wording="Virement sans contrepartie"/>
+<ope date="739949" amount="-5" account="1" st="9" category="99" wording="Statut et catégorie inconnus"/>
+<ope date="739904" amount="-20" account="4" st="2" wording="Achat en dollars"/>
+<ope date="739889" amount="-50" account="3" st="2" wording="Clôture"/>
+</homebank>

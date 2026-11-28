@@ -1,8 +1,13 @@
 //! Imports de fichiers dans Releveo.
 //!
-//! Prévu (voir `docs/PLAN.md`) :
-//! - étape 2 : portefeuille HomeBank (`.xhb`) ;
-//! - étape 4 : relevés bancaires OFX/QFX, QIF et CSV (avec mappeur de colonnes).
+//! - portefeuille HomeBank (`.xhb`) : module [`homebank`] ;
+//! - à venir (étape 4) : relevés bancaires OFX/QFX, QIF et CSV.
+
+pub mod homebank;
+pub mod report;
+
+pub use homebank::{ImportError, import_homebank};
+pub use report::{Anomaly, AnomalyKind, ImportReport};
 
 /// Formats de fichiers que Releveo saura importer.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
