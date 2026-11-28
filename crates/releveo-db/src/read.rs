@@ -154,6 +154,21 @@ pub struct Reconciliation {
     pub cleared_count: u32,
 }
 
+/// Un tiers, pour la saisie (avec ses valeurs par défaut).
+#[derive(Debug, Clone, Serialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct PayeeOption {
+    #[specta(type = specta_typescript::Number)]
+    pub id: Id,
+    pub name: String,
+    #[specta(type = Option<specta_typescript::Number>)]
+    pub default_category_id: Option<Id>,
+    pub default_payment: Option<String>,
+    pub hidden: bool,
+    /// Nombre d'opérations : les tiers les plus utilisés sont proposés d'abord.
+    pub usage: u32,
+}
+
 /// Une catégorie, pour les listes de choix.
 #[derive(Debug, Clone, Serialize, Type)]
 #[serde(rename_all = "camelCase")]
@@ -559,6 +574,26 @@ pub(crate) fn category_options(conn: &Connection) -> Result<Vec<CategoryOption>>
             full_name: r.get(3)?,
             kind: r.get(4)?,
             hidden: r.get(5)?,
+        })
+    })?;
+    Ok(rows.collect::<std::result::Result<_, _>>()?)
+}
+
+pub(crate) fn payee_options(conn: &Connection) -> Result<Vec<PayeeOption>> {
+    let mut stmt = conn.prepare(
+        "SELECT p.id, p.name, p.default_category_id, p.default_payment, p.hidden,
+                (SELECT COUNT(*) FROM transactions t WHERE t.payee_id = p.id) AS usage
+         FROM payees p
+         ORDER BY usage DESC, p.name COLLATE NOCASE",
+    )?;
+    let rows = stmt.query_map([], |r| {
+        Ok(PayeeOption {
+            id: r.get(0)?,
+            name: r.get(1)?,
+            default_category_id: r.get(2)?,
+            default_payment: r.get(3)?,
+            hidden: r.get(4)?,
+            usage: r.get(5)?,
         })
     })?;
     Ok(rows.collect::<std::result::Result<_, _>>()?)

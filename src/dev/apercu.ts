@@ -35,6 +35,10 @@ export function installApercu() {
     set_status: (a) => (a?.transactionIds as unknown[] | undefined)?.length ?? 0,
     set_category: () => null,
     reconcile_month: () => 1,
+    payees: () => data.payees,
+    create_transaction: () => 999,
+    update_transaction: () => null,
+    delete_transaction: () => null,
   };
 
   (window as unknown as { __TAURI_INTERNALS__: unknown }).__TAURI_INTERNALS__ = {

@@ -215,7 +215,7 @@
         "accountId": 3,
         "clearedBalanceAtEnd": 0,
         "clearedCount": 0,
-        "reconciledAt": "2026-11-28T21:36:54Z",
+        "reconciledAt": "2026-11-28T21:53:50Z",
         "statementClosing": null
       },
       "summary": {
@@ -274,7 +274,7 @@
         "accountId": 1,
         "clearedBalanceAtEnd": 228265,
         "clearedCount": 0,
-        "reconciledAt": "2026-11-28T21:36:54Z",
+        "reconciledAt": "2026-11-28T21:53:50Z",
         "statementClosing": null
       },
       "summary": {
@@ -386,7 +386,7 @@
         "accountId": 2,
         "clearedBalanceAtEnd": 520000,
         "clearedCount": 0,
-        "reconciledAt": "2026-11-28T21:36:54Z",
+        "reconciledAt": "2026-11-28T21:53:50Z",
         "statementClosing": null
       },
       "summary": {
@@ -433,7 +433,7 @@
         "accountId": 4,
         "clearedBalanceAtEnd": 8000,
         "clearedCount": 0,
-        "reconciledAt": "2026-11-28T21:36:54Z",
+        "reconciledAt": "2026-11-28T21:53:50Z",
         "statementClosing": null
       },
       "summary": {
@@ -1043,6 +1043,24 @@
       }
     ]
   },
+  "payees": [
+    {
+      "defaultCategoryId": 5,
+      "defaultPayment": "debit_card",
+      "hidden": false,
+      "id": 1,
+      "name": "Supermarché",
+      "usage": 2
+    },
+    {
+      "defaultCategoryId": 3,
+      "defaultPayment": "bank_transfer",
+      "hidden": false,
+      "id": 2,
+      "name": "Employeur",
+      "usage": 1
+    }
+  ],
   "walletStats": {
     "accounts": 4,
     "categories": 5,

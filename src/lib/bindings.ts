@@ -44,6 +44,14 @@ export const commands = {
 	 *  Refusé s'il reste un écart. Renvoie le nombre d'opérations rapprochées.
 	 */
 	reconcileMonth: (accountId: number, month: string, closingBalance: number | null, options?: InvokeOptions) => __TAURI_INVOKE<number>("reconcile_month", { accountId, month, closingBalance }, options),
+	/**  Tous les tiers, les plus utilisés d'abord. */
+	payees: (options?: InvokeOptions) => __TAURI_INVOKE<PayeeOption_Serialize[]>("payees", undefined, options),
+	/**  Ajoute une opération. Renvoie son identifiant. */
+	createTransaction: (input: TransactionInput_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<number>("create_transaction", { input }, options),
+	/**  Modifie une opération simple (ni rapprochée, ni ventilée, ni virement). */
+	updateTransaction: (transactionId: number, input: TransactionInput_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<null>("update_transaction", { transactionId, input }, options),
+	/**  Supprime une opération non rapprochée (et l'autre moitié d'un virement). */
+	deleteTransaction: (transactionId: number, options?: InvokeOptions) => __TAURI_INVOKE<null>("delete_transaction", { transactionId }, options),
 };
 
 /* Types */
@@ -235,6 +243,31 @@ export type MonthSummary = {
 	state: MonthStateDto,
 };
 
+/**  Un tiers, pour la saisie (avec ses valeurs par défaut). */
+export type PayeeOption = PayeeOption_Serialize | PayeeOption_Deserialize;
+
+/**  Un tiers, pour la saisie (avec ses valeurs par défaut). */
+export type PayeeOption_Deserialize = {
+	id: number,
+	name: string,
+	defaultCategoryId?: number | null,
+	defaultPayment?: string | null,
+	hidden: boolean,
+	/**  Nombre d'opérations : les tiers les plus utilisés sont proposés d'abord. */
+	usage: number,
+};
+
+/**  Un tiers, pour la saisie (avec ses valeurs par défaut). */
+export type PayeeOption_Serialize = {
+	id: number,
+	name: string,
+	defaultCategoryId: number | null,
+	defaultPayment: string | null,
+	hidden: boolean,
+	/**  Nombre d'opérations : les tiers les plus utilisés sont proposés d'abord. */
+	usage: number,
+};
+
 /**  État du rapprochement d'un compte pour un mois. */
 export type Reconciliation = Reconciliation_Serialize | Reconciliation_Deserialize;
 
@@ -268,6 +301,41 @@ export type Reconciliation_Serialize = {
 	reconciledAt: string | null,
 	/**  Opérations pointées du mois qui deviendront rapprochées. */
 	clearedCount: number,
+};
+
+/**  Opération saisie dans le formulaire. */
+export type TransactionInput = TransactionInput_Serialize | TransactionInput_Deserialize;
+
+/**  Opération saisie dans le formulaire. */
+export type TransactionInput_Deserialize = {
+	accountId: number,
+	/**  `AAAA-MM-JJ` */
+	date: string,
+	/**  Montant signé, en centimes. */
+	amount: number | null,
+	payee?: string | null,
+	categoryId?: number | null,
+	memo?: string | null,
+	number?: string | null,
+	/**  `none` ou `cleared` */
+	status: string,
+	payment: string,
+};
+
+/**  Opération saisie dans le formulaire. */
+export type TransactionInput_Serialize = {
+	accountId: number,
+	/**  `AAAA-MM-JJ` */
+	date: string,
+	/**  Montant signé, en centimes. */
+	amount: number | null,
+	payee: string | null,
+	categoryId: number | null,
+	memo: string | null,
+	number: string | null,
+	/**  `none` ou `cleared` */
+	status: string,
+	payment: string,
 };
 
 /**  Une ligne du registre. */

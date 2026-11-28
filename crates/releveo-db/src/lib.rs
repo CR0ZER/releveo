@@ -17,11 +17,11 @@ use rusqlite_migration::{M, Migrations};
 
 pub use read::{
     AVERAGE_MONTHS, AccountSummary, CategoryOption, CategorySpendingRow, MonthDetail,
-    MonthStateDto, MonthSummary, Reconciliation, TransactionRow, WalletStats,
+    MonthStateDto, MonthSummary, PayeeOption, Reconciliation, TransactionRow, WalletStats,
 };
 pub use write::{
-    NewAccount, NewCategory, NewCurrency, NewPayee, NewRule, NewSplit, NewTemplate, NewTransaction,
-    Writer,
+    EditTransaction, NewAccount, NewCategory, NewCurrency, NewPayee, NewRule, NewSplit,
+    NewTemplate, NewTransaction, Writer,
 };
 
 /// Liste ordonnée des migrations. Ne jamais modifier une migration publiée :
@@ -187,6 +187,11 @@ impl Database {
 
     pub fn month_detail(&self, month: YearMonth, account: Option<Id>) -> Result<MonthDetail> {
         read::month_detail(&self.conn, month, account)
+    }
+
+    /// Tous les tiers, les plus utilisés d'abord.
+    pub fn payee_options(&self) -> Result<Vec<PayeeOption>> {
+        read::payee_options(&self.conn)
     }
 
     /// Toutes les catégories, triées par nom complet.

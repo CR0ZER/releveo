@@ -361,6 +361,96 @@ fn rapprocher_un_mois() {
     assert_eq!(courant.last_reconciled_on.as_deref(), Some("2026-11-30"));
 }
 
+fn edit(account_id: Id, day: u32, cents: i64, payee: Option<&str>) -> EditTransaction {
+    EditTransaction {
+        account_id,
+        date: d(11, day),
+        amount: Money::from_cents(cents),
+        payee: payee.map(str::to_owned),
+        category_id: None,
+        memo: Some("saisie".into()),
+        number: None,
+        status: Status::None,
+        payment: Payment::DebitCard,
+    }
+}
+
+#[test]
+fn ajouter_une_operation_et_retrouver_le_tiers() {
+    let mut f = fixture();
+    let id =
+        f.db.write(|w| w.create_transaction(&edit(f.courant, 26, -1_250, Some("  supermarché "))))
+            .unwrap();
+    let new_payee =
+        f.db.write(|w| w.create_transaction(&edit(f.courant, 27, -800, Some("Boulangerie"))))
+            .unwrap();
+
+    let rows = nov_rows(&f);
+    let row = rows.iter().find(|t| t.id == id).unwrap();
+    assert_eq!(
+        row.payee.as_deref(),
+        Some("Supermarché"),
+        "tiers existant retrouvé"
+    );
+    assert_eq!(row.payment, "debit_card");
+    assert_eq!(row.status, "none");
+    let row = rows.iter().find(|t| t.id == new_payee).unwrap();
+    assert_eq!(row.payee.as_deref(), Some("Boulangerie"), "tiers créé");
+
+    let payees = f.db.payee_options().unwrap();
+    assert_eq!(payees.len(), 2);
+    assert_eq!(payees[0].name, "Supermarché", "le plus utilisé d'abord");
+    assert_eq!(payees[0].usage, 2);
+}
+
+#[test]
+fn modifier_une_operation() {
+    let mut f = fixture();
+    let id =
+        f.db.write(|w| w.create_transaction(&edit(f.courant, 26, -1_250, None)))
+            .unwrap();
+    let mut changed = edit(f.courant, 25, -1_350, Some("Pharmacie"));
+    changed.category_id = Some(f.alimentation);
+    changed.status = Status::Cleared;
+    f.db.write(|w| w.update_transaction(id, &changed)).unwrap();
+
+    let row = nov_rows(&f).into_iter().find(|t| t.id == id).unwrap();
+    assert_eq!(row.date, "2026-11-25");
+    assert_eq!(row.amount, -1_350);
+    assert_eq!(row.payee.as_deref(), Some("Pharmacie"));
+    assert_eq!(row.category.as_deref(), Some("Alimentation"));
+    assert_eq!(row.status, "cleared");
+}
+
+#[test]
+fn proteger_les_operations_rapprochees_ventilees_et_virements() {
+    let mut f = fixture();
+    let rows = nov_rows(&f);
+    let reconciled = rows.iter().find(|t| t.status == "reconciled").unwrap().id;
+    let split = rows.iter().find(|t| t.split_count == 2).unwrap().id;
+    let transfer = rows.iter().find(|t| t.is_transfer).unwrap().id;
+    let e = edit(f.courant, 1, -1, None);
+
+    for id in [reconciled, split, transfer] {
+        assert!(f.db.write(|w| w.update_transaction(id, &e)).is_err());
+    }
+    assert!(f.db.write(|w| w.delete_transaction(reconciled)).is_err());
+}
+
+#[test]
+fn supprimer_une_operation_et_son_virement() {
+    let mut f = fixture();
+    let before = f.db.stats().unwrap().transactions;
+    let transfer = nov_rows(&f).into_iter().find(|t| t.is_transfer).unwrap().id;
+    f.db.write(|w| w.delete_transaction(transfer)).unwrap();
+    assert_eq!(
+        f.db.stats().unwrap().transactions,
+        before - 2,
+        "les deux moitiés"
+    );
+    assert_eq!(f.db.months(Some(f.livret)).unwrap().len(), 0);
+}
+
 #[test]
 fn liste_des_categories() {
     let f = fixture();

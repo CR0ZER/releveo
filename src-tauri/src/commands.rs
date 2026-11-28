@@ -137,6 +137,89 @@ pub fn set_category(
     Ok(())
 }
 
+/// Tous les tiers, les plus utilisés d'abord.
+#[tauri::command]
+#[specta::specta]
+pub fn payees(state: State<'_, AppState>) -> CommandResult<Vec<releveo_db::PayeeOption>> {
+    Ok(db(&state)?.payee_options()?)
+}
+
+/// Opération saisie dans le formulaire.
+#[derive(Debug, serde::Deserialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct TransactionInput {
+    pub account_id: u32,
+    /// `AAAA-MM-JJ`
+    pub date: String,
+    /// Montant signé, en centimes.
+    pub amount: f64,
+    pub payee: Option<String>,
+    pub category_id: Option<u32>,
+    pub memo: Option<String>,
+    pub number: Option<String>,
+    /// `none` ou `cleared`
+    pub status: String,
+    pub payment: String,
+}
+
+fn clean(text: Option<String>) -> Option<String> {
+    text.map(|s| s.trim().to_owned()).filter(|s| !s.is_empty())
+}
+
+impl TryFrom<TransactionInput> for releveo_db::EditTransaction {
+    type Error = CommandError;
+    fn try_from(i: TransactionInput) -> Result<Self, Self::Error> {
+        let bad = |what: &str| CommandError::new(format!("{what} invalide"));
+        if i.amount.fract() != 0.0 || i.amount.abs() > 9e15 {
+            return Err(bad("montant"));
+        }
+        Ok(releveo_db::EditTransaction {
+            account_id: i.account_id.into(),
+            date: i.date.parse().map_err(|_| bad("date"))?,
+            amount: releveo_core::Money::from_cents(i.amount as i64),
+            payee: clean(i.payee),
+            category_id: i.category_id.map(Id::from),
+            memo: clean(i.memo),
+            number: clean(i.number),
+            status: i.status.parse().map_err(|_| bad("statut"))?,
+            payment: i.payment.parse().map_err(|_| bad("moyen de paiement"))?,
+        })
+    }
+}
+
+/// Ajoute une opération. Renvoie son identifiant.
+#[tauri::command]
+#[specta::specta]
+pub fn create_transaction(
+    state: State<'_, AppState>,
+    input: TransactionInput,
+) -> CommandResult<u32> {
+    let edit = releveo_db::EditTransaction::try_from(input)?;
+    let id = db(&state)?.write(|w| w.create_transaction(&edit))?;
+    u32::try_from(id).map_err(|_| CommandError::new("identifiant hors limites"))
+}
+
+/// Modifie une opération simple (ni rapprochée, ni ventilée, ni virement).
+#[tauri::command]
+#[specta::specta]
+pub fn update_transaction(
+    state: State<'_, AppState>,
+    transaction_id: u32,
+    input: TransactionInput,
+) -> CommandResult<()> {
+    let edit = releveo_db::EditTransaction::try_from(input)?;
+    db(&state)?.write(|w| w.update_transaction(transaction_id.into(), &edit))?;
+    Ok(())
+}
+
+/// Supprime une opération non rapprochée (et l'autre moitié d'un virement).
+#[tauri::command]
+#[specta::specta]
+pub fn delete_transaction(state: State<'_, AppState>, transaction_id: u32) -> CommandResult<()> {
+    db(&state)?.write(|w| w.delete_transaction(transaction_id.into()))?;
+    Ok(())
+}
+
 /// Rapproche un mois avec le solde de fin du relevé bancaire (en centimes).
 /// Refusé s'il reste un écart. Renvoie le nombre d'opérations rapprochées.
 #[tauri::command]

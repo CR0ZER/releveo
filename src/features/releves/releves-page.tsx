@@ -1,5 +1,5 @@
-import { Check } from "lucide-react";
-import { useMemo, useState } from "react";
+import { Check, Plus } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
 import { Amount } from "@/components/money/amount";
 import { NEXT_STATUS, type Status } from "@/components/money/status";
 import { Button } from "@/components/ui/button";
@@ -19,6 +19,10 @@ import { type LedgerFilter, MonthLedger } from "@/features/releves/month-ledger"
 import { needsCategory, needsCheck } from "@/features/releves/transaction-state";
 import { MonthRail, type RailMonth } from "@/features/releves/month-rail";
 import { ReconcileDialog } from "@/features/releves/reconcile-dialog";
+import {
+  TransactionDialog,
+  type TransactionDialogMode,
+} from "@/features/releves/transaction-dialog";
 import { type Step, StatementSteps } from "@/features/releves/statement-steps";
 import {
   type AccountSummary,
@@ -132,6 +136,38 @@ function MonthsView() {
   const [reconcileOpen, setReconcileOpen] = useState(false);
   const [unreconcile, setUnreconcile] = useState<TransactionRow | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [entry, setEntry] = useState<TransactionDialogMode | null>(null);
+
+  const startEntry = () => {
+    const target = accountId ?? open[0]?.id;
+    if (target === undefined || !month) return;
+    const now = new Date();
+    const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+    // Mois en cours : aujourd'hui ; mois passé : son dernier jour.
+    const [y, m] = month.split("-").map(Number);
+    const lastDay = `${month}-${String(new Date(y, m, 0).getDate()).padStart(2, "0")}`;
+    setEntry({
+      kind: "create",
+      accountId: target,
+      date: month === currentMonth() ? today : lastDay,
+    });
+  };
+
+  // Raccourci : N pour ajouter une opération (hors champ de saisie).
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      const typing =
+        target?.closest("input, textarea, select, [contenteditable='true'], [role='dialog']") !==
+        null;
+      if (e.key.toLowerCase() === "n" && !e.ctrlKey && !e.metaKey && !e.altKey && !typing) {
+        e.preventDefault();
+        startEntry();
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  });
   const setStatus = useSetStatus();
   const setCategory = useSetCategory();
 
@@ -328,6 +364,19 @@ function MonthsView() {
               showAccount={accountId === null}
               emptyState={stepDone}
               onAdvance={advance}
+              onEdit={(t) => setEntry({ kind: "edit", row: t })}
+              actions={
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={startEntry}
+                  title="Ajouter une opération (N)"
+                  className="h-7 gap-1.5 rounded-md px-2.5 text-[12.5px]"
+                >
+                  <Plus className="size-3.5" />
+                  Ajouter
+                </Button>
+              }
               onCategorize={(t, categoryId) => setCategory.mutate({ id: t.id, categoryId })}
               currency={currency}
               filter={filter}
@@ -360,6 +409,16 @@ function MonthsView() {
               `${monthTitle(month)} rapproché : ${count} opération${count > 1 ? "s" : ""} rapprochée${count > 1 ? "s" : ""}.`,
             )
           }
+        />
+      )}
+
+      {entry && (
+        <TransactionDialog
+          key={entry.kind === "edit" ? `edit-${entry.row.id}` : "create"}
+          mode={entry}
+          accounts={open}
+          onClose={() => setEntry(null)}
+          onSaved={setNotice}
         />
       )}
 

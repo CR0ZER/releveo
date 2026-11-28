@@ -9,6 +9,11 @@ import type { TransactionRow } from "@/features/wallet/queries";
 import { formatShortDay } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
+/** Modifiable dans le formulaire : ni rapprochée, ni ventilée, ni virement. */
+function editable(t: TransactionRow) {
+  return t.status !== "reconciled" && t.splitCount === 0 && !t.isTransfer;
+}
+
 export type LedgerFilter = "all" | "uncategorized" | "unchecked";
 
 /** Statut affiché par le point : les rappels et annulées ont leur propre mention. */
@@ -84,7 +89,13 @@ export function MonthLedger({
   currency = "EUR",
   onAdvance,
   onCategorize,
+  onEdit,
+  actions,
 }: {
+  /** Ouvre la modification d'une opération ; absent = lecture seule. */
+  onEdit?: (t: TransactionRow) => void;
+  /** Boutons affichés à côté du titre (ajout d'une opération…). */
+  actions?: ReactNode;
   /** Clic sur le point de pointage ; absent = lecture seule. */
   onAdvance?: (t: TransactionRow) => void;
   /** Choix d'une catégorie dans la ligne ; absent = lecture seule. */
@@ -116,9 +127,12 @@ export function MonthLedger({
   return (
     <section aria-labelledby="operations-du-mois" className="flex min-w-0 flex-col gap-3">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 id="operations-du-mois" className="text-[15px] font-semibold">
-          {title}
-        </h2>
+        <div className="flex items-center gap-3">
+          <h2 id="operations-du-mois" className="text-[15px] font-semibold">
+            {title}
+          </h2>
+          {actions}
+        </div>
         <div className="flex flex-wrap items-center gap-2">
           <div
             role="radiogroup"
@@ -203,23 +217,48 @@ export function MonthLedger({
                   <span className="text-muted-foreground tabular">
                     {formatShortDay(t.date).replace(/^\S+ /, "")}
                   </span>
-                  <span className="min-w-0 truncate pr-3">
-                    <span className={cn("font-medium", t.status === "void" && "line-through")}>
-                      {t.payee ?? t.memo ?? "Sans tiers"}
+                  {onEdit && editable(t) ? (
+                    <button
+                      type="button"
+                      onClick={() => onEdit(t)}
+                      title="Modifier l'opération"
+                      className="-ml-1 min-w-0 truncate rounded-md px-1 py-0.5 pr-3 text-left hover:bg-foreground/[0.05] focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                    >
+                      <span className={cn("font-medium", t.status === "void" && "line-through")}>
+                        {t.payee ?? t.memo ?? "Sans tiers"}
+                      </span>
+                      {t.payee && t.memo && (
+                        <span className="text-muted-foreground">{`  ${t.memo}`}</span>
+                      )}
+                      {t.status === "remind" && (
+                        <span className="ml-2 text-xs text-muted-foreground">(rappel)</span>
+                      )}
+                      {t.status === "void" && (
+                        <span className="ml-2 text-xs text-muted-foreground">(annulée)</span>
+                      )}
+                      {showAccount && (
+                        <span className="ml-2 text-xs text-muted-foreground">{t.accountName}</span>
+                      )}
+                    </button>
+                  ) : (
+                    <span className="min-w-0 truncate pr-3">
+                      <span className={cn("font-medium", t.status === "void" && "line-through")}>
+                        {t.payee ?? t.memo ?? "Sans tiers"}
+                      </span>
+                      {t.payee && t.memo && (
+                        <span className="text-muted-foreground">{`  ${t.memo}`}</span>
+                      )}
+                      {t.status === "remind" && (
+                        <span className="ml-2 text-xs text-muted-foreground">(rappel)</span>
+                      )}
+                      {t.status === "void" && (
+                        <span className="ml-2 text-xs text-muted-foreground">(annulée)</span>
+                      )}
+                      {showAccount && (
+                        <span className="ml-2 text-xs text-muted-foreground">{t.accountName}</span>
+                      )}
                     </span>
-                    {t.payee && t.memo && (
-                      <span className="text-muted-foreground">{`  ${t.memo}`}</span>
-                    )}
-                    {t.status === "remind" && (
-                      <span className="ml-2 text-xs text-muted-foreground">(rappel)</span>
-                    )}
-                    {t.status === "void" && (
-                      <span className="ml-2 text-xs text-muted-foreground">(annulée)</span>
-                    )}
-                    {showAccount && (
-                      <span className="ml-2 text-xs text-muted-foreground">{t.accountName}</span>
-                    )}
-                  </span>
+                  )}
                   <CategoryCell
                     t={t}
                     onCategorize={onCategorize ? (id) => onCategorize(t, id) : undefined}

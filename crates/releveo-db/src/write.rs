@@ -7,7 +7,7 @@ use releveo_core::model::{
     AccountKind, AssignMode, CategoryKind, Flag, Id, Payment, RecurrenceUnit, RuleField,
     StatementSource, Status, WeekendRule, YearMonth,
 };
-use rusqlite::params;
+use rusqlite::{OptionalExtension, params};
 
 use crate::Result;
 
@@ -489,4 +489,162 @@ impl Writer<'_> {
         )?;
         Ok(changed)
     }
+
+    /// Retrouve un tiers par son nom (sans tenir compte de la casse ni des
+    /// espaces autour), ou le crée.
+    pub fn payee_by_name(&self, name: &str) -> Result<Id> {
+        let name = name.trim();
+        let existing: Option<Id> = self
+            .tx
+            .query_row(
+                "SELECT id FROM payees WHERE name = ?1 COLLATE NOCASE ORDER BY id LIMIT 1",
+                [name],
+                |r| r.get(0),
+            )
+            .optional()?;
+        match existing {
+            Some(id) => Ok(id),
+            None => self.insert_payee(&NewPayee {
+                name: name.to_owned(),
+                ..Default::default()
+            }),
+        }
+    }
+
+    /// Statut, ventilation et virement d'une opération : ce qui décide si elle
+    /// peut être modifiée.
+    fn editable(&self, id: Id) -> Result<()> {
+        let row: Option<(String, Option<Id>, i64)> = self
+            .tx
+            .query_row(
+                "SELECT status, transfer_id,
+                        (SELECT COUNT(*) FROM splits WHERE transaction_id = t.id)
+                 FROM transactions t WHERE id = ?1",
+                [id],
+                |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
+            )
+            .optional()?;
+        let Some((status, transfer, splits)) = row else {
+            return Err(crate::DbError::Invalid("opération introuvable".into()));
+        };
+        if status == "reconciled" {
+            return Err(crate::DbError::Invalid(
+                "opération rapprochée : repasse-la en « pointée » pour la modifier".into(),
+            ));
+        }
+        if transfer.is_some() || splits > 0 {
+            return Err(crate::DbError::Invalid(
+                "les virements internes et les opérations ventilées ne se modifient pas encore ici"
+                    .into(),
+            ));
+        }
+        Ok(())
+    }
+
+    /// Ajoute une opération saisie à la main.
+    pub fn create_transaction(&self, e: &EditTransaction) -> Result<Id> {
+        let payee_id = match e.payee.as_deref().map(str::trim) {
+            Some(name) if !name.is_empty() => Some(self.payee_by_name(name)?),
+            _ => None,
+        };
+        let id = self.insert_transaction(&NewTransaction {
+            account_id: e.account_id,
+            date: e.date,
+            amount: e.amount,
+            status: e.status,
+            pending: false,
+            payment: e.payment,
+            number: e.number.clone(),
+            payee_id,
+            category_id: e.category_id,
+            memo: e.memo.clone(),
+            raw_label: None,
+            flag: None,
+            bank_ref: None,
+            external_id: None,
+            splits: Vec::new(),
+            tag_ids: Vec::new(),
+        })?;
+        // Saisie à la main : la catégorie vient de l'utilisateur.
+        self.tx.execute(
+            "UPDATE transactions SET category_source = CASE WHEN category_id IS NULL
+                 THEN NULL ELSE 'manual' END WHERE id = ?1",
+            [id],
+        )?;
+        Ok(id)
+    }
+
+    /// Modifie une opération simple (ni rapprochée, ni ventilée, ni virement).
+    pub fn update_transaction(&self, id: Id, e: &EditTransaction) -> Result<()> {
+        self.editable(id)?;
+        let payee_id = match e.payee.as_deref().map(str::trim) {
+            Some(name) if !name.is_empty() => Some(self.payee_by_name(name)?),
+            _ => None,
+        };
+        self.tx.execute(
+            "UPDATE transactions SET account_id = ?2, date = ?3, amount = ?4, status = ?5,
+                 payment = ?6, number = ?7, payee_id = ?8, memo = ?9,
+                 category_source = CASE
+                     WHEN ?10 IS NULL THEN NULL
+                     WHEN category_id IS ?10 THEN category_source
+                     ELSE 'manual' END,
+                 category_id = ?10
+             WHERE id = ?1",
+            params![
+                id,
+                e.account_id,
+                e.date.to_string(),
+                e.amount.cents(),
+                e.status.as_str(),
+                e.payment.as_str(),
+                e.number,
+                payee_id,
+                e.memo,
+                e.category_id
+            ],
+        )?;
+        Ok(())
+    }
+
+    /// Supprime une opération non rapprochée (et l'autre moitié d'un virement).
+    pub fn delete_transaction(&self, id: Id) -> Result<()> {
+        let row: Option<(String, Option<Id>)> = self
+            .tx
+            .query_row(
+                "SELECT status, transfer_id FROM transactions WHERE id = ?1",
+                [id],
+                |r| Ok((r.get(0)?, r.get(1)?)),
+            )
+            .optional()?;
+        let Some((status, transfer)) = row else {
+            return Err(crate::DbError::Invalid("opération introuvable".into()));
+        };
+        if status == "reconciled" {
+            return Err(crate::DbError::Invalid(
+                "opération rapprochée : repasse-la en « pointée » pour la supprimer".into(),
+            ));
+        }
+        self.tx
+            .execute("DELETE FROM transactions WHERE id = ?1", [id])?;
+        if let Some(other) = transfer {
+            self.tx
+                .execute("DELETE FROM transactions WHERE id = ?1", [other])?;
+        }
+        Ok(())
+    }
+}
+
+/// Opération saisie ou modifiée à la main.
+#[derive(Debug, Clone)]
+pub struct EditTransaction {
+    pub account_id: Id,
+    pub date: NaiveDate,
+    pub amount: Money,
+    /// Nom du tiers : retrouvé, ou créé s'il n'existe pas.
+    pub payee: Option<String>,
+    pub category_id: Option<Id>,
+    pub memo: Option<String>,
+    pub number: Option<String>,
+    pub status: Status,
+    pub payment: Payment,
 }
