@@ -51,6 +51,17 @@ export function splitMoney(cents: number, currency = "EUR") {
   };
 }
 
+/**
+ * Lit un montant saisi par l'utilisateur et le renvoie en centimes, ou `null`
+ * s'il est illisible. Accepte `1 234,56`, `-12.5`, `+3`, `1234,5 €`.
+ */
+export function parseMoneyInput(input: string): number | null {
+  const cleaned = input.replace(/[\s€]/g, "").replace(",", ".");
+  if (!/^[-+]?(\d+(\.\d{0,2})?|\.\d{1,2})$/.test(cleaned)) return null;
+  const cents = Math.round(Number.parseFloat(cleaned) * 100);
+  return Number.isSafeInteger(cents) ? cents : null;
+}
+
 const LONG_DAY = new Intl.DateTimeFormat("fr-FR", {
   weekday: "long",
   day: "numeric",

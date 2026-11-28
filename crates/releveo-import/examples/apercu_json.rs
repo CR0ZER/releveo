@@ -40,6 +40,7 @@ fn main() {
         "months": months,
         "monthDetail": details,
         "importReport": report,
+        "categories": db.category_options().unwrap(),
     });
     let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../src/dev/apercu.json");
     std::fs::create_dir_all(path.parent().unwrap()).unwrap();

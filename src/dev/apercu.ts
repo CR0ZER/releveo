@@ -30,6 +30,11 @@ export function installApercu() {
     "plugin:dialog|open": () => "exemple.xhb",
     import_homebank: () => data.importReport,
     reset_wallet: () => "(aperçu)",
+    categories: () => data.categories,
+    // Les modifications ne sont pas conservées dans l'aperçu.
+    set_status: (a) => (a?.transactionIds as unknown[] | undefined)?.length ?? 0,
+    set_category: () => null,
+    reconcile_month: () => 1,
   };
 
   (window as unknown as { __TAURI_INTERNALS__: unknown }).__TAURI_INTERNALS__ = {

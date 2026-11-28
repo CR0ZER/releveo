@@ -21,8 +21,8 @@ export function AppIcon({ className }: { className?: string }) {
   return (
     <svg viewBox="0 0 480 480" className={className} aria-hidden="true">
       <rect width="480" height="480" rx="108" fill="#1E3A8A" />
-      {DOTS.map((d) => (
-        <circle key={`${d.cx}-${d.cy}`} {...d} fill={d.strong ? "#FFFFFF" : "#93C5FD"} />
+      {DOTS.map(({ cx, cy, r, strong }) => (
+        <circle key={`${cx}-${cy}`} cx={cx} cy={cy} r={r} fill={strong ? "#FFFFFF" : "#93C5FD"} />
       ))}
     </svg>
   );

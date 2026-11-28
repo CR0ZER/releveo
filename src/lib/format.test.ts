@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatLongDay, formatMoney, formatShortDay, splitMoney } from "./format";
+import { formatLongDay, formatMoney, formatShortDay, parseMoneyInput, splitMoney } from "./format";
 
 // Intl utilise des espaces insécables : on les normalise pour lire les tests.
 // (`\s` couvre aussi les espaces insécables.)
@@ -32,6 +32,24 @@ describe("splitMoney", () => {
     expect(plain(units)).toBe("-1 234");
     expect(fraction).toBe("56");
     expect(currency).toBe("€");
+  });
+});
+
+describe("parseMoneyInput", () => {
+  it("lit les montants saisis à la française", () => {
+    expect(parseMoneyInput("1 234,56")).toBe(123456);
+    expect(parseMoneyInput("1 234,5 €")).toBe(123450);
+    expect(parseMoneyInput("-12.5")).toBe(-1250);
+    expect(parseMoneyInput("+3")).toBe(300);
+    expect(parseMoneyInput("0,1")).toBe(10);
+    expect(parseMoneyInput(",99")).toBe(99);
+  });
+
+  it("refuse ce qui n'est pas un montant", () => {
+    expect(parseMoneyInput("")).toBeNull();
+    expect(parseMoneyInput("12,345")).toBeNull();
+    expect(parseMoneyInput("abc")).toBeNull();
+    expect(parseMoneyInput("1,2,3")).toBeNull();
   });
 });
 

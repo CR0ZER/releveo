@@ -32,6 +32,10 @@ pub fn specta_builder() -> Builder<tauri::Wry> {
         commands::month_detail,
         commands::import_homebank,
         commands::reset_wallet,
+        commands::categories,
+        commands::set_status,
+        commands::set_category,
+        commands::reconcile_month,
     ])
 }
 

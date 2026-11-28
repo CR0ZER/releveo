@@ -16,8 +16,8 @@ use rusqlite::Connection;
 use rusqlite_migration::{M, Migrations};
 
 pub use read::{
-    AVERAGE_MONTHS, AccountSummary, CategorySpendingRow, MonthDetail, MonthStateDto, MonthSummary,
-    TransactionRow, WalletStats,
+    AVERAGE_MONTHS, AccountSummary, CategoryOption, CategorySpendingRow, MonthDetail,
+    MonthStateDto, MonthSummary, Reconciliation, TransactionRow, WalletStats,
 };
 pub use write::{
     NewAccount, NewCategory, NewCurrency, NewPayee, NewRule, NewSplit, NewTemplate, NewTransaction,
@@ -187,6 +187,33 @@ impl Database {
 
     pub fn month_detail(&self, month: YearMonth, account: Option<Id>) -> Result<MonthDetail> {
         read::month_detail(&self.conn, month, account)
+    }
+
+    /// Toutes les catégories, triées par nom complet.
+    pub fn category_options(&self) -> Result<Vec<CategoryOption>> {
+        read::category_options(&self.conn)
+    }
+
+    /// Rapproche un mois d'un compte avec le solde de fin du relevé bancaire.
+    /// Refusé s'il reste un écart entre ce solde et le solde pointé.
+    pub fn reconcile_month(
+        &mut self,
+        account_id: Id,
+        month: YearMonth,
+        closing: releveo_core::Money,
+    ) -> Result<usize> {
+        let entries = read::entries(&self.conn, Some(account_id))?;
+        let cleared = read::cleared_balance_at(&self.conn, account_id, month, &entries)?;
+        let gap = closing.cents() - cleared;
+        if gap != 0 {
+            let amount = releveo_core::Money::from_cents(gap.abs())
+                .to_string()
+                .replace('.', ",");
+            return Err(DbError::Invalid(format!(
+                "écart de {amount} € entre le relevé et le solde pointé : rapprochement impossible"
+            )));
+        }
+        self.write(|w| w.reconcile(account_id, month, closing))
     }
 }
 

@@ -95,6 +95,66 @@ pub fn months(
     Ok(db(&state)?.months(account_id.map(Id::from))?)
 }
 
+fn parse_month(month: &str) -> CommandResult<YearMonth> {
+    month
+        .parse()
+        .map_err(|e: releveo_core::model::UnknownValue| CommandError::new(e.to_string()))
+}
+
+/// Toutes les catégories, pour les listes de choix.
+#[tauri::command]
+#[specta::specta]
+pub fn categories(state: State<'_, AppState>) -> CommandResult<Vec<releveo_db::CategoryOption>> {
+    Ok(db(&state)?.category_options()?)
+}
+
+/// Change le statut d'une ou plusieurs opérations (`none`, `cleared`,
+/// `reconciled`, `remind`, `void`).
+#[tauri::command]
+#[specta::specta]
+pub fn set_status(
+    state: State<'_, AppState>,
+    transaction_ids: Vec<u32>,
+    status: String,
+) -> CommandResult<u32> {
+    let status: releveo_core::model::Status = status
+        .parse()
+        .map_err(|e: releveo_core::model::UnknownValue| CommandError::new(e.to_string()))?;
+    let ids: Vec<Id> = transaction_ids.into_iter().map(Id::from).collect();
+    let changed = db(&state)?.write(|w| w.set_status(&ids, status))?;
+    Ok(changed as u32)
+}
+
+/// Choisit (ou retire) la catégorie d'une opération non ventilée.
+#[tauri::command]
+#[specta::specta]
+pub fn set_category(
+    state: State<'_, AppState>,
+    transaction_id: u32,
+    category_id: Option<u32>,
+) -> CommandResult<()> {
+    db(&state)?.write(|w| w.set_category(transaction_id.into(), category_id.map(Id::from)))?;
+    Ok(())
+}
+
+/// Rapproche un mois avec le solde de fin du relevé bancaire (en centimes).
+/// Refusé s'il reste un écart. Renvoie le nombre d'opérations rapprochées.
+#[tauri::command]
+#[specta::specta]
+pub fn reconcile_month(
+    state: State<'_, AppState>,
+    account_id: u32,
+    month: String,
+    closing_balance: f64,
+) -> CommandResult<u32> {
+    if closing_balance.fract() != 0.0 || closing_balance.abs() > 9e15 {
+        return Err(CommandError::new("solde de fin invalide"));
+    }
+    let closing = releveo_core::Money::from_cents(closing_balance as i64);
+    let n = db(&state)?.reconcile_month(account_id.into(), parse_month(&month)?, closing)?;
+    Ok(n as u32)
+}
+
 /// Importe un portefeuille HomeBank (`.xhb`) dans le portefeuille, qui doit
 /// être vide. Renvoie le rapport : éléments importés, soldes, écarts.
 #[tauri::command]
@@ -137,8 +197,5 @@ pub fn month_detail(
     month: String,
     account_id: Option<u32>,
 ) -> CommandResult<MonthDetail> {
-    let month: YearMonth = month
-        .parse()
-        .map_err(|e: releveo_core::model::UnknownValue| CommandError::new(e.to_string()))?;
-    Ok(db(&state)?.month_detail(month, account_id.map(Id::from))?)
+    Ok(db(&state)?.month_detail(parse_month(&month)?, account_id.map(Id::from))?)
 }
