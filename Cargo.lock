@@ -2752,6 +2752,8 @@ checksum = "d902046e6a28a1e4c3cab97258a0ce11e994903f01c2d97a9447a0b3df85f4f6"
 name = "releveo"
 version = "0.1.0"
 dependencies = [
+ "chrono",
+ "releveo-core",
  "releveo-db",
  "serde",
  "serde_json",
@@ -2768,6 +2770,7 @@ dependencies = [
 name = "releveo-core"
 version = "0.1.0"
 dependencies = [
+ "chrono",
  "serde",
  "thiserror 2.0.21",
 ]
@@ -2776,8 +2779,13 @@ dependencies = [
 name = "releveo-db"
 version = "0.1.0"
 dependencies = [
+ "chrono",
+ "releveo-core",
  "rusqlite",
  "rusqlite_migration",
+ "serde",
+ "specta",
+ "specta-typescript",
  "tempfile",
  "thiserror 2.0.21",
 ]

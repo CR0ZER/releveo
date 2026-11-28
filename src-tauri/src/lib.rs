@@ -24,7 +24,13 @@ pub struct AppState {
 
 /// Liste des commandes exposées à l'interface.
 pub fn specta_builder() -> Builder<tauri::Wry> {
-    Builder::<tauri::Wry>::new().commands(collect_commands![commands::app_info])
+    Builder::<tauri::Wry>::new().commands(collect_commands![
+        commands::app_info,
+        commands::wallet_stats,
+        commands::accounts,
+        commands::months,
+        commands::month_detail,
+    ])
 }
 
 /// Écrit les types TypeScript des commandes dans `src/lib/bindings.ts`.

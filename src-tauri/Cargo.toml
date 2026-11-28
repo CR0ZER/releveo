@@ -17,7 +17,9 @@ crate-type = ["staticlib", "cdylib", "rlib"]
 tauri-build = { version = "2", features = [] }
 
 [dependencies]
+releveo-core.workspace = true
 releveo-db.workspace = true
+chrono.workspace = true
 
 tauri = { version = "2", features = [] }
 tauri-plugin-opener = "2"

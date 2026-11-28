@@ -8,8 +8,13 @@ authors.workspace = true
 repository.workspace = true
 
 [dependencies]
+chrono.workspace = true
 serde.workspace = true
 thiserror.workspace = true
+
+[features]
+# Expose `releveo_core::testing` aux tests des autres crates.
+testing = []
 
 [lints]
 workspace = true

@@ -4,16 +4,34 @@
 //! `migrations/` et appliquées automatiquement à l'ouverture : la version du
 //! schéma est stockée dans `PRAGMA user_version`.
 
+mod read;
+mod write;
+
 use std::path::{Path, PathBuf};
 use std::sync::LazyLock;
 
+use chrono::NaiveDate;
+use releveo_core::model::{Id, YearMonth};
 use rusqlite::Connection;
 use rusqlite_migration::{M, Migrations};
 
+pub use read::{
+    AVERAGE_MONTHS, AccountSummary, CategorySpendingRow, MonthDetail, MonthStateDto, MonthSummary,
+    TransactionRow, WalletStats,
+};
+pub use write::{
+    NewAccount, NewCategory, NewCurrency, NewPayee, NewRule, NewSplit, NewTemplate, NewTransaction,
+    Writer,
+};
+
 /// Liste ordonnée des migrations. Ne jamais modifier une migration publiée :
 /// toujours en ajouter une nouvelle à la fin.
-static MIGRATIONS: LazyLock<Migrations<'static>> =
-    LazyLock::new(|| Migrations::new(vec![M::up(include_str!("../migrations/0001_init.sql"))]));
+static MIGRATIONS: LazyLock<Migrations<'static>> = LazyLock::new(|| {
+    Migrations::new(vec![
+        M::up(include_str!("../migrations/0001_init.sql")),
+        M::up(include_str!("../migrations/0002_schema.sql")),
+    ])
+});
 
 #[derive(Debug, thiserror::Error)]
 pub enum DbError {
@@ -26,6 +44,8 @@ pub enum DbError {
     Sqlite(#[from] rusqlite::Error),
     #[error("échec de la migration du schéma : {0}")]
     Migration(#[from] rusqlite_migration::Error),
+    #[error("{0}")]
+    Invalid(String),
 }
 
 pub type Result<T> = std::result::Result<T, DbError>;
@@ -85,39 +105,40 @@ impl Database {
             |row| row.get(0),
         )?)
     }
+
+    /// Exécute des écritures dans une seule transaction : si `f` échoue, rien
+    /// n'est écrit.
+    pub fn write<T>(&mut self, f: impl FnOnce(&Writer<'_>) -> Result<T>) -> Result<T> {
+        let tx = self.conn.transaction()?;
+        let value = f(&Writer { tx: &tx })?;
+        tx.commit()?;
+        Ok(value)
+    }
+
+    /// Vrai si le portefeuille ne contient encore aucun compte.
+    pub fn is_empty(&self) -> Result<bool> {
+        read::is_empty(&self.conn)
+    }
+
+    pub fn stats(&self) -> Result<WalletStats> {
+        read::stats(&self.conn)
+    }
+
+    /// Les comptes et leurs 4 soldes à la date `today`.
+    pub fn accounts(&self, today: NaiveDate) -> Result<Vec<AccountSummary>> {
+        read::accounts(&self.conn, today)
+    }
+
+    /// Les mois qui contiennent des opérations, d'un compte ou de tous les
+    /// comptes suivis (non clôturés, non exclus des rapports).
+    pub fn months(&self, account: Option<Id>) -> Result<Vec<MonthSummary>> {
+        read::months(&self.conn, account)
+    }
+
+    pub fn month_detail(&self, month: YearMonth, account: Option<Id>) -> Result<MonthDetail> {
+        read::month_detail(&self.conn, month, account)
+    }
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn les_migrations_sont_valides() {
-        assert!(MIGRATIONS.validate().is_ok());
-    }
-
-    #[test]
-    fn base_en_memoire_a_jour() {
-        let db = Database::open_in_memory().unwrap();
-        assert_eq!(db.schema_version().unwrap(), 1);
-        assert!(db.created_at().unwrap().ends_with('Z'));
-    }
-
-    #[test]
-    fn cree_le_fichier_et_ses_dossiers_puis_le_rouvre() {
-        let dir = tempfile::tempdir().unwrap();
-        let path = dir.path().join("sous-dossier").join("releveo.db");
-
-        let created_at = {
-            let db = Database::open(&path).unwrap();
-            assert_eq!(db.path(), Some(path.as_path()));
-            db.created_at().unwrap()
-        };
-        assert!(path.exists());
-
-        // Réouverture : migrations déjà appliquées, données conservées.
-        let db = Database::open(&path).unwrap();
-        assert_eq!(db.schema_version().unwrap(), 1);
-        assert_eq!(db.created_at().unwrap(), created_at);
-    }
-}
+mod tests;
