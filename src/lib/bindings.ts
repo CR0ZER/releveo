@@ -20,6 +20,16 @@ export const commands = {
 	months: (accountId: number | null, options?: InvokeOptions) => __TAURI_INVOKE<MonthSummary[]>("months", { accountId }, options),
 	/**  Le détail d'un mois (`AAAA-MM`) : résumé, registre, dépenses par catégorie. */
 	monthDetail: (month: string, accountId: number | null, options?: InvokeOptions) => __TAURI_INVOKE<MonthDetail_Serialize>("month_detail", { month, accountId }, options),
+	/**
+	 *  Importe un portefeuille HomeBank (`.xhb`) dans le portefeuille, qui doit
+	 *  être vide. Renvoie le rapport : éléments importés, soldes, écarts.
+	 */
+	importHomebank: (path: string, options?: InvokeOptions) => __TAURI_INVOKE<ImportReport_Serialize>("import_homebank", { path }, options),
+	/**
+	 *  Vide le portefeuille après en avoir fait une sauvegarde complète.
+	 *  Renvoie le chemin de la sauvegarde.
+	 */
+	resetWallet: (options?: InvokeOptions) => __TAURI_INVOKE<string>("reset_wallet", undefined, options),
 };
 
 /* Types */
@@ -59,6 +69,26 @@ export type AccountSummary_Serialize = {
 	overdraftLimit: number | null,
 	lastReconciledOn: string | null,
 };
+
+export type Anomaly = {
+	kind: AnomalyKind,
+	detail: string,
+};
+
+/**  Type d'écart détecté pendant un import. */
+export type AnomalyKind = 
+/**  Date, montant ou nombre illisible (remplacé par une valeur neutre). */
+"unreadable_value" | 
+/**  Code inconnu (statut, type de compte, moyen de paiement…). */
+"unknown_code" | 
+/**  Référence vers un compte, une catégorie, un tiers… inexistant. */
+"missing_reference" | 
+/**  Ventilation dont la somme diffère du montant de l'opération. */
+"unbalanced_split" | 
+/**  Virement interne sans contrepartie, ou avec plusieurs. */
+"unpaired_transfer" | 
+/**  Élément non pris en charge, ignoré. */
+"ignored";
 
 /**  Informations générales sur l'application et sa base de données. */
 export type AppInfo = AppInfo_Serialize | AppInfo_Deserialize;
@@ -103,6 +133,29 @@ export type CategorySpendingRow_Serialize = {
 /**  Erreur renvoyée à l'interface : un message lisible. */
 export type CommandError = {
 	message: string,
+};
+
+/**  Résultat d'un import réussi. */
+export type ImportReport = ImportReport_Serialize | ImportReport_Deserialize;
+
+/**  Résultat d'un import réussi. */
+export type ImportReport_Deserialize = {
+	/**  Version du format du fichier importé. */
+	fileVersion: string,
+	stats: WalletStats_Deserialize,
+	/**  Les comptes et leurs 4 soldes, à comparer avec HomeBank. */
+	accounts: AccountSummary_Deserialize[],
+	anomalies: Anomaly[],
+};
+
+/**  Résultat d'un import réussi. */
+export type ImportReport_Serialize = {
+	/**  Version du format du fichier importé. */
+	fileVersion: string,
+	stats: WalletStats_Serialize,
+	/**  Les comptes et leurs 4 soldes, à comparer avec HomeBank. */
+	accounts: AccountSummary_Serialize[],
+	anomalies: Anomaly[],
 };
 
 /**  Le détail d'un mois. */

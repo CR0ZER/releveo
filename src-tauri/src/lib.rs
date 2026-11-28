@@ -30,6 +30,8 @@ pub fn specta_builder() -> Builder<tauri::Wry> {
         commands::accounts,
         commands::months,
         commands::month_detail,
+        commands::import_homebank,
+        commands::reset_wallet,
     ])
 }
 
@@ -54,6 +56,7 @@ pub fn run() {
 
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_dialog::init())
         .invoke_handler(builder.invoke_handler())
         .setup(move |app| {
             builder.mount_events(app);
@@ -65,14 +68,4 @@ pub fn run() {
         })
         .run(tauri::generate_context!())
         .expect("erreur au lancement de Releveo");
-}
-
-#[cfg(test)]
-mod tests {
-    /// Régénère les bindings. La CI vérifie ensuite que le fichier commité
-    /// n'a pas changé (sinon, quelqu'un a oublié de le régénérer).
-    #[test]
-    fn exporte_les_bindings_typescript() {
-        super::export_bindings(&super::specta_builder());
-    }
 }

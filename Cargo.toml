@@ -12,6 +12,7 @@ repository = "https://github.com/CR0ZER/releveo"
 [workspace.dependencies]
 releveo-core = { path = "crates/releveo-core" }
 releveo-db = { path = "crates/releveo-db" }
+releveo-import = { path = "crates/releveo-import" }
 chrono = { version = "0.4", default-features = false, features = ["std", "clock", "serde"] }
 
 serde = { version = "1", features = ["derive"] }

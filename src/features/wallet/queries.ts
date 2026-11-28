@@ -1,0 +1,63 @@
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  type AccountSummary_Serialize as AccountSummary,
+  commands,
+  type ImportReport_Serialize as ImportReport,
+  type MonthDetail_Serialize as MonthDetail,
+  type MonthSummary,
+  type TransactionRow_Serialize as TransactionRow,
+  type WalletStats_Serialize as WalletStats,
+} from "@/lib/bindings";
+
+export type {
+  AccountSummary,
+  ImportReport,
+  MonthDetail,
+  MonthSummary,
+  TransactionRow,
+  WalletStats,
+};
+
+/** Toutes les données du portefeuille partagent ce préfixe : un import ou une
+ * réinitialisation les invalide d'un coup. */
+const WALLET = ["wallet"] as const;
+
+export function useWalletStats() {
+  return useQuery({ queryKey: [...WALLET, "stats"], queryFn: () => commands.walletStats() });
+}
+
+export function useAccounts() {
+  return useQuery({ queryKey: [...WALLET, "accounts"], queryFn: () => commands.accounts() });
+}
+
+export function useMonths(accountId: number | null) {
+  return useQuery({
+    queryKey: [...WALLET, "months", accountId],
+    queryFn: () => commands.months(accountId),
+  });
+}
+
+export function useMonthDetail(month: string | null, accountId: number | null) {
+  return useQuery({
+    queryKey: [...WALLET, "month", month, accountId],
+    queryFn: () => commands.monthDetail(month ?? "", accountId),
+    enabled: month !== null,
+    placeholderData: (previous) => previous,
+  });
+}
+
+export function useImportHomebank() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (path: string) => commands.importHomebank(path),
+    onSuccess: () => client.invalidateQueries({ queryKey: WALLET }),
+  });
+}
+
+export function useResetWallet() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: () => commands.resetWallet(),
+    onSuccess: () => client.invalidateQueries({ queryKey: WALLET }),
+  });
+}

@@ -7,3 +7,4 @@ src/lib/bindings.ts
 package-lock.json
 Cargo.lock
 *.md
+src/dev/apercu.json

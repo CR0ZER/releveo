@@ -5,8 +5,15 @@ import { RouterProvider } from "@tanstack/react-router";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { TooltipProvider } from "@/components/ui/tooltip";
+import { installApercu } from "@/dev/apercu";
 import { ThemeProvider } from "@/lib/theme";
 import { router } from "@/routes/router";
+
+// Aperçu dans un navigateur, avec des données fictives (développement seulement ;
+// retiré du build de production).
+if (import.meta.env.DEV && !("__TAURI_INTERNALS__" in window)) {
+  installApercu();
+}
 
 const queryClient = new QueryClient({
   defaultOptions: {

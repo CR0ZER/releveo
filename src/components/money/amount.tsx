@@ -4,16 +4,19 @@ import { cn } from "@/lib/utils";
 /**
  * Montant affiché. Les chiffres sont toujours tabulaires (alignés en colonne).
  * `tone` colore selon le signe : sarcelle pour un revenu, orange pour une dépense.
+ * `currency` : code ISO de la devise (euro par défaut).
  */
 export function Amount({
   cents,
   signed = false,
   tone = false,
+  currency = "EUR",
   className,
 }: {
   cents: number;
   signed?: boolean;
   tone?: boolean;
+  currency?: string;
   className?: string;
 }) {
   return (
@@ -25,7 +28,7 @@ export function Amount({
         className,
       )}
     >
-      {formatMoney(cents, { signed })}
+      {formatMoney(cents, { signed, currency })}
     </span>
   );
 }

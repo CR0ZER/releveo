@@ -277,6 +277,28 @@ fn detail_d_un_mois() {
 }
 
 #[test]
+fn sauvegarde_puis_reinitialisation() {
+    let mut f = fixture();
+    let dir = tempfile::tempdir().unwrap();
+    let backup = dir.path().join("sauvegardes").join("avant.db");
+
+    f.db.backup_to(&backup).unwrap();
+    assert!(f.db.backup_to(&backup).is_err(), "jamais d'écrasement");
+
+    f.db.clear_wallet().unwrap();
+    assert!(f.db.is_empty().unwrap());
+    assert_eq!(f.db.stats().unwrap(), WalletStats::default());
+    assert!(
+        f.db.created_at().is_ok(),
+        "les métadonnées de la base restent"
+    );
+
+    // La sauvegarde contient toujours tout.
+    let restored = Database::open(&backup).unwrap();
+    assert_eq!(restored.stats().unwrap().transactions, 7);
+}
+
+#[test]
 fn statistiques() {
     let f = fixture();
     let s = f.db.stats().unwrap();

@@ -115,6 +115,56 @@ impl Database {
         Ok(value)
     }
 
+    /// Copie complète et cohérente de la base dans un nouveau fichier
+    /// (`VACUUM INTO`), même pendant que l'app l'utilise.
+    pub fn backup_to(&self, path: impl AsRef<Path>) -> Result<()> {
+        let path = path.as_ref();
+        if let Some(dir) = path.parent() {
+            std::fs::create_dir_all(dir).map_err(|source| DbError::CreateDir {
+                path: dir.to_path_buf(),
+                source,
+            })?;
+        }
+        if path.exists() {
+            return Err(DbError::Invalid(format!(
+                "la sauvegarde « {} » existe déjà",
+                path.display()
+            )));
+        }
+        self.conn
+            .execute("VACUUM INTO ?1", [path.to_string_lossy().as_ref()])?;
+        Ok(())
+    }
+
+    /// Vide le portefeuille (toutes les données, pas le schéma). À appeler
+    /// après une sauvegarde : c'est irréversible.
+    pub fn clear_wallet(&mut self) -> Result<()> {
+        self.write(|w| {
+            // Ordre compatible avec les clés étrangères.
+            for table in [
+                "transaction_tags",
+                "template_tags",
+                "assignment_rule_tags",
+                "splits",
+                "template_splits",
+                "budgets",
+                "statements",
+                "transactions",
+                "templates",
+                "assignment_rules",
+                "payees",
+                "tags",
+                "categories",
+                "accounts",
+                "currencies",
+            ] {
+                w.tx.execute(&format!("DELETE FROM {table}"), [])?;
+            }
+            w.tx.execute("DELETE FROM meta WHERE key NOT IN ('created_at')", [])?;
+            Ok(())
+        })
+    }
+
     /// Vrai si le portefeuille ne contient encore aucun compte.
     pub fn is_empty(&self) -> Result<bool> {
         read::is_empty(&self.conn)
