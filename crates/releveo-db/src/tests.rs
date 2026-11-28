@@ -283,26 +283,7 @@ fn nov_rows(f: &Fixture) -> Vec<TransactionRow> {
 }
 
 #[test]
-fn etat_du_rapprochement_d_un_mois() {
-    let f = fixture();
-    let detail = f.db.month_detail(ym(11), Some(f.courant)).unwrap();
-    let r = detail.reconciliation.unwrap();
-    // 100 000 − 9 000 (octobre) + 245 000 (rapproché) − 78 000 (pointé)
-    assert_eq!(r.cleared_balance_at_end, 258_000);
-    assert_eq!(r.cleared_count, 1);
-    assert_eq!(r.statement_closing, None);
-    assert_eq!(r.reconciled_at, None);
-    // Pas de rapprochement « tous comptes ».
-    assert!(
-        f.db.month_detail(ym(11), None)
-            .unwrap()
-            .reconciliation
-            .is_none()
-    );
-}
-
-#[test]
-fn pointer_et_catégoriser() {
+fn pointer_et_categoriser() {
     let mut f = fixture();
     let rows = nov_rows(&f);
     let split = rows.iter().find(|t| t.split_count == 2).unwrap().id;
@@ -310,13 +291,12 @@ fn pointer_et_catégoriser() {
 
     f.db.write(|w| w.set_status(&[split, transfer], Status::Cleared))
         .unwrap();
-    let r =
-        f.db.month_detail(ym(11), Some(f.courant))
-            .unwrap()
-            .reconciliation
-            .unwrap();
-    assert_eq!(r.cleared_count, 3);
-    assert_eq!(r.cleared_balance_at_end, 258_000 - 10_000 - 20_000);
+    let rows = nov_rows(&f);
+    assert!(
+        rows.iter()
+            .filter(|t| t.id == split || t.id == transfer)
+            .all(|t| t.status == "cleared")
+    );
 
     // Une ventilation ne prend pas de catégorie globale.
     assert!(
@@ -330,35 +310,89 @@ fn pointer_et_catégoriser() {
 }
 
 #[test]
-fn rapprocher_un_mois() {
+fn rapprocher_une_selection() {
     let mut f = fixture();
-    // Un écart, même d'un centime, bloque le rapprochement.
-    let err =
-        f.db.reconcile_month(f.courant, ym(11), Money::from_cents(257_999))
-            .unwrap_err();
-    assert!(err.to_string().contains("écart de 0,01 €"));
-
-    let n =
-        f.db.reconcile_month(f.courant, ym(11), Money::from_cents(258_000))
-            .unwrap();
-    assert_eq!(n, 1, "le loyer pointé devient rapproché");
-
-    let detail = f.db.month_detail(ym(11), Some(f.courant)).unwrap();
-    let r = detail.reconciliation.unwrap();
-    assert_eq!(r.statement_closing, Some(258_000));
-    assert!(r.reconciled_at.is_some());
-    assert_eq!(r.cleared_count, 0);
-    let loyer = detail
-        .transactions
+    let rows = nov_rows(&f);
+    let ids: Vec<Id> = rows
         .iter()
-        .find(|t| t.amount == -78_000)
-        .unwrap();
-    assert_eq!(loyer.status, "reconciled");
+        .filter(|t| t.status != "void")
+        .map(|t| t.id)
+        .collect();
+    let void = rows.iter().find(|t| t.status == "void").unwrap().id;
 
+    // Le salaire est déjà rapproché : 3 opérations changent (loyer, ventilation, virement).
+    let mut with_void = ids.clone();
+    with_void.push(void);
+    let n =
+        f.db.write(|w| w.reconcile_transactions(&with_void))
+            .unwrap();
+    assert_eq!(n, 3, "l'opération annulée est ignorée");
+    assert!(
+        nov_rows(&f)
+            .iter()
+            .filter(|t| t.status != "void")
+            .all(|t| t.status == "reconciled")
+    );
+
+    let months = f.db.months(Some(f.courant)).unwrap();
+    assert_eq!(months.last().unwrap().state, MonthStateDto::Reconciled);
     let accounts = f.db.accounts(d(11, 30)).unwrap();
     let courant = accounts.iter().find(|a| a.id == f.courant).unwrap();
-    assert_eq!(courant.balance_reconciled, 258_000);
-    assert_eq!(courant.last_reconciled_on.as_deref(), Some("2026-11-30"));
+    assert_eq!(courant.balance_reconciled, courant.balance_future);
+    assert_eq!(courant.last_reconciled_on.as_deref(), Some("2026-11-20"));
+}
+
+#[test]
+fn ajouter_une_operation_rouvre_le_mois() {
+    let mut f = fixture();
+    let ids: Vec<Id> = nov_rows(&f).iter().map(|t| t.id).collect();
+    f.db.write(|w| w.reconcile_transactions(&ids)).unwrap();
+    assert_eq!(
+        f.db.months(Some(f.courant)).unwrap().last().unwrap().state,
+        MonthStateDto::Reconciled
+    );
+
+    f.db.write(|w| w.create_transaction(&edit(f.courant, 30, -599, Some("Test"))))
+        .unwrap();
+    assert_eq!(
+        f.db.months(Some(f.courant)).unwrap().last().unwrap().state,
+        MonthStateDto::InProgress,
+        "une opération non rapprochée rouvre le mois"
+    );
+}
+
+#[test]
+fn supprimer_plusieurs_operations() {
+    let mut f = fixture();
+    let before = f.db.stats().unwrap().transactions;
+    let a =
+        f.db.write(|w| w.create_transaction(&edit(f.courant, 26, -100, None)))
+            .unwrap();
+    let b =
+        f.db.write(|w| w.create_transaction(&edit(f.courant, 27, -200, None)))
+            .unwrap();
+    let transfer = nov_rows(&f).into_iter().find(|t| t.is_transfer).unwrap().id;
+    let n =
+        f.db.write(|w| w.delete_transactions(&[a, b, transfer]))
+            .unwrap();
+    assert_eq!(n, 3);
+    // Les deux ajoutées, et les deux moitiés du virement.
+    assert_eq!(f.db.stats().unwrap().transactions, before - 2);
+
+    // Une opération rapprochée bloque toute la suppression.
+    let salary = nov_rows(&f)
+        .into_iter()
+        .find(|t| t.status == "reconciled")
+        .unwrap()
+        .id;
+    let c =
+        f.db.write(|w| w.create_transaction(&edit(f.courant, 28, -300, None)))
+            .unwrap();
+    assert!(f.db.write(|w| w.delete_transactions(&[c, salary])).is_err());
+    assert!(
+        nov_rows(&f).iter().any(|t| t.id == c),
+        "rien n'a été supprimé"
+    );
 }
 
 fn edit(account_id: Id, day: u32, cents: i64, payee: Option<&str>) -> EditTransaction {

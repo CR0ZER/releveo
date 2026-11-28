@@ -99,26 +99,18 @@ export function useUpdateTransaction() {
   });
 }
 
-export function useDeleteTransaction() {
+export function useDeleteTransactions() {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: (id: number) => commands.deleteTransaction(id),
+    mutationFn: (ids: number[]) => commands.deleteTransactions(ids),
     onSuccess: () => client.invalidateQueries({ queryKey: WALLET }),
   });
 }
 
-export function useReconcileMonth() {
+export function useReconcileTransactions() {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: ({
-      accountId,
-      month,
-      closingBalance,
-    }: {
-      accountId: number;
-      month: string;
-      closingBalance: number;
-    }) => commands.reconcileMonth(accountId, month, closingBalance),
+    mutationFn: (ids: number[]) => commands.reconcileTransactions(ids),
     onSuccess: () => client.invalidateQueries({ queryKey: WALLET }),
   });
 }

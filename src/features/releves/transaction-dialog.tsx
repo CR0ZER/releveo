@@ -18,7 +18,7 @@ import {
   type TransactionRow,
   useCategories,
   useCreateTransaction,
-  useDeleteTransaction,
+  useDeleteTransactions,
   usePayees,
   useUpdateTransaction,
 } from "@/features/wallet/queries";
@@ -112,7 +112,7 @@ export function TransactionDialog({
   const payees = usePayees();
   const create = useCreateTransaction();
   const update = useUpdateTransaction();
-  const remove = useDeleteTransaction();
+  const remove = useDeleteTransactions();
   const categoryIdOf = (name: string) =>
     categories.data?.find((c) => c.fullName === name)?.id ?? null;
   const [form, setForm] = useState<Form>(() => initialForm(mode, categoryIdOf));
@@ -378,7 +378,7 @@ export function TransactionDialog({
                     setConfirmDelete(true);
                     return;
                   }
-                  remove.mutate(mode.row.id, {
+                  remove.mutate([mode.row.id], {
                     onSuccess: () => {
                       onSaved("Opération supprimée.");
                       onClose();

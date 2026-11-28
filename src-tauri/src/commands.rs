@@ -212,29 +212,29 @@ pub fn update_transaction(
     Ok(())
 }
 
-/// Supprime une opération non rapprochée (et l'autre moitié d'un virement).
+/// Supprime des opérations (et l'autre moitié des virements). Refusé, sans
+/// rien supprimer, si l'une d'elles est rapprochée.
 #[tauri::command]
 #[specta::specta]
-pub fn delete_transaction(state: State<'_, AppState>, transaction_id: u32) -> CommandResult<()> {
-    db(&state)?.write(|w| w.delete_transaction(transaction_id.into()))?;
-    Ok(())
+pub fn delete_transactions(
+    state: State<'_, AppState>,
+    transaction_ids: Vec<u32>,
+) -> CommandResult<u32> {
+    let ids: Vec<Id> = transaction_ids.into_iter().map(Id::from).collect();
+    let n = db(&state)?.write(|w| w.delete_transactions(&ids))?;
+    Ok(n as u32)
 }
 
-/// Rapproche un mois avec le solde de fin du relevé bancaire (en centimes).
-/// Refusé s'il reste un écart. Renvoie le nombre d'opérations rapprochées.
+/// Rapproche des opérations vérifiées sur le relevé : elles deviennent
+/// rapprochées et verrouillées. Renvoie le nombre d'opérations rapprochées.
 #[tauri::command]
 #[specta::specta]
-pub fn reconcile_month(
+pub fn reconcile_transactions(
     state: State<'_, AppState>,
-    account_id: u32,
-    month: String,
-    closing_balance: f64,
+    transaction_ids: Vec<u32>,
 ) -> CommandResult<u32> {
-    if closing_balance.fract() != 0.0 || closing_balance.abs() > 9e15 {
-        return Err(CommandError::new("solde de fin invalide"));
-    }
-    let closing = releveo_core::Money::from_cents(closing_balance as i64);
-    let n = db(&state)?.reconcile_month(account_id.into(), parse_month(&month)?, closing)?;
+    let ids: Vec<Id> = transaction_ids.into_iter().map(Id::from).collect();
+    let n = db(&state)?.write(|w| w.reconcile_transactions(&ids))?;
     Ok(n as u32)
 }
 

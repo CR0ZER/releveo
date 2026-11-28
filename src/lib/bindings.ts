@@ -40,18 +40,21 @@ export const commands = {
 	/**  Choisit (ou retire) la catégorie d'une opération non ventilée. */
 	setCategory: (transactionId: number, categoryId: number | null, options?: InvokeOptions) => __TAURI_INVOKE<null>("set_category", { transactionId, categoryId }, options),
 	/**
-	 *  Rapproche un mois avec le solde de fin du relevé bancaire (en centimes).
-	 *  Refusé s'il reste un écart. Renvoie le nombre d'opérations rapprochées.
+	 *  Rapproche des opérations vérifiées sur le relevé : elles deviennent
+	 *  rapprochées et verrouillées. Renvoie le nombre d'opérations rapprochées.
 	 */
-	reconcileMonth: (accountId: number, month: string, closingBalance: number | null, options?: InvokeOptions) => __TAURI_INVOKE<number>("reconcile_month", { accountId, month, closingBalance }, options),
+	reconcileTransactions: (transactionIds: number[], options?: InvokeOptions) => __TAURI_INVOKE<number>("reconcile_transactions", { transactionIds }, options),
 	/**  Tous les tiers, les plus utilisés d'abord. */
 	payees: (options?: InvokeOptions) => __TAURI_INVOKE<PayeeOption_Serialize[]>("payees", undefined, options),
 	/**  Ajoute une opération. Renvoie son identifiant. */
 	createTransaction: (input: TransactionInput_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<number>("create_transaction", { input }, options),
 	/**  Modifie une opération simple (ni rapprochée, ni ventilée, ni virement). */
 	updateTransaction: (transactionId: number, input: TransactionInput_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<null>("update_transaction", { transactionId, input }, options),
-	/**  Supprime une opération non rapprochée (et l'autre moitié d'un virement). */
-	deleteTransaction: (transactionId: number, options?: InvokeOptions) => __TAURI_INVOKE<null>("delete_transaction", { transactionId }, options),
+	/**
+	 *  Supprime des opérations (et l'autre moitié des virements). Refusé, sans
+	 *  rien supprimer, si l'une d'elles est rapprochée.
+	 */
+	deleteTransactions: (transactionIds: number[], options?: InvokeOptions) => __TAURI_INVOKE<number>("delete_transactions", { transactionIds }, options),
 };
 
 /* Types */
@@ -215,8 +218,6 @@ export type MonthDetail_Deserialize = {
 	categories: CategorySpendingRow_Deserialize[],
 	toCategorize: number,
 	toCheck: number,
-	/**  Rapprochement du mois ; seulement quand un compte est choisi. */
-	reconciliation?: Reconciliation_Deserialize | null,
 };
 
 /**  Le détail d'un mois. */
@@ -226,8 +227,6 @@ export type MonthDetail_Serialize = {
 	categories: CategorySpendingRow_Serialize[],
 	toCategorize: number,
 	toCheck: number,
-	/**  Rapprochement du mois ; seulement quand un compte est choisi. */
-	reconciliation: Reconciliation_Serialize | null,
 };
 
 export type MonthStateDto = "reconciled" | "in_progress" | "empty";
@@ -266,41 +265,6 @@ export type PayeeOption_Serialize = {
 	hidden: boolean,
 	/**  Nombre d'opérations : les tiers les plus utilisés sont proposés d'abord. */
 	usage: number,
-};
-
-/**  État du rapprochement d'un compte pour un mois. */
-export type Reconciliation = Reconciliation_Serialize | Reconciliation_Deserialize;
-
-/**  État du rapprochement d'un compte pour un mois. */
-export type Reconciliation_Deserialize = {
-	accountId: number,
-	/**
-	 *  Solde pointé à la fin du mois : solde initial + opérations pointées ou
-	 *  rapprochées datées jusqu'au dernier jour du mois.
-	 */
-	clearedBalanceAtEnd: number,
-	/**  Solde de fin indiqué par la banque, s'il a déjà été saisi. */
-	statementClosing?: number | null,
-	/**  Date du rapprochement de ce mois (ISO), s'il est fait. */
-	reconciledAt?: string | null,
-	/**  Opérations pointées du mois qui deviendront rapprochées. */
-	clearedCount: number,
-};
-
-/**  État du rapprochement d'un compte pour un mois. */
-export type Reconciliation_Serialize = {
-	accountId: number,
-	/**
-	 *  Solde pointé à la fin du mois : solde initial + opérations pointées ou
-	 *  rapprochées datées jusqu'au dernier jour du mois.
-	 */
-	clearedBalanceAtEnd: number,
-	/**  Solde de fin indiqué par la banque, s'il a déjà été saisi. */
-	statementClosing: number | null,
-	/**  Date du rapprochement de ce mois (ISO), s'il est fait. */
-	reconciledAt: string | null,
-	/**  Opérations pointées du mois qui deviendront rapprochées. */
-	clearedCount: number,
 };
 
 /**  Opération saisie dans le formulaire. */

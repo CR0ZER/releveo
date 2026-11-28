@@ -1,8 +1,12 @@
 import { Check, Plus } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { Amount } from "@/components/money/amount";
-import { NEXT_STATUS, type Status } from "@/components/money/status";
 import { Button } from "@/components/ui/button";
+import {
+  ContextMenuItem,
+  ContextMenuSeparator,
+  ContextMenuShortcut,
+} from "@/components/ui/context-menu";
 import {
   Dialog,
   DialogClose,
@@ -15,27 +19,35 @@ import {
 import { HomebankImport } from "@/features/import/homebank-import";
 import { ImportReportView } from "@/features/import/import-report";
 import { CategoryBreakdown } from "@/features/releves/category-breakdown";
-import { type LedgerFilter, MonthLedger } from "@/features/releves/month-ledger";
-import { needsCategory, needsCheck } from "@/features/releves/transaction-state";
+import {
+  type LedgerFilter,
+  type LedgerShortcut,
+  MonthLedger,
+} from "@/features/releves/month-ledger";
 import { MonthRail, type RailMonth } from "@/features/releves/month-rail";
-import { ReconcileDialog } from "@/features/releves/reconcile-dialog";
+import { type SelectionActions, SelectionBar } from "@/features/releves/selection-bar";
+import { type Step, StatementSteps } from "@/features/releves/statement-steps";
 import {
   TransactionDialog,
   type TransactionDialogMode,
 } from "@/features/releves/transaction-dialog";
-import { type Step, StatementSteps } from "@/features/releves/statement-steps";
+import { isActive, needsCategory, needsCheck } from "@/features/releves/transaction-state";
+import { useSelection } from "@/features/releves/use-selection";
 import {
   type AccountSummary,
   type ImportReport,
   type MonthSummary,
   type TransactionRow,
   useAccounts,
+  useDeleteTransactions,
   useMonthDetail,
   useMonths,
+  useReconcileTransactions,
   useSetCategory,
   useSetStatus,
   useWalletStats,
 } from "@/features/wallet/queries";
+import { errorMessage } from "@/lib/errors";
 import { currentMonth, monthName, monthTitle, nextMonth } from "@/lib/months";
 import { cn } from "@/lib/utils";
 
@@ -114,6 +126,23 @@ function AccountsStrip({
   );
 }
 
+type Confirm =
+  | { kind: "reconcile"; rows: TransactionRow[] }
+  | { kind: "unreconcile"; rows: TransactionRow[] }
+  | { kind: "delete"; rows: TransactionRow[] };
+
+/** Modifiable dans le formulaire : ni rapprochée, ni ventilée, ni virement. */
+function editable(t: TransactionRow) {
+  return t.status !== "reconciled" && t.splitCount === 0 && !t.isTransfer;
+}
+
+const plural = (n: number, one: string, many: string) => `${n} ${n > 1 ? many : one}`;
+
+function todayIso() {
+  const now = new Date();
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+}
+
 function MonthsView() {
   const accounts = useAccounts();
   const open = useMemo(() => (accounts.data ?? []).filter((a) => !a.closed), [accounts.data]);
@@ -133,27 +162,54 @@ function MonthsView() {
   const currency = open.find((a) => a.id === accountId)?.currency ?? "EUR";
   const [filter, setFilter] = useState<LedgerFilter>("all");
   const [query, setQuery] = useState("");
-  const [reconcileOpen, setReconcileOpen] = useState(false);
-  const [unreconcile, setUnreconcile] = useState<TransactionRow | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [entry, setEntry] = useState<TransactionDialogMode | null>(null);
+  const [confirm, setConfirm] = useState<Confirm | null>(null);
+
+  const setStatus = useSetStatus();
+  const setCategory = useSetCategory();
+  const reconcile = useReconcileTransactions();
+  const remove = useDeleteTransactions();
+
+  const d = detail.data;
+  const rows = useMemo(() => d?.transactions ?? [], [d]);
+  const visible = useMemo(
+    () =>
+      rows.filter((t) => {
+        if (filter === "uncategorized" && !needsCategory(t)) return false;
+        if (filter === "unchecked" && !needsCheck(t)) return false;
+        return matches(
+          `${t.payee ?? ""} ${t.category ?? ""} ${t.memo ?? ""} ${t.number ?? ""}`,
+          query.trim(),
+        );
+      }),
+    [rows, filter, query],
+  );
+  const order = useMemo(() => visible.map((t) => t.id), [visible]);
+  const selection = useSelection(order);
+  const selectedRows = visible.filter((t) => selection.selected.has(t.id));
+
+  const reset = () => {
+    setFilter("all");
+    setQuery("");
+    setNotice(null);
+    selection.clear();
+  };
 
   const startEntry = () => {
     const target = accountId ?? open[0]?.id;
     if (target === undefined || !month) return;
-    const now = new Date();
-    const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
     // Mois en cours : aujourd'hui ; mois passé : son dernier jour.
     const [y, m] = month.split("-").map(Number);
     const lastDay = `${month}-${String(new Date(y, m, 0).getDate()).padStart(2, "0")}`;
     setEntry({
       kind: "create",
       accountId: target,
-      date: month === currentMonth() ? today : lastDay,
+      date: month === currentMonth() ? todayIso() : lastDay,
     });
   };
 
-  // Raccourci : N pour ajouter une opération (hors champ de saisie).
+  // Raccourci : N pour ajouter une opération (hors champ de saisie et fenêtre).
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement | null;
@@ -168,43 +224,97 @@ function MonthsView() {
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   });
-  const setStatus = useSetStatus();
-  const setCategory = useSetCategory();
-
-  const advance = (t: TransactionRow) => {
-    if (t.status === "reconciled") {
-      setUnreconcile(t);
-      return;
-    }
-    const current: Status = t.status === "cleared" ? "cleared" : "none";
-    setStatus.mutate({ ids: [t.id], status: NEXT_STATUS[current] });
-  };
-
-  const selectMonth = (m: string) => {
-    setChosenMonth(m);
-    setFilter("all");
-    setQuery("");
-    setNotice(null);
-  };
 
   if (accounts.isPending || months.isPending) return null;
 
-  const d = detail.data;
-  const rows = d?.transactions ?? [];
+  // --- Actions sur la sélection -------------------------------------------
+  const active = selectedRows.filter(isActive);
+  const toPoint = active.filter((t) => t.status === "none");
+  const toUnpoint = active.filter((t) => t.status === "cleared");
+  const toReconcile = active.filter((t) => t.status !== "reconciled");
+  const reconciledSel = selectedRows.filter((t) => t.status === "reconciled");
+  const selAccounts = new Set(selectedRows.map((t) => t.accountId));
+
+  const point = (list: TransactionRow[]) =>
+    setStatus.mutate({ ids: list.map((t) => t.id), status: "cleared" });
+  const unpoint = (list: TransactionRow[]) =>
+    setStatus.mutate({ ids: list.map((t) => t.id), status: "none" });
+
+  const actions: SelectionActions = {
+    point: toPoint.length ? () => point(toPoint) : undefined,
+    unpoint: toUnpoint.length ? () => unpoint(toUnpoint) : undefined,
+    reconcile:
+      toReconcile.length && selAccounts.size === 1
+        ? () => setConfirm({ kind: "reconcile", rows: toReconcile })
+        : undefined,
+    reconcileBlocked:
+      toReconcile.length && selAccounts.size > 1
+        ? "Choisis un seul compte pour rapprocher"
+        : undefined,
+    unreconcile: reconciledSel.length
+      ? () => setConfirm({ kind: "unreconcile", rows: reconciledSel })
+      : undefined,
+    edit:
+      selectedRows.length === 1 && editable(selectedRows[0])
+        ? () => setEntry({ kind: "edit", row: selectedRows[0] })
+        : undefined,
+    remove:
+      selectedRows.length && reconciledSel.length === 0
+        ? () => setConfirm({ kind: "delete", rows: selectedRows })
+        : undefined,
+    removeBlocked: reconciledSel.length
+      ? "Une opération rapprochée ne se supprime pas : dé-rapproche-la d'abord"
+      : undefined,
+  };
+
+  const onShortcut = (shortcut: LedgerShortcut) => {
+    if (shortcut === "open") actions.edit?.();
+    else if (shortcut === "delete") actions.remove?.();
+    // P bascule : tout pointer, ou tout dé-pointer si tout l'est déjà.
+    else if (toPoint.length) point(toPoint);
+    else if (toUnpoint.length) unpoint(toUnpoint);
+  };
+
+  const renderMenu = () => (
+    <>
+      {actions.edit && <ContextMenuItem onSelect={actions.edit}>Modifier…</ContextMenuItem>}
+      {actions.point && (
+        <ContextMenuItem onSelect={actions.point}>
+          Pointer
+          <ContextMenuShortcut>P</ContextMenuShortcut>
+        </ContextMenuItem>
+      )}
+      {actions.unpoint && (
+        <ContextMenuItem onSelect={actions.unpoint}>
+          Dé-pointer
+          <ContextMenuShortcut>P</ContextMenuShortcut>
+        </ContextMenuItem>
+      )}
+      {actions.reconcile && (
+        <ContextMenuItem onSelect={actions.reconcile}>Rapprocher…</ContextMenuItem>
+      )}
+      {actions.unreconcile && (
+        <ContextMenuItem onSelect={actions.unreconcile}>Dé-rapprocher…</ContextMenuItem>
+      )}
+      <ContextMenuSeparator />
+      <ContextMenuItem
+        variant="destructive"
+        disabled={!actions.remove}
+        onSelect={() => actions.remove?.()}
+      >
+        {selectedRows.length > 1
+          ? `Supprimer les ${selectedRows.length} opérations…`
+          : "Supprimer l'opération…"}
+        <ContextMenuShortcut>Suppr</ContextMenuShortcut>
+      </ContextMenuItem>
+    </>
+  );
+
+  // --- Parcours du relevé ---------------------------------------------------
   const toCategorize = rows.filter(needsCategory).length;
   const toCheck = rows.filter(needsCheck).length;
-  const reconciled = d?.summary.state === "reconciled" || Boolean(d?.reconciliation?.reconciledAt);
-  const accountName = open.find((a) => a.id === accountId)?.name ?? "";
-  const canReconcile = Boolean(d?.reconciliation) && !reconciled;
-
-  const visible = rows.filter((t) => {
-    if (filter === "uncategorized" && !needsCategory(t)) return false;
-    if (filter === "unchecked" && !needsCheck(t)) return false;
-    return matches(
-      `${t.payee ?? ""} ${t.category ?? ""} ${t.memo ?? ""} ${t.number ?? ""}`,
-      query.trim(),
-    );
-  });
+  const pointed = rows.filter((t) => isActive(t) && t.status === "cleared");
+  const reconciled = d?.summary.state === "reconciled";
 
   const steps: Step[] = [
     { label: "Importé", detail: `${rows.length} opérations`, done: true },
@@ -220,9 +330,17 @@ function MonthsView() {
   const showLedger = (f: LedgerFilter) => {
     setFilter(f);
     setQuery("");
+    selection.clear();
     document
       .getElementById("operations-du-mois")
       ?.scrollIntoView({ behavior: "smooth", block: "start" });
+  };
+
+  const reconcilePointed = () => {
+    setFilter("all");
+    setQuery("");
+    selection.replace(pointed.map((t) => t.id));
+    setConfirm({ kind: "reconcile", rows: pointed });
   };
 
   const stepDone =
@@ -240,10 +358,56 @@ function MonthsView() {
       </div>
     ) : undefined;
 
+  // --- Confirmations ----------------------------------------------------------
+  const confirmTotal = confirm ? confirm.rows.reduce((sum, t) => sum + t.amount, 0) : 0;
+  const confirmAccount = confirm ? open.find((a) => a.id === confirm.rows[0]?.accountId) : null;
+  const confirmCurrency = confirmAccount?.currency ?? currency;
+  const reconciledAfter =
+    confirm?.kind === "reconcile" && confirmAccount
+      ? confirmAccount.balanceReconciled + confirmTotal
+      : null;
+
+  const runConfirm = () => {
+    if (!confirm) return;
+    const ids = confirm.rows.map((t) => t.id);
+    const n = ids.length;
+    const done = (message: string) => () => {
+      setConfirm(null);
+      selection.clear();
+      setNotice(message);
+    };
+    if (confirm.kind === "reconcile") {
+      reconcile.mutate(ids, {
+        onSuccess: (count) =>
+          done(`${plural(count, "opération rapprochée", "opérations rapprochées")}.`)(),
+      });
+    } else if (confirm.kind === "unreconcile") {
+      setStatus.mutate(
+        { ids, status: "cleared" },
+        {
+          onSuccess: done(`${plural(n, "opération repassée", "opérations repassées")} en pointée.`),
+        },
+      );
+    } else {
+      remove.mutate(ids, {
+        onSuccess: (count) =>
+          done(`${plural(count, "opération supprimée", "opérations supprimées")}.`)(),
+      });
+    }
+  };
+  const confirmError = reconcile.error ?? remove.error ?? setStatus.error;
+
   return (
     <div className="flex flex-col">
       <div className="border-b border-border/70 bg-sidebar/60 px-8 pt-4 pb-3">
-        <MonthRail months={rail} selected={month} onSelect={selectMonth} />
+        <MonthRail
+          months={rail}
+          selected={month}
+          onSelect={(m) => {
+            setChosenMonth(m);
+            reset();
+          }}
+        />
       </div>
 
       <div className="mx-auto flex w-full max-w-[1240px] flex-col gap-8 px-8 pt-8 pb-12">
@@ -287,52 +451,36 @@ function MonthsView() {
                 </span>
               </p>
             </div>
-            <div className="flex flex-wrap items-center gap-2">
-              {(toCheck > 0 || toCategorize > 0) && canReconcile && (
-                <Button
-                  variant="outline"
-                  size="lg"
-                  onClick={() => setReconcileOpen(true)}
-                  className="h-10 rounded-lg px-4"
-                >
-                  Rapprocher
-                </Button>
-              )}
-              {toCategorize > 0 ? (
-                <Button
-                  size="lg"
-                  onClick={() => showLedger("uncategorized")}
-                  className="h-10 rounded-lg px-5"
-                >
-                  Catégoriser {toCategorize} opération{toCategorize > 1 ? "s" : ""}
-                </Button>
-              ) : toCheck > 0 ? (
-                <Button
-                  size="lg"
-                  onClick={() => showLedger("unchecked")}
-                  className="h-10 rounded-lg px-5"
-                >
-                  Pointer {toCheck} opération{toCheck > 1 ? "s" : ""}
-                </Button>
-              ) : canReconcile ? (
-                <Button
-                  size="lg"
-                  onClick={() => setReconcileOpen(true)}
-                  className="h-10 rounded-lg px-5"
-                >
-                  Rapprocher avec le relevé
-                </Button>
-              ) : reconciled ? (
-                <p className="flex h-10 items-center gap-2 text-[15px] font-medium text-income">
-                  <Check className="size-4" strokeWidth={2.5} aria-hidden="true" />
-                  Mois rapproché
-                </p>
-              ) : accountId === null ? (
-                <p className="flex h-10 items-center text-sm text-muted-foreground">
-                  Choisis un compte pour le rapprocher
-                </p>
-              ) : null}
-            </div>
+            {toCategorize > 0 ? (
+              <Button
+                size="lg"
+                onClick={() => showLedger("uncategorized")}
+                className="h-10 rounded-lg px-5"
+              >
+                Catégoriser {toCategorize} opération{toCategorize > 1 ? "s" : ""}
+              </Button>
+            ) : toCheck > 0 ? (
+              <Button
+                size="lg"
+                onClick={() => showLedger("unchecked")}
+                className="h-10 rounded-lg px-5"
+              >
+                Pointer {toCheck} opération{toCheck > 1 ? "s" : ""}
+              </Button>
+            ) : pointed.length > 0 && accountId !== null ? (
+              <Button size="lg" onClick={reconcilePointed} className="h-10 rounded-lg px-5">
+                Rapprocher {plural(pointed.length, "opération pointée", "opérations pointées")}
+              </Button>
+            ) : reconciled ? (
+              <p className="flex h-10 items-center gap-2 text-[15px] font-medium text-income">
+                <Check className="size-4" strokeWidth={2.5} aria-hidden="true" />
+                Mois rapproché
+              </p>
+            ) : accountId === null ? (
+              <p className="flex h-10 items-center text-sm text-muted-foreground">
+                Choisis un compte pour le rapprocher
+              </p>
+            ) : null}
           </header>
         )}
 
@@ -351,40 +499,54 @@ function MonthsView() {
           selected={accountId}
           onSelect={(id) => {
             setChosenAccount(id);
-            setFilter("all");
+            reset();
           }}
         />
 
         {d && month && (
           <div className="grid grid-cols-1 gap-10 xl:grid-cols-[minmax(0,1fr)_300px]">
-            <MonthLedger
-              title={`Opérations de ${monthName(month)}`}
-              rows={visible}
-              showBalance={accountId !== null}
-              showAccount={accountId === null}
-              emptyState={stepDone}
-              onAdvance={advance}
-              onEdit={(t) => setEntry({ kind: "edit", row: t })}
-              actions={
-                <Button
-                  size="sm"
-                  variant="outline"
-                  onClick={startEntry}
-                  title="Ajouter une opération (N)"
-                  className="h-7 gap-1.5 rounded-md px-2.5 text-[12.5px]"
-                >
-                  <Plus className="size-3.5" />
-                  Ajouter
-                </Button>
-              }
-              onCategorize={(t, categoryId) => setCategory.mutate({ id: t.id, categoryId })}
-              currency={currency}
-              filter={filter}
-              onFilter={setFilter}
-              query={query}
-              onQuery={setQuery}
-              counts={{ all: rows.length, uncategorized: toCategorize, unchecked: toCheck }}
-            />
+            <div className="flex min-w-0 flex-col gap-4">
+              <MonthLedger
+                title={`Opérations de ${monthName(month)}`}
+                rows={visible}
+                showBalance={accountId !== null}
+                showAccount={accountId === null}
+                emptyState={stepDone}
+                currency={currency}
+                selection={selection}
+                onShortcut={onShortcut}
+                renderMenu={renderMenu}
+                onCategorize={(t, categoryId) => setCategory.mutate({ id: t.id, categoryId })}
+                actions={
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={startEntry}
+                    title="Ajouter une opération (N)"
+                    className="h-7 gap-1.5 rounded-md px-2.5 text-[12.5px]"
+                  >
+                    <Plus className="size-3.5" />
+                    Ajouter
+                  </Button>
+                }
+                filter={filter}
+                onFilter={(f) => {
+                  setFilter(f);
+                  selection.clear();
+                }}
+                query={query}
+                onQuery={setQuery}
+                counts={{ all: rows.length, uncategorized: toCategorize, unchecked: toCheck }}
+              />
+              {selectedRows.length > 0 && (
+                <SelectionBar
+                  rows={selectedRows}
+                  currency={currency}
+                  actions={actions}
+                  onClear={selection.clear}
+                />
+              )}
+            </div>
             <CategoryBreakdown
               items={d.categories.map((c) => ({
                 name: c.name ?? "Sans catégorie",
@@ -396,22 +558,6 @@ function MonthsView() {
         )}
       </div>
 
-      {d?.reconciliation && month && reconcileOpen && (
-        <ReconcileDialog
-          open={reconcileOpen}
-          onOpenChange={setReconcileOpen}
-          month={month}
-          accountName={accountName}
-          currency={currency}
-          reconciliation={d.reconciliation}
-          onReconciled={(count) =>
-            setNotice(
-              `${monthTitle(month)} rapproché : ${count} opération${count > 1 ? "s" : ""} rapprochée${count > 1 ? "s" : ""}.`,
-            )
-          }
-        />
-      )}
-
       {entry && (
         <TransactionDialog
           key={entry.kind === "edit" ? `edit-${entry.row.id}` : "create"}
@@ -422,29 +568,80 @@ function MonthsView() {
         />
       )}
 
-      <Dialog open={unreconcile !== null} onOpenChange={(o) => !o && setUnreconcile(null)}>
-        <DialogContent className="sm:max-w-md">
-          <DialogHeader>
-            <DialogTitle>Annuler le rapprochement de cette opération ?</DialogTitle>
-            <DialogDescription>
-              Elle a été vérifiée sur un relevé. Elle redeviendra « pointée » et le solde rapproché
-              du compte changera. À faire seulement pour corriger une erreur.
-            </DialogDescription>
-          </DialogHeader>
-          <DialogFooter>
-            <DialogClose asChild>
-              <Button variant="outline">Garder rapprochée</Button>
-            </DialogClose>
-            <Button
-              variant="destructive"
-              onClick={() => {
-                if (unreconcile) setStatus.mutate({ ids: [unreconcile.id], status: "cleared" });
-                setUnreconcile(null);
-              }}
-            >
-              Repasser en pointée
-            </Button>
-          </DialogFooter>
+      <Dialog open={confirm !== null} onOpenChange={(o) => !o && setConfirm(null)}>
+        <DialogContent
+          className="sm:max-w-md"
+          // Entrée confirme : le focus va sur le bouton d'action, pas sur la croix.
+          onOpenAutoFocus={(e) => {
+            e.preventDefault();
+            document.getElementById("confirmer-action")?.focus();
+          }}
+        >
+          {confirm && (
+            <>
+              <DialogHeader>
+                <DialogTitle>
+                  {confirm.kind === "reconcile"
+                    ? `Rapprocher ${plural(confirm.rows.length, "opération", "opérations")} ?`
+                    : confirm.kind === "unreconcile"
+                      ? `Dé-rapprocher ${plural(confirm.rows.length, "opération", "opérations")} ?`
+                      : `Supprimer ${plural(confirm.rows.length, "opération", "opérations")} ?`}
+                </DialogTitle>
+                <DialogDescription>
+                  {confirm.kind === "reconcile"
+                    ? "Vérifie que ce total correspond à ton relevé. Une fois rapprochées, les opérations sont verrouillées."
+                    : confirm.kind === "unreconcile"
+                      ? "Elles redeviendront « pointées » et pourront être modifiées. À faire seulement pour corriger une erreur."
+                      : "Cette suppression est définitive."}
+                </DialogDescription>
+              </DialogHeader>
+
+              <dl className="grid grid-cols-[1fr_auto] gap-y-2 rounded-lg bg-foreground/[0.04] px-4 py-3 text-sm">
+                <dt className="text-muted-foreground">Total</dt>
+                <dd className="text-right">
+                  <Amount
+                    cents={confirmTotal}
+                    currency={confirmCurrency}
+                    signed
+                    tone
+                    className="font-display text-[17px] font-semibold"
+                  />
+                </dd>
+                {reconciledAfter !== null && (
+                  <>
+                    <dt className="text-muted-foreground">Solde rapproché après validation</dt>
+                    <dd className="text-right font-medium">
+                      <Amount cents={reconciledAfter} currency={confirmCurrency} />
+                    </dd>
+                  </>
+                )}
+              </dl>
+
+              {confirmError && (
+                <p role="alert" className="text-sm text-expense">
+                  {errorMessage(confirmError)}
+                </p>
+              )}
+
+              <DialogFooter>
+                <DialogClose asChild>
+                  <Button variant="outline">Annuler</Button>
+                </DialogClose>
+                <Button
+                  id="confirmer-action"
+                  variant={confirm.kind === "reconcile" ? "default" : "destructive"}
+                  disabled={reconcile.isPending || remove.isPending || setStatus.isPending}
+                  onClick={runConfirm}
+                >
+                  {confirm.kind === "reconcile"
+                    ? "Rapprocher"
+                    : confirm.kind === "unreconcile"
+                      ? "Dé-rapprocher"
+                      : "Supprimer"}
+                </Button>
+              </DialogFooter>
+            </>
+          )}
         </DialogContent>
       </Dialog>
     </div>

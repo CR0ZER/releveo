@@ -131,27 +131,6 @@ pub struct MonthDetail {
     pub categories: Vec<CategorySpendingRow>,
     pub to_categorize: u32,
     pub to_check: u32,
-    /// Rapprochement du mois ; seulement quand un compte est choisi.
-    pub reconciliation: Option<Reconciliation>,
-}
-
-/// État du rapprochement d'un compte pour un mois.
-#[derive(Debug, Clone, Serialize, Type)]
-#[serde(rename_all = "camelCase")]
-pub struct Reconciliation {
-    #[specta(type = specta_typescript::Number)]
-    pub account_id: Id,
-    /// Solde pointé à la fin du mois : solde initial + opérations pointées ou
-    /// rapprochées datées jusqu'au dernier jour du mois.
-    #[specta(type = specta_typescript::Number)]
-    pub cleared_balance_at_end: i64,
-    /// Solde de fin indiqué par la banque, s'il a déjà été saisi.
-    #[specta(type = Option<specta_typescript::Number>)]
-    pub statement_closing: Option<i64>,
-    /// Date du rapprochement de ce mois (ISO), s'il est fait.
-    pub reconciled_at: Option<String>,
-    /// Opérations pointées du mois qui deviendront rapprochées.
-    pub cleared_count: u32,
 }
 
 /// Un tiers, pour la saisie (avec ses valeurs par défaut).
@@ -496,65 +475,12 @@ pub(crate) fn month_detail(
         .count() as u32;
     let to_check = active().filter(|t| t.status == "none").count() as u32;
 
-    let reconciliation = match account {
-        Some(account_id) => Some(reconciliation(conn, account_id, month, &e)?),
-        None => None,
-    };
-
     Ok(MonthDetail {
         summary: summary(month, &e),
         transactions,
         categories: spending,
         to_categorize,
         to_check,
-        reconciliation,
-    })
-}
-
-/// Solde pointé d'un compte au dernier jour d'un mois.
-pub(crate) fn cleared_balance_at(
-    conn: &Connection,
-    account_id: Id,
-    month: YearMonth,
-    entries: &[Entry],
-) -> Result<i64> {
-    let initial: i64 = conn.query_row(
-        "SELECT initial_balance FROM accounts WHERE id = ?1",
-        [account_id],
-        |r| r.get(0),
-    )?;
-    let end = month.last_day();
-    let up_to_end = entries.iter().filter(|e| e.date <= end);
-    Ok(balances(Money::from_cents(initial), up_to_end, end)
-        .cleared
-        .cents())
-}
-
-fn reconciliation(
-    conn: &Connection,
-    account_id: Id,
-    month: YearMonth,
-    entries: &[Entry],
-) -> Result<Reconciliation> {
-    let (statement_closing, reconciled_at) = conn
-        .query_row(
-            "SELECT closing_balance, reconciled_at FROM statements
-             WHERE account_id = ?1 AND month = ?2",
-            params![account_id, month.to_string()],
-            |r| Ok((r.get(0)?, r.get(1)?)),
-        )
-        .optional()?
-        .unwrap_or((None, None));
-    let cleared_count = entries
-        .iter()
-        .filter(|e| month.contains(e.date) && e.counts() && e.status == Status::Cleared)
-        .count() as u32;
-    Ok(Reconciliation {
-        account_id,
-        cleared_balance_at_end: cleared_balance_at(conn, account_id, month, entries)?,
-        statement_closing,
-        reconciled_at,
-        cleared_count,
     })
 }
 
