@@ -86,7 +86,7 @@ Séparer le cœur Rust de la coquille Tauri permet de tester toute la logique sa
 ### Livrables
 - [ ] Projet Tauri + React initialisé, qui démarre
 - [ ] Les 3 crates Rust créés et branchés
-- [ ] Base SQLite créée automatiquement dans `%APPDATA%\com.releveo.app\releveo.db`, migrations en place
+- [ ] Base SQLite créée automatiquement dans `%APPDATA%\com.releveo.desktop\releveo.db`, migrations en place
 - [ ] Bindings TypeScript générés automatiquement
 - [ ] **Coquille visuelle** : barre latérale (comptes), zone principale, barre de titre, thème clair/sombre, palette de commandes `Ctrl+K`
 - [ ] Charte visuelle de base : couleurs, typographie, espacements, couleurs dépense/revenu

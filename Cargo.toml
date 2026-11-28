@@ -10,9 +10,7 @@ authors = ["Florian Huillet"]
 repository = "https://github.com/CR0ZER/releveo"
 
 [workspace.dependencies]
-releveo-core = { path = "crates/releveo-core" }
 releveo-db = { path = "crates/releveo-db" }
-releveo-import = { path = "crates/releveo-import" }
 
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"

@@ -1,15 +1,9 @@
 import { useQuery } from "@tanstack/react-query";
 import { commands } from "@/lib/bindings";
+import { errorMessage } from "@/lib/errors";
 
 function useAppInfo() {
-  return useQuery({
-    queryKey: ["app-info"],
-    queryFn: async () => {
-      const result = await commands.appInfo();
-      if (result.status === "error") throw new Error(result.error.message);
-      return result.data;
-    },
-  });
+  return useQuery({ queryKey: ["app-info"], queryFn: () => commands.appInfo() });
 }
 
 function formatDate(iso: string) {
@@ -32,7 +26,7 @@ export function ReglagesPage() {
         {isPending && <p className="text-sm text-muted-foreground">Chargement…</p>}
         {error && (
           <p role="alert" className="text-sm text-destructive">
-            Impossible de lire les informations : {error.message}
+            Impossible de lire les informations : {errorMessage(error)}
           </p>
         )}
         {data && (

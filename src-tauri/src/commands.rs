@@ -13,8 +13,8 @@ pub struct CommandError {
     pub message: String,
 }
 
-impl<E: std::fmt::Display> From<E> for CommandError {
-    fn from(err: E) -> Self {
+impl From<releveo_db::DbError> for CommandError {
+    fn from(err: releveo_db::DbError) -> Self {
         CommandError {
             message: err.to_string(),
         }

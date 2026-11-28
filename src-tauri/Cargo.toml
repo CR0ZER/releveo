@@ -5,6 +5,7 @@ version.workspace = true
 edition.workspace = true
 license.workspace = true
 authors.workspace = true
+repository.workspace = true
 
 [lib]
 # Le suffixe `_lib` évite un conflit de nom avec le binaire sous Windows
@@ -16,9 +17,7 @@ crate-type = ["staticlib", "cdylib", "rlib"]
 tauri-build = { version = "2", features = [] }
 
 [dependencies]
-releveo-core.workspace = true
 releveo-db.workspace = true
-releveo-import.workspace = true
 
 tauri = { version = "2", features = [] }
 tauri-plugin-opener = "2"

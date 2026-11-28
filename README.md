@@ -55,7 +55,7 @@ npx tauri build      # installeur Windows dans target/release/bundle/
 
 ### Données
 
-La base de l'application est créée dans `%APPDATA%\com.releveo.app\releveo.db`.
+La base de l'application est créée dans `%APPDATA%\com.releveo.desktop\releveo.db`.
 
 Aucune donnée financière réelle ne doit entrer dans le dépôt : le `.gitignore` bloque les fichiers `.xhb`, `.db`, `.ofx`, `.qif`, `.csv` et `.pdf`. Le dossier `private/` est ignoré et sert à poser tes fichiers de test personnels.
 

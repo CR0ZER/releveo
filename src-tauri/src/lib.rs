@@ -14,7 +14,7 @@ use tauri::Manager;
 use tauri_specta::{Builder, collect_commands};
 
 /// Nom du fichier de la base, dans le dossier de données de l'application
-/// (`%APPDATA%\com.releveo.app\` sous Windows).
+/// (`%APPDATA%\com.releveo.desktop\` sous Windows).
 const DB_FILE_NAME: &str = "releveo.db";
 
 /// État partagé entre les commandes.

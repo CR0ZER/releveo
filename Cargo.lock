@@ -2752,9 +2752,7 @@ checksum = "d902046e6a28a1e4c3cab97258a0ce11e994903f01c2d97a9447a0b3df85f4f6"
 name = "releveo"
 version = "0.1.0"
 dependencies = [
- "releveo-core",
  "releveo-db",
- "releveo-import",
  "serde",
  "serde_json",
  "specta",
@@ -2778,7 +2776,6 @@ dependencies = [
 name = "releveo-db"
 version = "0.1.0"
 dependencies = [
- "releveo-core",
  "rusqlite",
  "rusqlite_migration",
  "tempfile",
@@ -2788,9 +2785,6 @@ dependencies = [
 [[package]]
 name = "releveo-import"
 version = "0.1.0"
-dependencies = [
- "releveo-core",
-]
 
 [[package]]
 name = "reqwest"
