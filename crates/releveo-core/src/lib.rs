@@ -5,9 +5,11 @@
 //! les outils de l'IA locale.
 
 pub mod balances;
+pub mod bank;
 pub mod model;
 pub mod money;
 pub mod months;
+pub mod rules;
 
 pub use balances::{Balances, balances};
 pub use money::{Money, MoneyParseError};

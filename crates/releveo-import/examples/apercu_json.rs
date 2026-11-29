@@ -34,6 +34,21 @@ fn main() {
         months.insert(key, json!(list));
     }
 
+    // Aperçu de l'import du relevé OFX fictif : compte à choisir, puis
+    // « Compte courant ».
+    let ofx = releveo_import::parse_ofx(include_bytes!("../tests/fixtures/exemple.ofx")).unwrap();
+    let preview = |account| {
+        json!({
+            "fileName": "exemple.ofx",
+            "format": "OFX",
+            "statements": [db.bank_import_preview(&ofx[0], account).unwrap()],
+        })
+    };
+    let bank_import = json!({
+        "auto": preview(None),
+        "courant": preview(Some(accounts[0].id)),
+    });
+
     let out = json!({
         "walletStats": db.stats().unwrap(),
         "accounts": accounts,
@@ -45,6 +60,7 @@ fn main() {
         "categoriesAdmin": db.categories_admin().unwrap(),
         "tagsAdmin": db.tags_admin().unwrap(),
         "accountsAdmin": db.accounts_admin().unwrap(),
+        "bankImport": bank_import,
     });
     let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../src/dev/apercu.json");
     std::fs::create_dir_all(path.parent().unwrap()).unwrap();

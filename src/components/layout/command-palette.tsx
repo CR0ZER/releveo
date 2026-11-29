@@ -1,5 +1,5 @@
 import { useNavigate } from "@tanstack/react-router";
-import { Monitor, Moon, Sun } from "lucide-react";
+import { FileDown, Monitor, Moon, Sun } from "lucide-react";
 import {
   CommandDialog,
   CommandEmpty,
@@ -9,6 +9,7 @@ import {
   CommandList,
   CommandSeparator,
 } from "@/components/ui/command";
+import { requestBankImport } from "@/features/import-bancaire/request";
 import { type Theme, useTheme } from "@/hooks/use-theme";
 import { MAIN_NAV, SETTINGS_NAV } from "@/routes/nav";
 
@@ -53,6 +54,21 @@ export function CommandPalette({
               {item.label}
             </CommandItem>
           ))}
+        </CommandGroup>
+        <CommandSeparator />
+        <CommandGroup heading="Actions">
+          <CommandItem
+            keywords={["ofx", "banque", "import"]}
+            onSelect={() =>
+              run(() => {
+                void navigate({ to: "/" });
+                requestBankImport();
+              })
+            }
+          >
+            <FileDown />
+            Importer un relevé bancaire…
+          </CommandItem>
         </CommandGroup>
         <CommandSeparator />
         <CommandGroup heading="Apparence">

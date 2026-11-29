@@ -7,6 +7,7 @@
 mod accounts;
 mod admin;
 mod backups;
+mod bank_import;
 mod read;
 mod write;
 
@@ -21,8 +22,12 @@ use rusqlite_migration::{M, Migrations};
 pub use accounts::{AccountAdmin, AccountEdit};
 pub use admin::{CategoryAdmin, PayeeEdit, TagAdmin};
 pub use backups::{BackupInfo, backup_path, list_backups};
+pub use bank_import::{
+    ExistingOp, GuessSource, ImportLine, ImportOutcome, ImportPlan, LineAction, MATCH_DAYS,
+    StatementPreview,
+};
 pub use read::{
-    AVERAGE_MONTHS, AccountSummary, CategoryOption, CategorySpendingRow, MonthDetail,
+    AVERAGE_MONTHS, AccountSummary, BankCheck, CategoryOption, CategorySpendingRow, MonthDetail,
     MonthStateDto, MonthSummary, PayeeOption, TransactionRow, WalletStats,
 };
 pub use write::{
@@ -36,6 +41,7 @@ static MIGRATIONS: LazyLock<Migrations<'static>> = LazyLock::new(|| {
     Migrations::new(vec![
         M::up(include_str!("../migrations/0001_init.sql")),
         M::up(include_str!("../migrations/0002_schema.sql")),
+        M::up(include_str!("../migrations/0003_import_bancaire.sql")),
     ])
 });
 
@@ -198,6 +204,16 @@ impl Database {
     /// Catégories avec leurs utilisations, pour l'écran de gestion.
     pub fn categories_admin(&self) -> Result<Vec<CategoryAdmin>> {
         admin::categories_admin(&self.conn)
+    }
+
+    /// Aperçu de l'import d'un relevé bancaire dans un compte (ou dans le
+    /// compte reconnu si `account` est `None`).
+    pub fn bank_import_preview(
+        &self,
+        statement: &releveo_core::bank::BankStatement,
+        account: Option<Id>,
+    ) -> Result<StatementPreview> {
+        bank_import::preview(&self.conn, statement, account)
     }
 
     /// Comptes avec tout ce qui se modifie, pour l'écran de gestion.

@@ -72,15 +72,41 @@ export function installApercu() {
     app_info: () => ({
       version: "0.1.0",
       dbPath: "(aperçu)",
-      schemaVersion: 2,
+      schemaVersion: 3,
       dbCreatedAt: "2026-11-28T18:00:00Z",
     }),
     wallet_stats: () => (empty ? { ...data.walletStats, accounts: 0 } : data.walletStats),
     accounts: () => data.accounts,
     months: (a) => (data.months as Record<string, unknown>)[String(a?.accountId ?? "null")] ?? [],
-    month_detail: (a) =>
-      (data.monthDetail as Record<string, unknown>)[`${a?.month}|${a?.accountId ?? "null"}`],
-    "plugin:dialog|open": () => "exemple.xhb",
+    month_detail: (a) => {
+      const detail = (data.monthDetail as Record<string, object>)[
+        `${a?.month}|${a?.accountId ?? "null"}`
+      ];
+      // Un relevé de la banque importé pour novembre, sur le compte courant.
+      return a?.month === "2026-11" && a?.accountId === 1
+        ? {
+            ...detail,
+            bankCheck: { date: "2026-11-30", bankBalance: 212_166, pointedBalance: 223_666 },
+          }
+        : detail;
+    },
+    "plugin:dialog|open": (a) =>
+      JSON.stringify(a ?? {}).includes("ofx") ? "exemple.ofx" : "exemple.xhb",
+    bank_import_preview: (a) =>
+      (a?.accounts as (number | null)[] | undefined)?.[0] != null
+        ? data.bankImport.courant
+        : data.bankImport.auto,
+    import_bank_file: (a) => {
+      const plan = (a?.plans as { skip: number[]; forceNew: number[] }[])[0];
+      const lines = data.bankImport.courant.statements[0].lines.filter(
+        (l) => !plan.skip.includes(l.index),
+      );
+      const linked = lines.filter(
+        (l) => l.action === "matched" && !plan.forceNew.includes(l.index),
+      ).length;
+      const created = lines.filter((l) => l.action !== "duplicate").length - linked;
+      return [{ accountId: 1, created, linked, duplicates: 0, skipped: 0, months: ["2026-11"] }];
+    },
     import_homebank: () => data.importReport,
     reset_wallet: () => "(aperçu)",
     categories: () => data.categories,

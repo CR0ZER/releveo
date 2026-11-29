@@ -1,12 +1,15 @@
 //! Imports de fichiers dans Releveo.
 //!
 //! - portefeuille HomeBank (`.xhb`) : module [`homebank`] ;
-//! - à venir (étape 4) : relevés bancaires OFX/QFX, QIF et CSV.
+//! - relevés bancaires OFX/QFX : module [`ofx`] ;
+//! - à venir : QIF et CSV.
 
 pub mod homebank;
+pub mod ofx;
 pub mod report;
 
 pub use homebank::{ImportError, import_homebank};
+pub use ofx::{OfxError, parse_ofx};
 pub use report::{Anomaly, AnomalyKind, ImportReport};
 
 /// Formats de fichiers que Releveo saura importer.

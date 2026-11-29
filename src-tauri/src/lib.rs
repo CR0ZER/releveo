@@ -72,6 +72,8 @@ pub fn specta_builder() -> Builder<tauri::Wry> {
         commands::backup_now,
         commands::restore_backup,
         commands::open_backups_folder,
+        commands::bank_import_preview,
+        commands::import_bank_file,
     ])
 }
 

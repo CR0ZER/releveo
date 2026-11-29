@@ -5,6 +5,7 @@ import {
   type ImportReport_Serialize as ImportReport,
   type MonthDetail_Serialize as MonthDetail,
   type MonthSummary,
+  type StatementPlanInput,
   type TransactionInput_Deserialize as TransactionInput,
   type TransactionRow_Serialize as TransactionRow,
   type WalletStats_Serialize as WalletStats,
@@ -162,5 +163,24 @@ export function useRestoreBackup() {
   return useMutation({
     mutationFn: (fileName: string) => commands.restoreBackup(fileName),
     onSuccess: () => client.invalidateQueries(),
+  });
+}
+
+/** Aperçu de l'import d'un relevé bancaire ; `accounts[i]` force le compte du relevé `i`. */
+export function useBankImportPreview(path: string, accounts: (number | null)[]) {
+  return useQuery({
+    queryKey: ["bank-import", path, accounts],
+    queryFn: () => commands.bankImportPreview(path, accounts),
+    // L'aperçu dépend de la base : toujours le recalculer à l'ouverture.
+    gcTime: 0,
+  });
+}
+
+export function useImportBankFile() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (args: { path: string; plans: StatementPlanInput[] }) =>
+      commands.importBankFile(args.path, args.plans),
+    onSuccess: () => client.invalidateQueries({ queryKey: WALLET }),
   });
 }

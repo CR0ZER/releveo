@@ -615,3 +615,111 @@ pub fn open_backups_folder(app: tauri::AppHandle) -> CommandResult<()> {
         .open_path(dir.display().to_string(), None::<&str>)
         .map_err(|e| CommandError::new(e.to_string()))
 }
+
+// --- Import de relevés bancaires ---------------------------------------------------
+
+fn read_bank_file(path: &str) -> CommandResult<Vec<releveo_core::bank::BankStatement>> {
+    let ext = std::path::Path::new(path)
+        .extension()
+        .and_then(|e| e.to_str())
+        .unwrap_or_default();
+    match releveo_import::FileFormat::from_extension(ext) {
+        Some(releveo_import::FileFormat::Ofx) => {}
+        Some(releveo_import::FileFormat::Qif | releveo_import::FileFormat::Csv) => {
+            return Err(CommandError::new(
+                "les relevés QIF et CSV arrivent bientôt : pour l'instant, choisis un fichier OFX",
+            ));
+        }
+        _ => {
+            return Err(CommandError::new(
+                "format non reconnu : choisis un relevé OFX (.ofx ou .qfx)",
+            ));
+        }
+    }
+    let bytes = std::fs::read(path)
+        .map_err(|e| CommandError::new(format!("impossible de lire le fichier : {e}")))?;
+    releveo_import::parse_ofx(&bytes).map_err(|e| CommandError::new(e.to_string()))
+}
+
+/// Aperçu d'un fichier de relevé : un aperçu par compte qu'il contient.
+#[derive(Debug, Serialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct BankImportPreview {
+    pub file_name: String,
+    pub format: String,
+    pub statements: Vec<releveo_db::StatementPreview>,
+}
+
+/// Prépare l'import d'un relevé. `accounts[i]` force le compte du relevé `i`
+/// (sinon, compte reconnu ou proposé).
+#[tauri::command]
+#[specta::specta]
+pub fn bank_import_preview(
+    state: State<'_, AppState>,
+    path: String,
+    accounts: Vec<Option<u32>>,
+) -> CommandResult<BankImportPreview> {
+    let statements = read_bank_file(&path)?;
+    let db = db(&state)?;
+    let previews = statements
+        .iter()
+        .enumerate()
+        .map(|(i, st)| {
+            let account = accounts.get(i).copied().flatten().map(Id::from);
+            db.bank_import_preview(st, account)
+        })
+        .collect::<Result<Vec<_>, _>>()?;
+    Ok(BankImportPreview {
+        file_name: std::path::Path::new(&path)
+            .file_name()
+            .map(|f| f.to_string_lossy().into_owned())
+            .unwrap_or_default(),
+        format: "OFX".into(),
+        statements: previews,
+    })
+}
+
+/// Choix de l'utilisateur pour un relevé du fichier.
+#[derive(Debug, serde::Deserialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct StatementPlanInput {
+    /// Position du relevé dans le fichier.
+    pub statement: u32,
+    pub account_id: u32,
+    /// Associer ce compte bancaire au compte choisi.
+    pub remember: bool,
+    pub skip: Vec<u32>,
+    pub force_new: Vec<u32>,
+}
+
+/// Importe les relevés choisis, en une seule fois : si l'un échoue, rien
+/// n'est écrit.
+#[tauri::command]
+#[specta::specta]
+pub fn import_bank_file(
+    state: State<'_, AppState>,
+    path: String,
+    plans: Vec<StatementPlanInput>,
+) -> CommandResult<Vec<releveo_db::ImportOutcome>> {
+    let statements = read_bank_file(&path)?;
+    let mut db = db(&state)?;
+    Ok(db.write(|w| {
+        plans
+            .iter()
+            .map(|p| {
+                let st = statements.get(p.statement as usize).ok_or_else(|| {
+                    releveo_db::DbError::Invalid("relevé introuvable dans le fichier".into())
+                })?;
+                w.import_bank_statement(
+                    st,
+                    &releveo_db::ImportPlan {
+                        account_id: p.account_id.into(),
+                        remember: p.remember,
+                        skip: p.skip.clone(),
+                        force_new: p.force_new.clone(),
+                    },
+                )
+            })
+            .collect()
+    })?)
+}

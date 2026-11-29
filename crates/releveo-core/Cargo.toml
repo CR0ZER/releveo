@@ -9,6 +9,7 @@ repository.workspace = true
 
 [dependencies]
 chrono.workspace = true
+regex = "1"
 serde.workspace = true
 thiserror.workspace = true
 

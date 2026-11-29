@@ -131,6 +131,21 @@ pub struct MonthDetail {
     pub categories: Vec<CategorySpendingRow>,
     pub to_categorize: u32,
     pub to_check: u32,
+    /// Solde donné par la banque pour ce mois (relevé importé), comparé au
+    /// solde pointé à la même date. Seulement pour un compte.
+    pub bank_check: Option<BankCheck>,
+}
+
+/// Le solde de la banque face au solde pointé de Releveo, à la même date.
+#[derive(Debug, Clone, Serialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct BankCheck {
+    pub date: String,
+    #[specta(type = specta_typescript::Number)]
+    pub bank_balance: i64,
+    /// Solde initial + opérations pointées ou rapprochées jusqu'à cette date.
+    #[specta(type = specta_typescript::Number)]
+    pub pointed_balance: i64,
 }
 
 /// Un tiers, pour la saisie (avec ses valeurs par défaut).
@@ -475,12 +490,18 @@ pub(crate) fn month_detail(
         .count() as u32;
     let to_check = active().filter(|t| t.status == "none").count() as u32;
 
+    let bank_check = match account {
+        Some(id) => bank_check(conn, id, month)?,
+        None => None,
+    };
+
     Ok(MonthDetail {
         summary: summary(month, &e),
         transactions,
         categories: spending,
         to_categorize,
         to_check,
+        bank_check,
     })
 }
 
@@ -523,4 +544,33 @@ pub(crate) fn payee_options(conn: &Connection) -> Result<Vec<PayeeOption>> {
         })
     })?;
     Ok(rows.collect::<std::result::Result<_, _>>()?)
+}
+
+fn bank_check(conn: &Connection, account: Id, month: YearMonth) -> Result<Option<BankCheck>> {
+    let row: Option<(i64, String)> = conn
+        .query_row(
+            "SELECT closing_balance, closing_on FROM statements
+             WHERE account_id = ?1 AND month = ?2
+               AND closing_balance IS NOT NULL AND closing_on IS NOT NULL",
+            params![account, month.to_string()],
+            |r| Ok((r.get(0)?, r.get(1)?)),
+        )
+        .optional()?;
+    let Some((bank_balance, date)) = row else {
+        return Ok(None);
+    };
+    let pointed_balance: i64 = conn.query_row(
+        "SELECT a.initial_balance + COALESCE((
+             SELECT SUM(t.amount) FROM transactions t
+             WHERE t.account_id = a.id AND t.date <= ?2 AND t.pending = 0
+               AND t.status IN ('cleared', 'reconciled')), 0)
+         FROM accounts a WHERE a.id = ?1",
+        params![account, date],
+        |r| r.get(0),
+    )?;
+    Ok(Some(BankCheck {
+        date,
+        bank_balance,
+        pointed_balance,
+    }))
 }
