@@ -79,9 +79,114 @@ export const commands = {
 	renameTag: (tagId: number, name: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("rename_tag", { tagId, name }, options),
 	mergeTags: (from: number, into: number, options?: InvokeOptions) => __TAURI_INVOKE<null>("merge_tags", { from, into }, options),
 	deleteTag: (tagId: number, options?: InvokeOptions) => __TAURI_INVOKE<null>("delete_tag", { tagId }, options),
+	/**  Les comptes, avec tout ce qui se modifie. */
+	accountsAdmin: (options?: InvokeOptions) => __TAURI_INVOKE<AccountAdmin_Serialize[]>("accounts_admin", undefined, options),
+	/**  Crée un compte. Renvoie son identifiant. */
+	createAccount: (input: AccountInput_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<number>("create_account", { input }, options),
+	updateAccount: (accountId: number, input: AccountInput_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<null>("update_account", { accountId, input }, options),
+	/**  Clôture (ou rouvre) un compte : son historique est conservé. */
+	setAccountClosed: (accountId: number, closed: boolean, options?: InvokeOptions) => __TAURI_INVOKE<null>("set_account_closed", { accountId, closed }, options),
+	/**  Range les comptes dans l'ordre donné. */
+	reorderAccounts: (accountIds: number[], options?: InvokeOptions) => __TAURI_INVOKE<null>("reorder_accounts", { accountIds }, options),
+	/**  Supprime un compte sans opération. */
+	deleteAccount: (accountId: number, options?: InvokeOptions) => __TAURI_INVOKE<null>("delete_account", { accountId }, options),
+	backups: (options?: InvokeOptions) => __TAURI_INVOKE<BackupsOverview>("backups", undefined, options),
+	/**  Sauvegarde le portefeuille maintenant. Renvoie le nom du fichier. */
+	backupNow: (options?: InvokeOptions) => __TAURI_INVOKE<string>("backup_now", undefined, options),
+	/**
+	 *  Remplace le portefeuille par une sauvegarde, après avoir sauvegardé l'état
+	 *  actuel. Renvoie le nom de cette sauvegarde de sécurité.
+	 */
+	restoreBackup: (fileName: string, options?: InvokeOptions) => __TAURI_INVOKE<string>("restore_backup", { fileName }, options),
+	/**  Ouvre le dossier des sauvegardes dans l'Explorateur. */
+	openBackupsFolder: (options?: InvokeOptions) => __TAURI_INVOKE<null>("open_backups_folder", undefined, options),
 };
 
 /* Types */
+/**  Un compte dans l'écran de gestion : tout ce qui se modifie. */
+export type AccountAdmin = AccountAdmin_Serialize | AccountAdmin_Deserialize;
+
+/**  Un compte dans l'écran de gestion : tout ce qui se modifie. */
+export type AccountAdmin_Deserialize = {
+	id: number,
+	name: string,
+	kind: string,
+	groupName?: string | null,
+	institution?: string | null,
+	number?: string | null,
+	currency: string,
+	initialBalance: number,
+	overdraftLimit?: number | null,
+	closed: boolean,
+	/**  Exclu des relevés « Tous les comptes » et des analyses. */
+	excludeReports: boolean,
+	notes?: string | null,
+	position: number,
+	/**
+	 *  Opérations et modèles du compte : s'il y en a, on le clôture au lieu
+	 *  de le supprimer.
+	 */
+	usage: number,
+};
+
+/**  Un compte dans l'écran de gestion : tout ce qui se modifie. */
+export type AccountAdmin_Serialize = {
+	id: number,
+	name: string,
+	kind: string,
+	groupName: string | null,
+	institution: string | null,
+	number: string | null,
+	currency: string,
+	initialBalance: number,
+	overdraftLimit: number | null,
+	closed: boolean,
+	/**  Exclu des relevés « Tous les comptes » et des analyses. */
+	excludeReports: boolean,
+	notes: string | null,
+	position: number,
+	/**
+	 *  Opérations et modèles du compte : s'il y en a, on le clôture au lieu
+	 *  de le supprimer.
+	 */
+	usage: number,
+};
+
+/**  Compte saisi dans l'écran de gestion. */
+export type AccountInput = AccountInput_Serialize | AccountInput_Deserialize;
+
+/**  Compte saisi dans l'écran de gestion. */
+export type AccountInput_Deserialize = {
+	name: string,
+	/**  `bank`, `checking`, `savings`, `cash`, `credit_card`, `asset`, `liability` */
+	kind: string,
+	groupName?: string | null,
+	institution?: string | null,
+	number?: string | null,
+	/**  Solde initial, en centimes. */
+	initialBalance: number | null,
+	/**  Découvert autorisé, en centimes (négatif). */
+	overdraftLimit?: number | null,
+	excludeReports: boolean,
+	notes?: string | null,
+};
+
+/**  Compte saisi dans l'écran de gestion. */
+export type AccountInput_Serialize = {
+	name: string,
+	/**  `bank`, `checking`, `savings`, `cash`, `credit_card`, `asset`, `liability` */
+	kind: string,
+	groupName: string | null,
+	institution: string | null,
+	number: string | null,
+	/**  Solde initial, en centimes. */
+	initialBalance: number | null,
+	/**  Découvert autorisé, en centimes (négatif). */
+	overdraftLimit: number | null,
+	excludeReports: boolean,
+	notes: string | null,
+};
+
 /**  Un compte et ses 4 soldes. */
 export type AccountSummary = AccountSummary_Serialize | AccountSummary_Deserialize;
 
@@ -156,6 +261,27 @@ export type AppInfo_Serialize = {
 	dbPath: string | null,
 	schemaVersion: number,
 	dbCreatedAt: string,
+};
+
+/**  Une sauvegarde présente dans le dossier. */
+export type BackupInfo = {
+	fileName: string,
+	/**
+	 *  `auto`, `manuelle`, `avant-restauration`, `avant-reinitialisation` ou
+	 *  `autre`.
+	 */
+	kind: string,
+	/**  Date de la copie (ISO 8601, heure locale). */
+	createdAt: string,
+	size: number,
+};
+
+/**  Les sauvegardes et le dossier où elles sont rangées. */
+export type BackupsOverview = {
+	dir: string,
+	/**  Nombre de sauvegardes automatiques conservées. */
+	kept: number,
+	items: BackupInfo[],
 };
 
 /**  Une catégorie dans l'écran de gestion. */

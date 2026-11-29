@@ -258,14 +258,7 @@ pub fn import_homebank(
 #[tauri::command]
 #[specta::specta]
 pub fn reset_wallet(state: State<'_, AppState>, app: tauri::AppHandle) -> CommandResult<String> {
-    use tauri::Manager;
-    let dir = app
-        .path()
-        .app_data_dir()
-        .map_err(|e| CommandError::new(e.to_string()))?
-        .join("sauvegardes");
-    let stamp = chrono::Local::now().format("%Y-%m-%d_%Hh%Mm%Ss");
-    let backup = dir.join(format!("avant-reinitialisation_{stamp}.db"));
+    let backup = stamped(&backups_dir(&app)?, "avant-reinitialisation");
     let mut db = db(&state)?;
     db.backup_to(&backup)?;
     db.clear_wallet()?;
@@ -437,4 +430,188 @@ pub fn merge_tags(state: State<'_, AppState>, from: u32, into: u32) -> CommandRe
 pub fn delete_tag(state: State<'_, AppState>, tag_id: u32) -> CommandResult<()> {
     db(&state)?.write(|w| w.delete_tag(tag_id.into()))?;
     Ok(())
+}
+
+// --- Comptes ---------------------------------------------------------------------
+
+/// Les comptes, avec tout ce qui se modifie.
+#[tauri::command]
+#[specta::specta]
+pub fn accounts_admin(state: State<'_, AppState>) -> CommandResult<Vec<releveo_db::AccountAdmin>> {
+    Ok(db(&state)?.accounts_admin()?)
+}
+
+/// Compte saisi dans l'écran de gestion.
+#[derive(Debug, serde::Deserialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct AccountInput {
+    pub name: String,
+    /// `bank`, `checking`, `savings`, `cash`, `credit_card`, `asset`, `liability`
+    pub kind: String,
+    pub group_name: Option<String>,
+    pub institution: Option<String>,
+    pub number: Option<String>,
+    /// Solde initial, en centimes.
+    pub initial_balance: f64,
+    /// Découvert autorisé, en centimes (négatif).
+    pub overdraft_limit: Option<f64>,
+    pub exclude_reports: bool,
+    pub notes: Option<String>,
+}
+
+fn cents(value: f64, what: &str) -> CommandResult<releveo_core::Money> {
+    if value.fract() != 0.0 || value.abs() > 9e15 {
+        return Err(CommandError::new(format!("{what} invalide")));
+    }
+    Ok(releveo_core::Money::from_cents(value as i64))
+}
+
+impl TryFrom<AccountInput> for releveo_db::AccountEdit {
+    type Error = CommandError;
+    fn try_from(i: AccountInput) -> Result<Self, Self::Error> {
+        Ok(releveo_db::AccountEdit {
+            name: i.name,
+            kind: i
+                .kind
+                .parse()
+                .map_err(|_| CommandError::new("type de compte invalide"))?,
+            group_name: clean(i.group_name),
+            institution: clean(i.institution),
+            number: clean(i.number),
+            initial_balance: cents(i.initial_balance, "solde initial")?,
+            overdraft_limit: i
+                .overdraft_limit
+                .map(|v| cents(v, "découvert autorisé"))
+                .transpose()?,
+            exclude_reports: i.exclude_reports,
+            notes: clean(i.notes),
+        })
+    }
+}
+
+/// Crée un compte. Renvoie son identifiant.
+#[tauri::command]
+#[specta::specta]
+pub fn create_account(state: State<'_, AppState>, input: AccountInput) -> CommandResult<u32> {
+    let edit = input.try_into()?;
+    let id = db(&state)?.write(|w| w.create_account(&edit))?;
+    u32::try_from(id).map_err(|_| CommandError::new("identifiant hors limites"))
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn update_account(
+    state: State<'_, AppState>,
+    account_id: u32,
+    input: AccountInput,
+) -> CommandResult<()> {
+    let edit = input.try_into()?;
+    db(&state)?.write(|w| w.update_account(account_id.into(), &edit))?;
+    Ok(())
+}
+
+/// Clôture (ou rouvre) un compte : son historique est conservé.
+#[tauri::command]
+#[specta::specta]
+pub fn set_account_closed(
+    state: State<'_, AppState>,
+    account_id: u32,
+    closed: bool,
+) -> CommandResult<()> {
+    db(&state)?.write(|w| w.set_account_closed(account_id.into(), closed))?;
+    Ok(())
+}
+
+/// Range les comptes dans l'ordre donné.
+#[tauri::command]
+#[specta::specta]
+pub fn reorder_accounts(state: State<'_, AppState>, account_ids: Vec<u32>) -> CommandResult<()> {
+    let ids: Vec<Id> = account_ids.into_iter().map(Id::from).collect();
+    db(&state)?.write(|w| w.reorder_accounts(&ids))?;
+    Ok(())
+}
+
+/// Supprime un compte sans opération.
+#[tauri::command]
+#[specta::specta]
+pub fn delete_account(state: State<'_, AppState>, account_id: u32) -> CommandResult<()> {
+    db(&state)?.write(|w| w.delete_account(account_id.into()))?;
+    Ok(())
+}
+
+// --- Sauvegardes -----------------------------------------------------------------
+
+fn backups_dir(app: &tauri::AppHandle) -> CommandResult<std::path::PathBuf> {
+    crate::backups_dir(app).map_err(|e| CommandError::new(e.to_string()))
+}
+
+fn stamped(dir: &std::path::Path, kind: &str) -> std::path::PathBuf {
+    let stamp = chrono::Local::now().format("%Y-%m-%d_%Hh%Mm%Ss");
+    dir.join(format!("{kind}_{stamp}.db"))
+}
+
+fn file_name(path: &std::path::Path) -> String {
+    path.file_name()
+        .map(|f| f.to_string_lossy().into_owned())
+        .unwrap_or_default()
+}
+
+/// Les sauvegardes et le dossier où elles sont rangées.
+#[derive(Debug, Serialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct BackupsOverview {
+    pub dir: String,
+    /// Nombre de sauvegardes automatiques conservées.
+    pub kept: u32,
+    pub items: Vec<releveo_db::BackupInfo>,
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn backups(app: tauri::AppHandle) -> CommandResult<BackupsOverview> {
+    let dir = backups_dir(&app)?;
+    Ok(BackupsOverview {
+        items: releveo_db::list_backups(&dir)?,
+        dir: dir.display().to_string(),
+        kept: crate::AUTO_BACKUPS_KEPT,
+    })
+}
+
+/// Sauvegarde le portefeuille maintenant. Renvoie le nom du fichier.
+#[tauri::command]
+#[specta::specta]
+pub fn backup_now(state: State<'_, AppState>, app: tauri::AppHandle) -> CommandResult<String> {
+    let path = stamped(&backups_dir(&app)?, "manuelle");
+    db(&state)?.backup_to(&path)?;
+    Ok(file_name(&path))
+}
+
+/// Remplace le portefeuille par une sauvegarde, après avoir sauvegardé l'état
+/// actuel. Renvoie le nom de cette sauvegarde de sécurité.
+#[tauri::command]
+#[specta::specta]
+pub fn restore_backup(
+    state: State<'_, AppState>,
+    app: tauri::AppHandle,
+    file_name: String,
+) -> CommandResult<String> {
+    let dir = backups_dir(&app)?;
+    let source = releveo_db::backup_path(&dir, &file_name)?;
+    let safety = stamped(&dir, "avant-restauration");
+    let mut db = db(&state)?;
+    db.backup_to(&safety)?;
+    db.restore_from(&source)?;
+    Ok(self::file_name(&safety))
+}
+
+/// Ouvre le dossier des sauvegardes dans l'Explorateur.
+#[tauri::command]
+#[specta::specta]
+pub fn open_backups_folder(app: tauri::AppHandle) -> CommandResult<()> {
+    use tauri_plugin_opener::OpenerExt;
+    let dir = backups_dir(&app)?;
+    std::fs::create_dir_all(&dir).map_err(|e| CommandError::new(e.to_string()))?;
+    app.opener()
+        .open_path(dir.display().to_string(), None::<&str>)
+        .map_err(|e| CommandError::new(e.to_string()))
 }

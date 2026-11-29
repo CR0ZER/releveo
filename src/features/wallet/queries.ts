@@ -144,3 +144,23 @@ export function useWalletMutation<T, R>(fn: (args: T) => Promise<R>) {
     onSuccess: () => client.invalidateQueries({ queryKey: WALLET }),
   });
 }
+
+export function useAccountsAdmin() {
+  return useQuery({
+    queryKey: [...WALLET, "accounts-admin"],
+    queryFn: () => commands.accountsAdmin(),
+  });
+}
+
+export function useBackups() {
+  return useQuery({ queryKey: [...WALLET, "backups"], queryFn: () => commands.backups() });
+}
+
+/** Restaurer remplace tout : on relit toutes les données. */
+export function useRestoreBackup() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (fileName: string) => commands.restoreBackup(fileName),
+    onSuccess: () => client.invalidateQueries(),
+  });
+}

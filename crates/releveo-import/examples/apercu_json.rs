@@ -44,6 +44,7 @@ fn main() {
         "payees": db.payee_options().unwrap(),
         "categoriesAdmin": db.categories_admin().unwrap(),
         "tagsAdmin": db.tags_admin().unwrap(),
+        "accountsAdmin": db.accounts_admin().unwrap(),
     });
     let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../src/dev/apercu.json");
     std::fs::create_dir_all(path.parent().unwrap()).unwrap();

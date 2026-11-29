@@ -198,14 +198,16 @@ function MonthsView() {
 
   const startEntry = () => {
     const target = accountId ?? open[0]?.id;
-    if (target === undefined || !month) return;
+    if (target === undefined) return;
+    // Compte sans opération : on commence par le mois en cours.
+    const shown = month ?? currentMonth();
     // Mois en cours : aujourd'hui ; mois passé : son dernier jour.
-    const [y, m] = month.split("-").map(Number);
-    const lastDay = `${month}-${String(new Date(y, m, 0).getDate()).padStart(2, "0")}`;
+    const [y, m] = shown.split("-").map(Number);
+    const lastDay = `${shown}-${String(new Date(y, m, 0).getDate()).padStart(2, "0")}`;
     setEntry({
       kind: "create",
       accountId: target,
-      date: month === currentMonth() ? todayIso() : lastDay,
+      date: shown === currentMonth() ? todayIso() : lastDay,
     });
   };
 
@@ -412,9 +414,17 @@ function MonthsView() {
 
       <div className="mx-auto flex w-full max-w-[1240px] flex-col gap-8 px-8 pt-8 pb-12">
         {month === null || !d ? (
-          <div className="flex flex-col items-start gap-1 py-10">
-            <p className="font-medium">Aucune opération sur ce compte.</p>
-            <p className="text-sm text-muted-foreground">Choisis un autre compte ci-dessous.</p>
+          <div className="flex flex-col items-start gap-3 py-10">
+            <div className="flex flex-col gap-1">
+              <p className="font-medium">Aucune opération sur ce compte pour l'instant.</p>
+              <p className="text-sm text-muted-foreground">
+                Saisis ta première opération, ou choisis un autre compte.
+              </p>
+            </div>
+            <Button size="sm" onClick={startEntry} title="Ajouter une opération (N)">
+              <Plus />
+              Ajouter une opération
+            </Button>
           </div>
         ) : (
           <header className="flex flex-wrap items-start justify-between gap-6">

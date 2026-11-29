@@ -13,7 +13,7 @@ type Args = Record<string, unknown> | undefined;
 export function installApercu() {
   const mode = new URLSearchParams(window.location.search).get("apercu");
   if (mode === null) return;
-  const empty = mode === "vide";
+  let empty = mode === "vide";
 
   // Référentiels modifiables le temps de la session, pour essayer les écrans.
   type Cat = (typeof data.categoriesAdmin)[number];
@@ -26,6 +26,36 @@ export function installApercu() {
   let payees: Payee[] = structuredClone(data.payees);
   let tags: Tag[] = structuredClone(data.tagsAdmin);
   let nextId = 1000;
+  type Account = (typeof data.accountsAdmin)[number];
+  let accounts: Account[] = empty ? [] : structuredClone(data.accountsAdmin);
+  const sortAccounts = () =>
+    accounts.sort((a, b) => Number(a.closed) - Number(b.closed) || a.position - b.position);
+  const backups = [
+    {
+      fileName: "auto_2026-11-29.db",
+      kind: "auto",
+      createdAt: "2026-11-29T08:12:40",
+      size: 184320,
+    },
+    {
+      fileName: "auto_2026-11-28.db",
+      kind: "auto",
+      createdAt: "2026-11-28T19:02:11",
+      size: 180224,
+    },
+    {
+      fileName: "avant-reinitialisation_2026-11-28_18h40m02s.db",
+      kind: "avant-reinitialisation",
+      createdAt: "2026-11-28T18:40:02",
+      size: 176128,
+    },
+    {
+      fileName: "auto_2026-11-27.db",
+      kind: "auto",
+      createdAt: "2026-11-27T09:30:55",
+      size: 172032,
+    },
+  ];
   const fullName = (c: Cat) => {
     const parent = cats.find((p) => p.id === c.parentId);
     return parent ? `${parent.name}:${c.name}` : c.name;
@@ -60,6 +90,59 @@ export function installApercu() {
     reconcile_transactions: (a) => (a?.transactionIds as unknown[] | undefined)?.length ?? 0,
     payees: () => payees,
     categories_admin: () => cats,
+    accounts_admin: () => accounts,
+    create_account: (a) => {
+      const input = a?.input as Partial<Account> & { overdraftLimit: number | null };
+      accounts.push({
+        ...input,
+        id: nextId++,
+        currency: "EUR",
+        closed: false,
+        usage: 0,
+        position: accounts.length + 1,
+      } as Account);
+      sortAccounts();
+      empty = false;
+      return nextId - 1;
+    },
+    update_account: (a) => {
+      const account = accounts.find((x) => x.id === a?.accountId);
+      if (account) Object.assign(account, a?.input);
+      return null;
+    },
+    set_account_closed: (a) => {
+      const account = accounts.find((x) => x.id === a?.accountId);
+      if (account) account.closed = Boolean(a?.closed);
+      sortAccounts();
+      return null;
+    },
+    reorder_accounts: (a) => {
+      (a?.accountIds as number[]).forEach((id, i) => {
+        const account = accounts.find((x) => x.id === id);
+        if (account) account.position = i + 1;
+      });
+      sortAccounts();
+      return null;
+    },
+    delete_account: (a) => {
+      accounts = accounts.filter((x) => x.id !== a?.accountId);
+      return null;
+    },
+    backups: () => ({
+      dir: "C:\\Users\\(aperçu)\\AppData\\Roaming\\com.releveo.desktop\\sauvegardes",
+      kept: 30,
+      items: backups,
+    }),
+    backup_now: () => {
+      const now = new Date();
+      const pad = (n: number) => String(n).padStart(2, "0");
+      const iso = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}T${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`;
+      const fileName = `manuelle_${iso.replace("T", "_")}.db`;
+      backups.unshift({ fileName, kind: "manuelle", createdAt: iso, size: 184320 });
+      return fileName;
+    },
+    restore_backup: () => "avant-restauration_(aperçu).db",
+    open_backups_folder: () => null,
     create_category: (a) => {
       const parent = cats.find((c) => c.id === a?.parentId);
       cats.push({

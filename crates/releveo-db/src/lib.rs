@@ -4,7 +4,9 @@
 //! `migrations/` et appliquées automatiquement à l'ouverture : la version du
 //! schéma est stockée dans `PRAGMA user_version`.
 
+mod accounts;
 mod admin;
+mod backups;
 mod read;
 mod write;
 
@@ -16,7 +18,9 @@ use releveo_core::model::{Id, YearMonth};
 use rusqlite::Connection;
 use rusqlite_migration::{M, Migrations};
 
+pub use accounts::{AccountAdmin, AccountEdit};
 pub use admin::{CategoryAdmin, PayeeEdit, TagAdmin};
+pub use backups::{BackupInfo, backup_path, list_backups};
 pub use read::{
     AVERAGE_MONTHS, AccountSummary, CategoryOption, CategorySpendingRow, MonthDetail,
     MonthStateDto, MonthSummary, PayeeOption, TransactionRow, WalletStats,
@@ -194,6 +198,11 @@ impl Database {
     /// Catégories avec leurs utilisations, pour l'écran de gestion.
     pub fn categories_admin(&self) -> Result<Vec<CategoryAdmin>> {
         admin::categories_admin(&self.conn)
+    }
+
+    /// Comptes avec tout ce qui se modifie, pour l'écran de gestion.
+    pub fn accounts_admin(&self) -> Result<Vec<AccountAdmin>> {
+        accounts::accounts_admin(&self.conn)
     }
 
     /// Tags avec leurs utilisations, pour l'écran de gestion.
