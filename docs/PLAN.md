@@ -113,28 +113,34 @@ Séparer le cœur Rust de la coquille Tauri permet de tester toute la logique sa
 
 ---
 
-## Étape 3 — MVP, utilisation au quotidien
+## Étape 3 — MVP, utilisation au quotidien ✅ terminée (PR #5 à #8)
 
-Une branche par bloc :
+Construite autour de ta façon de travailler : un relevé par mois, pointé ligne par ligne, puis rapproché.
 
-| Branche | Contenu |
-|---|---|
-| `feat/comptes` | Résumé des comptes groupés (type, groupe, établissement), 4 soldes, création et modification de compte, découvert et plafond |
-| `feat/registre` | Liste des opérations rapide (des milliers de lignes), solde courant, tri, colonnes configurables, recherche rapide, filtres rapides, totaux de la sélection |
-| `feat/saisie` | Saisie et modification d'une opération, ventilation, virements liés, statuts, saisie au clavier, autocomplétion, « hériter », édition multiple |
-| `feat/pointage` | Pointage et rapprochement rapides, verrouillage des rapprochées. Puis l'**assistant de rapprochement** (amélioration par rapport à HomeBank) |
-| `feat/referentiels` | Catégories, tiers et tags : création, modification, fusion, masquage, compteurs d'utilisation |
-| `feat/sauvegardes` | Sauvegarde automatique quotidienne, nombre de sauvegardes conservées, restauration |
+- [x] **Relevés** : frise des mois, parcours du relevé (à catégoriser, à pointer, rapprocher), registre du mois, dépenses par catégorie
+- [x] **Pointage par sélection**, à la manière de HomeBank : clic, Ctrl, Maj, flèches, total de la sélection, clic droit, raccourcis (P, Entrée, Suppr, N)
+- [x] **Rapprochement** de la sélection, opérations rapprochées verrouillées ; un mois n'est rapproché que si toutes ses opérations le sont
+- [x] **Saisie** : ajouter, modifier, supprimer une opération, tiers retrouvé avec sa catégorie et son paiement par défaut
+- [x] **Référentiels** : catégories (2 niveaux), tiers et tags ; créer, renommer, masquer, fusionner, supprimer ce qui ne sert pas
+- [x] **Comptes** : créer, modifier, ranger, clôturer, supprimer un compte vide ; partir de zéro sans HomeBank
+- [x] **Sauvegardes** : copie automatique quotidienne (30 gardées), copie manuelle, restauration après sauvegarde de l'état actuel
+
+Reporté à l'étape 4 (bloc `feat/saisie-avancee`) : saisie des **ventilations** et des **virements**, **édition multiple**, **recherche** dans les opérations.
 
 ---
 
-## Étape 4 — MVP, automatisation
+## Étape 4 — MVP, le relevé du mois en quelques minutes
+
+**But** : ton rituel mensuel devient « importer l'OFX, vérifier, rapprocher ». Releveo reconnaît les doublons, catégorise tout seul ce qu'il connaît, et attend les échéances prévues.
+
+Dans cet ordre, parce que chaque bloc profite du précédent :
 
 | Branche | Contenu |
 |---|---|
-| `feat/planifiees` | Modèles, opérations récurrentes (avec « dernier vendredi du mois » et la gestion du week-end), insertion au démarrage, liste des échéances et des retards |
-| `feat/regles` | Règles d'affectation (texte, regex, montant ; « si vide » ou « écraser » ; ordre des règles) |
-| `feat/import-bancaire` | Import OFX/QFX, QIF et CSV avec **mappeur de colonnes** mémorisé par banque, détection des doublons, application des règles après l'import |
+| `feat/import-bancaire` | Import **OFX/QFX** d'abord (format des banques françaises), puis QIF et CSV avec **mappeur de colonnes** mémorisé par banque. Compte reconnu tout seul (numéro du compte dans le fichier). **Aperçu avant import** : nouvelles lignes, doublons écartés (identifiant de transaction, sinon date + montant + libellé), opérations déjà saisies à la main retrouvées et reliées au lieu d'être dupliquées. **Solde de fin du relevé** conservé et comparé au solde pointé dans le parcours du relevé. Libellé brut de la banque conservé |
+| `feat/regles` | Écran des règles d'affectation (celles de HomeBank sont déjà importées) : texte, regex, montant ; « si vide » ou « écraser » ; ordre. Appliquées à l'import et à la demande sur une sélection. **« Créer une règle à partir de cette opération »** au clic droit, avec l'aperçu des opérations concernées |
+| `feat/planifiees` | Page **Échéances** : modèles et opérations récurrentes (déjà importés de HomeBank), « dernier vendredi du mois », report du week-end, insertion au démarrage, retards. À l'import, une ligne qui correspond à une échéance attendue la remplace au lieu de s'y ajouter |
+| `feat/saisie-avancee` | Reste de l'étape 3 : saisie des **ventilations** et des **virements**, **édition multiple** (catégorie, tiers, statut sur toute une sélection), **recherche** dans les opérations |
 
 ---
 
@@ -146,6 +152,7 @@ Une branche par bloc :
 | `feat/filtres` | Filtre avancé (inclure/exclure par compte, catégorie, tiers, tag, statut, montant, texte), périodes prédéfinies |
 | `feat/statistiques` | Rapport Statistiques : par catégorie, tiers, tag, mois… ; tableau, barres, donut ; exploration des sous-catégories ; détail des opérations |
 | `feat/budget` | Budget par catégorie (mensuel ou par mois), **par année** (amélioration par rapport à HomeBank), rapport budget avec la ligne « hors budget » |
+| `feat/export` | **Porte de sortie**, avant d'arrêter HomeBank : export **CSV** (toutes les opérations ou le filtre en cours, séparateur et format des montants au choix, lisible par Excel), **QIF** (repris par la plupart des logiciels de comptes), **XHB** (portefeuille HomeBank complet, vérifié par un aller-retour : export puis réimport donnent les mêmes soldes au centime). Choix du **dossier des sauvegardes** (OneDrive, clé USB) pour une copie hors du PC |
 | `feat/installeur` | Installeur Windows (`.exe`), icône, **mises à jour automatiques** via les releases GitHub |
 
 🎉 **Fin du MVP : tu peux arrêter HomeBank.** Publication de la v0.1.0.
@@ -154,7 +161,7 @@ Une branche par bloc :
 
 ## Étape 6 — V1
 
-- Le reste des fonctionnalités **[V1]** de l'inventaire : rapports Tendance et Solde, prévision de trésorerie, multi-devises, filtres favoris, exports, drapeaux, statut « en attente », préférences complètes…
+- Le reste des fonctionnalités **[V1]** de l'inventaire : rapports Tendance et Solde, prévision de trésorerie, multi-devises, filtres favoris, export des rapports, drapeaux, statut « en attente », préférences complètes…
 - **IA, étages 1 et 2** (voir IA_LOCALE.md) : récurrences, anomalies, prévision réaliste, budget suggéré, **catégorisation par embeddings** avec niveau de confiance, fusion de tiers, règles proposées
 - **Banc d'essai IA** sur tes données
 
@@ -174,3 +181,4 @@ Une branche par bloc :
 | Étape 1 | Valider le style visuel de la coquille |
 | Étape 2 | Une copie de ton `.xhb` (elle reste sur ton PC, jamais dans git) et 5 minutes pour comparer les soldes |
 | À chaque fonctionnalité | Tester et valider, pour que je merge |
+| Étape 4 | Un fichier OFX de ta banque dans `private/` : j'en lis **uniquement la structure**, jamais le contenu, comme pour le `.xhb` |
