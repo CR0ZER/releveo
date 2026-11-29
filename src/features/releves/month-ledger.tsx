@@ -124,8 +124,8 @@ export function MonthLedger({
     { value: "unchecked", label: "À pointer", count: counts.unchecked },
   ];
   const columns = showBalance
-    ? "grid-cols-[2.25rem_4.5rem_minmax(0,0.9fr)_minmax(0,1.4fr)_minmax(0,1.15fr)_6.5rem_6.5rem]"
-    : "grid-cols-[2.25rem_4.5rem_minmax(0,0.9fr)_minmax(0,1.4fr)_minmax(0,1.15fr)_6.5rem]";
+    ? "grid-cols-[2.25rem_4.5rem_minmax(0,0.9fr)_minmax(0,1.15fr)_minmax(0,1.4fr)_6.5rem_6.5rem]"
+    : "grid-cols-[2.25rem_4.5rem_minmax(0,0.9fr)_minmax(0,1.15fr)_minmax(0,1.4fr)_6.5rem]";
 
   const order = rows.map((t) => t.id);
   const { selected, active } = selection;
@@ -202,7 +202,7 @@ export function MonthLedger({
             <input
               value={query}
               onChange={(e) => onQuery(e.target.value)}
-              placeholder="Tiers, description, catégorie…"
+              placeholder="Tiers, catégorie, description…"
               className="min-w-0 flex-1 bg-transparent text-[13px] outline-none placeholder:text-muted-foreground"
             />
           </label>
@@ -221,8 +221,8 @@ export function MonthLedger({
           </span>
           <span>Date</span>
           <span>Tiers</span>
-          <span>Description</span>
           <span>Catégorie</span>
+          <span>Description</span>
           <span className="text-right">Montant</span>
           {showBalance && <span className="pr-2 text-right">Solde</span>}
         </div>
@@ -308,6 +308,10 @@ export function MonthLedger({
                           </span>
                         )}
                       </span>
+                      <CategoryCell
+                        t={t}
+                        onCategorize={onCategorize ? (id) => onCategorize(t, id) : undefined}
+                      />
                       <span
                         className={cn(
                           "min-w-0 truncate pr-3",
@@ -324,10 +328,6 @@ export function MonthLedger({
                           <span className="ml-2 text-xs text-muted-foreground">(annulée)</span>
                         )}
                       </span>
-                      <CategoryCell
-                        t={t}
-                        onCategorize={onCategorize ? (id) => onCategorize(t, id) : undefined}
-                      />
                       <Amount
                         cents={t.amount}
                         currency={currency}
