@@ -137,7 +137,7 @@ Dans cet ordre, parce que chaque bloc profite du précédent :
 
 | Branche | Contenu |
 |---|---|
-| `feat/import-bancaire` | Import **OFX/QFX** d'abord (format des banques françaises), puis QIF et CSV avec **mappeur de colonnes** mémorisé par banque. Compte reconnu tout seul (numéro du compte dans le fichier). **Aperçu avant import** : nouvelles lignes, doublons écartés (identifiant de transaction, sinon date + montant + libellé), opérations déjà saisies à la main retrouvées et reliées au lieu d'être dupliquées. **Solde de fin du relevé** conservé et comparé au solde pointé dans le parcours du relevé. Libellé brut de la banque conservé |
+| `feat/import-bancaire` | Import **OFX/QFX** d'abord (format des banques françaises), puis QIF et CSV avec **mappeur de colonnes** mémorisé par banque. Compte reconnu tout seul (numéro du compte dans le fichier). **Aperçu avant import** : nouvelles lignes, doublons écartés (identifiant de transaction, sinon date + montant + libellé), opérations déjà saisies à la main retrouvées et reliées au lieu d'être dupliquées. **Solde de fin du relevé** conservé et comparé au solde pointé dans le parcours du relevé. Libellé brut de la banque conservé. **Reprise d'un historique Microsoft Money** (pour tes parents) par son export QIF : dates à la française ou à l'américaine, ventilations, virements entre comptes. En attente d'un export réel de leur Money |
 | `feat/regles` | Écran des règles d'affectation (celles de HomeBank sont déjà importées) : texte, regex, montant ; « si vide » ou « écraser » ; ordre. Appliquées à l'import et à la demande sur une sélection. **« Créer une règle à partir de cette opération »** au clic droit, avec l'aperçu des opérations concernées |
 | `feat/planifiees` | Page **Échéances** : modèles et opérations récurrentes (déjà importés de HomeBank), « dernier vendredi du mois », report du week-end, insertion au démarrage, retards. À l'import, une ligne qui correspond à une échéance attendue la remplace au lieu de s'y ajouter |
 | `feat/saisie-avancee` | Reste de l'étape 3 : saisie des **ventilations** et des **virements**, **édition multiple** (catégorie, tiers, statut sur toute une sélection), **recherche** dans les opérations |
@@ -182,3 +182,4 @@ Dans cet ordre, parce que chaque bloc profite du précédent :
 | Étape 2 | Une copie de ton `.xhb` (elle reste sur ton PC, jamais dans git) et 5 minutes pour comparer les soldes |
 | À chaque fonctionnalité | Tester et valider, pour que je merge |
 | Étape 4 | Un fichier OFX de ta banque dans `private/` : j'en lis **uniquement la structure**, jamais le contenu, comme pour le `.xhb` |
+| Import Money | Un export QIF du Money de tes parents (Fichier > Exporter, « Loose QIF »), et la version de Money. Même règle : structure seulement |
