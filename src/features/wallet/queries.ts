@@ -6,6 +6,7 @@ import {
   type ImportReport_Serialize as ImportReport,
   type MonthDetail_Serialize as MonthDetail,
   type MonthSummary,
+  type RuleInput_Deserialize as RuleInput,
   type StatementPlanInput,
   type TransactionInput_Deserialize as TransactionInput,
   type TransactionRow_Serialize as TransactionRow,
@@ -192,5 +193,22 @@ export function useImportBankFile() {
     mutationFn: (args: { path: string; plans: StatementPlanInput[]; csv: CsvMapping | null }) =>
       commands.importBankFile(args.path, args.plans, args.csv),
     onSuccess: () => client.invalidateQueries({ queryKey: WALLET }),
+  });
+}
+
+// --- Règles d'affectation ------------------------------------------------------
+
+export function useRules() {
+  return useQuery({ queryKey: [...WALLET, "rules"], queryFn: () => commands.rules() });
+}
+
+/** Opérations concernées par une règle en cours de saisie (`null` : rien à chercher). */
+export function useRulePreview(input: RuleInput | null) {
+  return useQuery({
+    queryKey: [...WALLET, "rule-preview", input],
+    queryFn: () => commands.rulePreview(input as RuleInput),
+    enabled: input !== null,
+    placeholderData: keepPreviousData,
+    retry: false,
   });
 }

@@ -2006,6 +2006,44 @@
       "usage": 1
     }
   ],
+  "rules": [
+    {
+      "amount": 245000,
+      "caseSensitive": false,
+      "category": null,
+      "categoryId": null,
+      "categoryMode": "off",
+      "field": "memo",
+      "id": 1,
+      "isRegex": false,
+      "notes": null,
+      "pattern": "salaire",
+      "payee": "Employeur",
+      "payeeId": 2,
+      "payeeMode": "if_empty",
+      "payment": null,
+      "paymentMode": "off",
+      "valid": true
+    },
+    {
+      "amount": null,
+      "caseSensitive": false,
+      "category": "Alimentation:Courses",
+      "categoryId": 5,
+      "categoryMode": "overwrite",
+      "field": "payee",
+      "id": 2,
+      "isRegex": true,
+      "notes": null,
+      "pattern": "^SUPER",
+      "payee": null,
+      "payeeId": null,
+      "payeeMode": "off",
+      "payment": null,
+      "paymentMode": "off",
+      "valid": true
+    }
+  ],
   "tagsAdmin": [
     {
       "id": 1,

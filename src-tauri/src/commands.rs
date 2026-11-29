@@ -432,6 +432,129 @@ pub fn delete_tag(state: State<'_, AppState>, tag_id: u32) -> CommandResult<()> 
     Ok(())
 }
 
+// --- Règles d'affectation --------------------------------------------------------
+
+/// Règle saisie dans l'écran des règles.
+#[derive(Debug, Clone, serde::Deserialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct RuleInput {
+    pub pattern: String,
+    /// `memo` (libellé) ou `payee` (tiers).
+    pub field: String,
+    pub is_regex: bool,
+    pub case_sensitive: bool,
+    /// Montant exact exigé, en centimes.
+    pub amount: Option<f64>,
+    pub payee_id: Option<u32>,
+    /// `off`, `if_empty` ou `overwrite`.
+    pub payee_mode: String,
+    pub category_id: Option<u32>,
+    pub category_mode: String,
+    pub payment: Option<String>,
+    pub payment_mode: String,
+    pub notes: Option<String>,
+}
+
+impl TryFrom<RuleInput> for releveo_db::RuleEdit {
+    type Error = CommandError;
+    fn try_from(i: RuleInput) -> Result<Self, Self::Error> {
+        let bad = |what: &str| CommandError::new(format!("{what} invalide"));
+        let mode = |m: &str| m.parse().map_err(|_| bad("mode d'affectation"));
+        Ok(releveo_db::RuleEdit {
+            pattern: i.pattern,
+            field: i.field.parse().map_err(|_| bad("champ"))?,
+            is_regex: i.is_regex,
+            case_sensitive: i.case_sensitive,
+            amount: i.amount.map(|a| cents(a, "montant")).transpose()?,
+            payee_id: i.payee_id.map(Id::from),
+            payee_mode: mode(&i.payee_mode)?,
+            category_id: i.category_id.map(Id::from),
+            category_mode: mode(&i.category_mode)?,
+            payment: clean(i.payment)
+                .map(|p| p.parse().map_err(|_| bad("moyen de paiement")))
+                .transpose()?,
+            payment_mode: mode(&i.payment_mode)?,
+            notes: clean(i.notes),
+        })
+    }
+}
+
+/// Les règles, dans leur ordre d'application.
+#[tauri::command]
+#[specta::specta]
+pub fn rules(state: State<'_, AppState>) -> CommandResult<Vec<releveo_db::RuleAdmin>> {
+    Ok(db(&state)?.rules_admin()?)
+}
+
+/// Les opérations qu'une règle concerne, et ce qu'elle y changerait.
+#[tauri::command]
+#[specta::specta]
+pub fn rule_preview(
+    state: State<'_, AppState>,
+    input: RuleInput,
+) -> CommandResult<releveo_db::RulePreview> {
+    let edit = releveo_db::RuleEdit::try_from(input)?;
+    Ok(db(&state)?.rule_preview(&edit)?)
+}
+
+/// Règle proposée à partir d'une opération.
+#[tauri::command]
+#[specta::specta]
+pub fn rule_draft(
+    state: State<'_, AppState>,
+    transaction_id: u32,
+) -> CommandResult<releveo_db::RuleDraft> {
+    Ok(db(&state)?.rule_draft(transaction_id.into())?)
+}
+
+/// Crée une règle (en tête de liste) ou modifie `rule_id` ; avec `apply`,
+/// l'applique aussi aux opérations existantes. Renvoie le nombre
+/// d'opérations modifiées.
+#[tauri::command]
+#[specta::specta]
+pub fn save_rule(
+    state: State<'_, AppState>,
+    rule_id: Option<u32>,
+    input: RuleInput,
+    apply: bool,
+) -> CommandResult<u32> {
+    let edit = releveo_db::RuleEdit::try_from(input)?;
+    Ok(db(&state)?.write(|w| {
+        match rule_id {
+            Some(id) => w.update_rule(id.into(), &edit)?,
+            None => {
+                w.create_rule(&edit)?;
+            }
+        }
+        if apply { w.apply_rule(&edit) } else { Ok(0) }
+    })?)
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn delete_rule(state: State<'_, AppState>, rule_id: u32) -> CommandResult<()> {
+    db(&state)?.write(|w| w.delete_rule(rule_id.into()))?;
+    Ok(())
+}
+
+/// Range les règles dans cet ordre (la première s'applique d'abord).
+#[tauri::command]
+#[specta::specta]
+pub fn reorder_rules(state: State<'_, AppState>, rule_ids: Vec<u32>) -> CommandResult<()> {
+    let ids: Vec<Id> = rule_ids.into_iter().map(Id::from).collect();
+    db(&state)?.write(|w| w.reorder_rules(&ids))?;
+    Ok(())
+}
+
+/// Applique les règles à ces opérations. Renvoie le nombre d'opérations
+/// modifiées.
+#[tauri::command]
+#[specta::specta]
+pub fn apply_rules(state: State<'_, AppState>, transaction_ids: Vec<u32>) -> CommandResult<u32> {
+    let ids: Vec<Id> = transaction_ids.into_iter().map(Id::from).collect();
+    Ok(db(&state)?.write(|w| w.apply_rules_to(&ids))?)
+}
+
 // --- Comptes ---------------------------------------------------------------------
 
 /// Les comptes, avec tout ce qui se modifie.

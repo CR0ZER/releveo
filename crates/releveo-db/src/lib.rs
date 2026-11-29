@@ -9,6 +9,7 @@ mod admin;
 mod backups;
 mod bank_import;
 mod read;
+mod rules;
 mod write;
 
 use std::path::{Path, PathBuf};
@@ -29,6 +30,9 @@ pub use bank_import::{
 pub use read::{
     AVERAGE_MONTHS, AccountSummary, BankCheck, CategoryOption, CategorySpendingRow, MonthDetail,
     MonthStateDto, MonthSummary, PayeeOption, TransactionRow, WalletStats,
+};
+pub use rules::{
+    RULE_PREVIEW_LINES, RuleAdmin, RuleDraft, RuleEdit, RuleMatch, RulePreview, suggest_pattern,
 };
 pub use write::{
     EditTransaction, NewAccount, NewCategory, NewCurrency, NewPayee, NewRule, NewSplit,
@@ -225,6 +229,21 @@ impl Database {
         account: Option<Id>,
     ) -> Result<StatementPreview> {
         bank_import::preview(&self.conn, statement, account)
+    }
+
+    /// Règles d'affectation, dans leur ordre d'application.
+    pub fn rules_admin(&self) -> Result<Vec<RuleAdmin>> {
+        rules::rules_admin(&self.conn)
+    }
+
+    /// Les opérations qu'une règle concerne, et ce qu'elle y changerait.
+    pub fn rule_preview(&self, edit: &RuleEdit) -> Result<RulePreview> {
+        rules::preview_rule(&self.conn, edit)
+    }
+
+    /// Règle proposée à partir d'une opération.
+    pub fn rule_draft(&self, transaction: Id) -> Result<RuleDraft> {
+        rules::rule_draft(&self.conn, transaction)
     }
 
     /// Comptes avec tout ce qui se modifie, pour l'écran de gestion.

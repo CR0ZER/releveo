@@ -62,6 +62,48 @@ export function installApercu() {
       size: 172032,
     },
   ];
+  // Règles : modifiables le temps de la session ; l'aperçu d'une règle est
+  // calculé sur les opérations de « Tous les comptes ».
+  type RuleRow = (typeof data.rules)[number];
+  let rules: RuleRow[] = structuredClone(data.rules) as RuleRow[];
+  type Txn = {
+    id: number;
+    date: string;
+    amount: number;
+    memo: string | null;
+    payee: string | null;
+    category: string | null;
+    accountName: string;
+  };
+  const allTxns = () => {
+    const byId = new Map<number, Txn>();
+    for (const [key, detail] of Object.entries(data.monthDetail)) {
+      if (!key.endsWith("|null")) continue;
+      for (const t of (detail as { transactions: Txn[] }).transactions) byId.set(t.id, t);
+    }
+    return [...byId.values()].sort((a, b) => b.date.localeCompare(a.date));
+  };
+  const ruleFields = (input: Record<string, unknown>) => {
+    const name = (id: unknown) => data.categories.find((c) => c.id === id)?.fullName ?? null;
+    const payeeName = (id: unknown) => payees.find((p) => p.id === id)?.name ?? null;
+    return {
+      pattern: String(input.pattern),
+      field: String(input.field),
+      isRegex: Boolean(input.isRegex),
+      caseSensitive: Boolean(input.caseSensitive),
+      amount: (input.amount as number | null) ?? null,
+      payeeId: (input.payeeId as number | null) ?? null,
+      payee: payeeName(input.payeeId),
+      payeeMode: String(input.payeeMode),
+      categoryId: (input.categoryId as number | null) ?? null,
+      category: name(input.categoryId),
+      categoryMode: String(input.categoryMode),
+      payment: (input.payment as string | null) ?? null,
+      paymentMode: String(input.paymentMode),
+      notes: (input.notes as string | null) || null,
+      valid: true,
+    };
+  };
   const fullName = (c: Cat) => {
     const parent = cats.find((p) => p.id === c.parentId);
     return parent ? `${parent.name}:${c.name}` : c.name;
@@ -125,6 +167,84 @@ export function installApercu() {
     import_homebank: () => data.importReport,
     reset_wallet: () => "(aperçu)",
     categories: () => data.categories,
+    rules: () => rules,
+    rule_preview: (a) => {
+      const r = ruleFields(a?.input as Record<string, unknown>);
+      if (r.isRegex) {
+        try {
+          new RegExp(r.pattern);
+        } catch {
+          throw { message: "expression régulière invalide" };
+        }
+      }
+      const test = (text: string) =>
+        r.isRegex
+          ? new RegExp(r.pattern, r.caseSensitive ? "" : "i").test(text)
+          : r.caseSensitive
+            ? text.includes(r.pattern)
+            : text.toLowerCase().includes(r.pattern.toLowerCase());
+      const lines = allTxns()
+        .filter((t) => test((r.field === "payee" ? t.payee : t.memo) ?? ""))
+        .filter((t) => r.amount === null || t.amount === r.amount)
+        .map((t) => {
+          const pick = (mode: string, value: string | null, current: string | null) =>
+            mode === "overwrite" || (mode === "if_empty" && current === null) ? value : current;
+          const newCategory = pick(r.categoryMode, r.category, t.category);
+          const newPayee = pick(r.payeeMode, r.payee, t.payee);
+          return {
+            id: t.id,
+            date: t.date,
+            accountName: t.accountName,
+            amount: t.amount,
+            label: t.memo ?? "",
+            payee: t.payee,
+            category: t.category,
+            newPayee,
+            newCategory,
+            changes: newCategory !== t.category || newPayee !== t.payee,
+          };
+        })
+        .sort((x, y) => Number(y.changes) - Number(x.changes));
+      return {
+        matched: lines.length,
+        changed: lines.filter((l) => l.changes).length,
+        lines: lines.slice(0, 100),
+      };
+    },
+    rule_draft: (a) => {
+      const t = allTxns().find((x) => x.id === a?.transactionId);
+      const label = t?.memo ?? t?.payee ?? "";
+      const words = label
+        .split(/[\s/*]+/)
+        .filter((w) => w && !/\d/.test(w) && !["CB", "PRLV", "SEPA", "VIR"].includes(w));
+      return {
+        label,
+        pattern: words.slice(0, 2).join(" ") || label,
+        payeeId: payees.find((p) => p.name === t?.payee)?.id ?? null,
+        categoryId: data.categories.find((c) => c.fullName === t?.category)?.id ?? null,
+        payment: null,
+      };
+    },
+    save_rule: (a) => {
+      const fields = ruleFields(a?.input as Record<string, unknown>);
+      if (a?.ruleId != null) {
+        const r = rules.find((x) => x.id === a.ruleId);
+        if (r) Object.assign(r, fields);
+      } else {
+        rules.unshift({ id: nextId++, ...fields } as RuleRow);
+      }
+      return 0;
+    },
+    delete_rule: (a) => {
+      rules = rules.filter((r) => r.id !== a?.ruleId);
+      return null;
+    },
+    reorder_rules: (a) => {
+      const ids = a?.ruleIds as number[];
+      rules = ids.map((id) => rules.find((r) => r.id === id)).filter((r): r is RuleRow => !!r);
+      return null;
+    },
+    apply_rules: (a) => (a?.transactionIds as unknown[] | undefined)?.length ?? 0,
     // Les modifications ne sont pas conservées dans l'aperçu.
     set_status: (a) => (a?.transactionIds as unknown[] | undefined)?.length ?? 0,
     set_category: () => null,

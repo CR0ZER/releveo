@@ -13,6 +13,10 @@ export type SelectionActions = {
   unreconcile?: () => void;
   edit?: () => void;
   remove?: () => void;
+  /** Applique les règles d'affectation aux opérations sélectionnées. */
+  applyRules?: () => void;
+  /** Crée une règle à partir de l'opération sélectionnée. */
+  createRule?: () => void;
   /** Explique pourquoi une action est indisponible (affiché au survol). */
   reconcileBlocked?: string;
   removeBlocked?: string;
@@ -89,6 +93,16 @@ export function SelectionBar({
         {actions.edit && (
           <Button size="sm" variant="outline" onClick={actions.edit} title="Modifier (Entrée)">
             Modifier
+          </Button>
+        )}
+        {actions.applyRules && (
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={actions.applyRules}
+            title="Donner tiers et catégorie d'après les règles"
+          >
+            Appliquer les règles
           </Button>
         )}
         {(actions.remove || actions.removeBlocked) && (

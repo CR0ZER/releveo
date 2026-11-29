@@ -14,6 +14,7 @@ import {
 import { AccountsManager } from "@/features/comptes/accounts-manager";
 import { CategoriesManager } from "@/features/referentiels/categories-manager";
 import { PayeesManager } from "@/features/referentiels/payees-manager";
+import { RulesManager } from "@/features/regles/rules-manager";
 import { TagsManager } from "@/features/referentiels/tags-manager";
 import { BackupsSection } from "@/features/sauvegardes/backups-section";
 import { useResetWallet, useWalletStats } from "@/features/wallet/queries";
@@ -159,6 +160,7 @@ const SECTIONS = [
   { id: "categories", label: "Catégories", render: () => <CategoriesManager /> },
   { id: "tiers", label: "Tiers", render: () => <PayeesManager /> },
   { id: "tags", label: "Tags", render: () => <TagsManager /> },
+  { id: "regles", label: "Règles", render: () => <RulesManager /> },
   { id: "sauvegardes", label: "Sauvegardes", render: () => <BackupsSection /> },
   { id: "a-propos", label: "À propos", render: () => <AboutSection /> },
 ] as const;

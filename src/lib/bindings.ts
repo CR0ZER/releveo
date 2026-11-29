@@ -79,6 +79,26 @@ export const commands = {
 	renameTag: (tagId: number, name: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("rename_tag", { tagId, name }, options),
 	mergeTags: (from: number, into: number, options?: InvokeOptions) => __TAURI_INVOKE<null>("merge_tags", { from, into }, options),
 	deleteTag: (tagId: number, options?: InvokeOptions) => __TAURI_INVOKE<null>("delete_tag", { tagId }, options),
+	/**  Les règles, dans leur ordre d'application. */
+	rules: (options?: InvokeOptions) => __TAURI_INVOKE<RuleAdmin_Serialize[]>("rules", undefined, options),
+	/**  Les opérations qu'une règle concerne, et ce qu'elle y changerait. */
+	rulePreview: (input: RuleInput_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<RulePreview_Serialize>("rule_preview", { input }, options),
+	/**  Règle proposée à partir d'une opération. */
+	ruleDraft: (transactionId: number, options?: InvokeOptions) => __TAURI_INVOKE<RuleDraft_Serialize>("rule_draft", { transactionId }, options),
+	/**
+	 *  Crée une règle (en tête de liste) ou modifie `rule_id` ; avec `apply`,
+	 *  l'applique aussi aux opérations existantes. Renvoie le nombre
+	 *  d'opérations modifiées.
+	 */
+	saveRule: (ruleId: number | null, input: RuleInput_Deserialize, apply: boolean, options?: InvokeOptions) => __TAURI_INVOKE<number>("save_rule", { ruleId, input, apply }, options),
+	deleteRule: (ruleId: number, options?: InvokeOptions) => __TAURI_INVOKE<null>("delete_rule", { ruleId }, options),
+	/**  Range les règles dans cet ordre (la première s'applique d'abord). */
+	reorderRules: (ruleIds: number[], options?: InvokeOptions) => __TAURI_INVOKE<null>("reorder_rules", { ruleIds }, options),
+	/**
+	 *  Applique les règles à ces opérations. Renvoie le nombre d'opérations
+	 *  modifiées.
+	 */
+	applyRules: (transactionIds: number[], options?: InvokeOptions) => __TAURI_INVOKE<number>("apply_rules", { transactionIds }, options),
 	/**  Les comptes, avec tout ce qui se modifie. */
 	accountsAdmin: (options?: InvokeOptions) => __TAURI_INVOKE<AccountAdmin_Serialize[]>("accounts_admin", undefined, options),
 	/**  Crée un compte. Renvoie son identifiant. */
@@ -719,6 +739,181 @@ export type PayeeOption_Serialize = {
 	hidden: boolean,
 	/**  Nombre d'opérations : les tiers les plus utilisés sont proposés d'abord. */
 	usage: number,
+};
+
+/**  Une règle dans l'écran de gestion. */
+export type RuleAdmin = RuleAdmin_Serialize | RuleAdmin_Deserialize;
+
+/**  Une règle dans l'écran de gestion. */
+export type RuleAdmin_Deserialize = {
+	id: number,
+	pattern: string,
+	/**  `memo` (libellé) ou `payee` (tiers). */
+	field: string,
+	isRegex: boolean,
+	caseSensitive: boolean,
+	amount?: number | null,
+	payeeId?: number | null,
+	payee?: string | null,
+	/**  `off`, `if_empty` ou `overwrite`. */
+	payeeMode: string,
+	categoryId?: number | null,
+	/**  « Catégorie » ou « Catégorie:Sous-catégorie ». */
+	category?: string | null,
+	categoryMode: string,
+	payment?: string | null,
+	paymentMode: string,
+	notes?: string | null,
+	/**  Faux si l'expression régulière est invalide : la règle est ignorée. */
+	valid: boolean,
+};
+
+/**  Une règle dans l'écran de gestion. */
+export type RuleAdmin_Serialize = {
+	id: number,
+	pattern: string,
+	/**  `memo` (libellé) ou `payee` (tiers). */
+	field: string,
+	isRegex: boolean,
+	caseSensitive: boolean,
+	amount: number | null,
+	payeeId: number | null,
+	payee: string | null,
+	/**  `off`, `if_empty` ou `overwrite`. */
+	payeeMode: string,
+	categoryId: number | null,
+	/**  « Catégorie » ou « Catégorie:Sous-catégorie ». */
+	category: string | null,
+	categoryMode: string,
+	payment: string | null,
+	paymentMode: string,
+	notes: string | null,
+	/**  Faux si l'expression régulière est invalide : la règle est ignorée. */
+	valid: boolean,
+};
+
+/**  Règle proposée à partir d'une opération. */
+export type RuleDraft = RuleDraft_Serialize | RuleDraft_Deserialize;
+
+/**  Règle proposée à partir d'une opération. */
+export type RuleDraft_Deserialize = {
+	/**  Le texte de l'opération dont on part. */
+	label: string,
+	/**  Les mots qui la reconnaissent (sans dates, montants ni références). */
+	pattern: string,
+	payeeId?: number | null,
+	categoryId?: number | null,
+	payment?: string | null,
+};
+
+/**  Règle proposée à partir d'une opération. */
+export type RuleDraft_Serialize = {
+	/**  Le texte de l'opération dont on part. */
+	label: string,
+	/**  Les mots qui la reconnaissent (sans dates, montants ni références). */
+	pattern: string,
+	payeeId: number | null,
+	categoryId: number | null,
+	payment: string | null,
+};
+
+/**  Règle saisie dans l'écran des règles. */
+export type RuleInput = RuleInput_Serialize | RuleInput_Deserialize;
+
+/**  Règle saisie dans l'écran des règles. */
+export type RuleInput_Deserialize = {
+	pattern: string,
+	/**  `memo` (libellé) ou `payee` (tiers). */
+	field: string,
+	isRegex: boolean,
+	caseSensitive: boolean,
+	/**  Montant exact exigé, en centimes. */
+	amount?: number | null,
+	payeeId?: number | null,
+	/**  `off`, `if_empty` ou `overwrite`. */
+	payeeMode: string,
+	categoryId?: number | null,
+	categoryMode: string,
+	payment?: string | null,
+	paymentMode: string,
+	notes?: string | null,
+};
+
+/**  Règle saisie dans l'écran des règles. */
+export type RuleInput_Serialize = {
+	pattern: string,
+	/**  `memo` (libellé) ou `payee` (tiers). */
+	field: string,
+	isRegex: boolean,
+	caseSensitive: boolean,
+	/**  Montant exact exigé, en centimes. */
+	amount: number | null,
+	payeeId: number | null,
+	/**  `off`, `if_empty` ou `overwrite`. */
+	payeeMode: string,
+	categoryId: number | null,
+	categoryMode: string,
+	payment: string | null,
+	paymentMode: string,
+	notes: string | null,
+};
+
+/**  Une opération concernée par une règle, et ce qu'elle deviendrait. */
+export type RuleMatch = RuleMatch_Serialize | RuleMatch_Deserialize;
+
+/**  Une opération concernée par une règle, et ce qu'elle deviendrait. */
+export type RuleMatch_Deserialize = {
+	id: number,
+	date: string,
+	accountName: string,
+	amount: number,
+	/**  Le libellé de l'opération. */
+	label: string,
+	payee?: string | null,
+	category?: string | null,
+	newPayee?: string | null,
+	newCategory?: string | null,
+	/**  La règle changerait quelque chose. */
+	changes: boolean,
+};
+
+/**  Une opération concernée par une règle, et ce qu'elle deviendrait. */
+export type RuleMatch_Serialize = {
+	id: number,
+	date: string,
+	accountName: string,
+	amount: number,
+	/**  Le libellé de l'opération. */
+	label: string,
+	payee: string | null,
+	category: string | null,
+	newPayee: string | null,
+	newCategory: string | null,
+	/**  La règle changerait quelque chose. */
+	changes: boolean,
+};
+
+/**  Les opérations concernées par une règle. */
+export type RulePreview = RulePreview_Serialize | RulePreview_Deserialize;
+
+/**  Les opérations concernées par une règle. */
+export type RulePreview_Deserialize = {
+	/**  Opérations dont le libellé (ou le tiers) correspond. */
+	matched: number,
+	/**  Celles que la règle modifierait. */
+	changed: number,
+	/**  Les plus récentes d'abord, celles qui changent en premier. */
+	lines: RuleMatch_Deserialize[],
+};
+
+/**  Les opérations concernées par une règle. */
+export type RulePreview_Serialize = {
+	/**  Opérations dont le libellé (ou le tiers) correspond. */
+	matched: number,
+	/**  Celles que la règle modifierait. */
+	changed: number,
+	/**  Les plus récentes d'abord, celles qui changent en premier. */
+	lines: RuleMatch_Serialize[],
 };
 
 /**  Choix de l'utilisateur pour un relevé du fichier. */

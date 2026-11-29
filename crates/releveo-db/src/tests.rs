@@ -1325,3 +1325,208 @@ fn categorie_donnee_par_le_fichier() {
             .unwrap();
     assert_eq!(source, "import");
 }
+
+// --- Règles d'affectation -----------------------------------------------------
+
+fn rule_edit(pattern: &str, category: Option<Id>) -> RuleEdit {
+    use releveo_core::model::{AssignMode, RuleField};
+    RuleEdit {
+        pattern: pattern.into(),
+        field: RuleField::Memo,
+        is_regex: false,
+        case_sensitive: false,
+        amount: None,
+        payee_id: None,
+        payee_mode: AssignMode::Off,
+        category_id: category,
+        category_mode: AssignMode::IfEmpty,
+        payment: None,
+        payment_mode: AssignMode::Off,
+        notes: None,
+    }
+}
+
+/// Trois achats de novembre avec leur libellé de banque ; le deuxième est
+/// déjà catégorisé à la main.
+fn achats(f: &mut Fixture) -> (Id, Id, Id) {
+    let courant = f.courant;
+    let courses = category_named(f, "Alimentation:Courses").id;
+    f.db.write(|w| {
+        let mut t = txn(courant, d(11, 3), -450, Status::None);
+        t.memo = Some("CB BOULANGERIE 03/11".into());
+        t.raw_label = t.memo.clone();
+        let a = w.insert_transaction(&t)?;
+        let mut t = txn(courant, d(11, 5), -380, Status::None);
+        t.memo = Some("Pain et croissants".into());
+        t.raw_label = Some("CB BOULANGERIE 05/11".into());
+        t.category_id = Some(courses);
+        let b = w.insert_transaction(&t)?;
+        let mut t = txn(courant, d(11, 7), -1_250, Status::None);
+        t.memo = Some("CB PHARMACIE".into());
+        let c = w.insert_transaction(&t)?;
+        Ok((a, b, c))
+    })
+    .unwrap()
+}
+
+#[test]
+fn gerer_les_regles() {
+    let mut f = fixture();
+    let logement = category_named(&f, "Logement").id;
+    let courses = category_named(&f, "Alimentation:Courses").id;
+    let edf =
+        f.db.write(|w| w.create_rule(&rule_edit("edf", Some(logement))))
+            .unwrap();
+    let shop =
+        f.db.write(|w| w.create_rule(&rule_edit("shop", Some(courses))))
+            .unwrap();
+    let patterns = |f: &Fixture| -> Vec<String> {
+        f.db.rules_admin()
+            .unwrap()
+            .into_iter()
+            .map(|r| r.pattern)
+            .collect()
+    };
+    assert_eq!(
+        patterns(&f),
+        ["shop", "edf"],
+        "la nouvelle règle passe en tête"
+    );
+    let first = &f.db.rules_admin().unwrap()[0];
+    assert_eq!(first.category.as_deref(), Some("Alimentation:Courses"));
+    assert_eq!(
+        (first.category_mode.as_str(), first.payee_mode.as_str()),
+        ("if_empty", "off")
+    );
+
+    f.db.write(|w| w.reorder_rules(&[edf, shop])).unwrap();
+    assert_eq!(patterns(&f), ["edf", "shop"]);
+    assert!(
+        f.db.write(|w| w.reorder_rules(&[edf])).is_err(),
+        "liste incomplète"
+    );
+
+    let mut edit = rule_edit("^PRLV .*EDF", Some(logement));
+    edit.is_regex = true;
+    f.db.write(|w| w.update_rule(edf, &edit)).unwrap();
+    assert!(f.db.rules_admin().unwrap()[0].is_regex);
+
+    // Saisies refusées.
+    let mut bad = rule_edit("(", Some(logement));
+    bad.is_regex = true;
+    let err = f.db.write(|w| w.create_rule(&bad)).unwrap_err().to_string();
+    assert!(err.starts_with("expression régulière invalide"), "{err}");
+    assert!(
+        f.db.write(|w| w.create_rule(&rule_edit("  ", Some(logement))))
+            .is_err()
+    );
+    assert!(
+        f.db.write(|w| w.create_rule(&rule_edit("x", None)))
+            .is_err(),
+        "une règle qui ne fait rien"
+    );
+
+    f.db.write(|w| w.delete_rule(shop)).unwrap();
+    assert_eq!(patterns(&f), ["^PRLV .*EDF"]);
+}
+
+#[test]
+fn apercu_et_application_d_une_regle() {
+    use releveo_core::model::AssignMode;
+    let mut f = fixture();
+    let (a, b, c) = achats(&mut f);
+    let courses = category_named(&f, "Alimentation:Courses").id;
+    let logement = category_named(&f, "Logement").id;
+
+    // Le libellé de la banque compte, même quand la description a changé.
+    let edit = rule_edit("boulangerie", Some(logement));
+    let p = f.db.rule_preview(&edit).unwrap();
+    assert_eq!(
+        (p.matched, p.changed),
+        (2, 1),
+        "« si vide » : la catégorie choisie reste"
+    );
+    assert_eq!(p.lines[0].id, a, "celles qui changent d'abord");
+    assert_eq!(p.lines[0].new_category.as_deref(), Some("Logement"));
+    assert!(!p.lines[1].changes);
+    assert_eq!(p.lines[1].category.as_deref(), Some("Alimentation:Courses"));
+
+    let mut overwrite = edit.clone();
+    overwrite.category_mode = AssignMode::Overwrite;
+    assert_eq!(f.db.rule_preview(&overwrite).unwrap().changed, 2);
+
+    assert_eq!(f.db.write(|w| w.apply_rule(&edit)).unwrap(), 1);
+    let category_of = |f: &Fixture, id: Id| -> (Option<Id>, Option<String>) {
+        f.db.conn
+            .query_row(
+                "SELECT category_id, category_source FROM transactions WHERE id = ?1",
+                [id],
+                |r| Ok((r.get(0)?, r.get(1)?)),
+            )
+            .unwrap()
+    };
+    assert_eq!(category_of(&f, a), (Some(logement), Some("rule".into())));
+    assert_eq!(category_of(&f, b).0, Some(courses));
+    assert_eq!(category_of(&f, c).0, None);
+    assert_eq!(f.db.write(|w| w.apply_rule(&edit)).unwrap(), 0, "déjà fait");
+}
+
+#[test]
+fn appliquer_les_regles_a_une_selection() {
+    use releveo_core::model::AssignMode;
+    let mut f = fixture();
+    let (a, _, c) = achats(&mut f);
+    let courses = category_named(&f, "Alimentation:Courses").id;
+    let logement = category_named(&f, "Logement").id;
+    // Ordre : « CB » (générale) en dernier, « pharmacie » (précise) en tête.
+    f.db.write(|w| w.create_rule(&rule_edit("CB", Some(courses))))
+        .unwrap();
+    let mut pharmacie = rule_edit("pharmacie", Some(logement));
+    pharmacie.payment = Some(Payment::DebitCard);
+    pharmacie.payment_mode = AssignMode::Overwrite;
+    f.db.write(|w| w.create_rule(&pharmacie)).unwrap();
+
+    // La ventilation du 4 novembre (tiers « Supermarché ») ne change pas de catégorie.
+    let split: Id =
+        f.db.conn
+            .query_row("SELECT transaction_id FROM splits LIMIT 1", [], |r| {
+                r.get(0)
+            })
+            .unwrap();
+    let changed = f.db.write(|w| w.apply_rules_to(&[a, c, split])).unwrap();
+    assert_eq!(changed, 2);
+    let row = |id: Id| -> (Option<Id>, String) {
+        f.db.conn
+            .query_row(
+                "SELECT category_id, payment FROM transactions WHERE id = ?1",
+                [id],
+                |r| Ok((r.get(0)?, r.get(1)?)),
+            )
+            .unwrap()
+    };
+    assert_eq!(row(a).0, Some(courses));
+    assert_eq!(
+        row(c),
+        (Some(logement), "debit_card".into()),
+        "1re règle seule"
+    );
+    assert_eq!(row(split).0, None);
+}
+
+#[test]
+fn regle_proposee_depuis_une_operation() {
+    let mut f = fixture();
+    let (_, b, c) = achats(&mut f);
+    let draft = f.db.rule_draft(b).unwrap();
+    assert_eq!(
+        draft.label, "CB BOULANGERIE 05/11",
+        "libellé de la banque d'abord"
+    );
+    assert_eq!(draft.pattern, "BOULANGERIE");
+    assert_eq!(
+        draft.category_id,
+        Some(category_named(&f, "Alimentation:Courses").id)
+    );
+    assert_eq!(f.db.rule_draft(c).unwrap().pattern, "PHARMACIE");
+    assert!(f.db.rule_draft(9_999).is_err());
+}
