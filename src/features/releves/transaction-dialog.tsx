@@ -318,10 +318,11 @@ export function TransactionDialog({
 
           <div className="grid grid-cols-[1fr_9rem] gap-3">
             <div className="flex flex-col gap-1.5">
-              <Label htmlFor={`${ids}-memo`}>Mémo</Label>
+              <Label htmlFor={`${ids}-memo`}>Description</Label>
               <Input
                 id={`${ids}-memo`}
                 autoComplete="off"
+                placeholder="Ce que c'est : un livre, un resto entre amis…"
                 value={form.memo}
                 onChange={(e) => set("memo", e.target.value)}
               />

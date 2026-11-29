@@ -1,4 +1,4 @@
-import { Check, Plus } from "lucide-react";
+import { Check, FileDown, Plus } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { Amount } from "@/components/money/amount";
 import { Button } from "@/components/ui/button";
@@ -17,6 +17,9 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { HomebankImport } from "@/features/import/homebank-import";
+import { BankCheckLine } from "@/features/import-bancaire/bank-check";
+import { BankImportDialog } from "@/features/import-bancaire/bank-import-dialog";
+import { chooseBankFile, useBankImportRequests } from "@/features/import-bancaire/request";
 import { ImportReportView } from "@/features/import/import-report";
 import { CategoryBreakdown } from "@/features/releves/category-breakdown";
 import {
@@ -164,6 +167,7 @@ function MonthsView() {
   const [query, setQuery] = useState("");
   const [notice, setNotice] = useState<string | null>(null);
   const [entry, setEntry] = useState<TransactionDialogMode | null>(null);
+  const [importPath, setImportPath] = useState<string | null>(null);
   const [confirm, setConfirm] = useState<Confirm | null>(null);
 
   const setStatus = useSetStatus();
@@ -196,6 +200,12 @@ function MonthsView() {
     selection.clear();
   };
 
+  const startImport = async () => {
+    const path = await chooseBankFile();
+    if (path) setImportPath(path);
+  };
+  useBankImportRequests(() => void startImport());
+
   const startEntry = () => {
     const target = accountId ?? open[0]?.id;
     if (target === undefined) return;
@@ -218,9 +228,13 @@ function MonthsView() {
       const typing =
         target?.closest("input, textarea, select, [contenteditable='true'], [role='dialog']") !==
         null;
-      if (e.key.toLowerCase() === "n" && !e.ctrlKey && !e.metaKey && !e.altKey && !typing) {
+      if (e.ctrlKey || e.metaKey || e.altKey || typing) return;
+      if (e.key.toLowerCase() === "n") {
         e.preventDefault();
         startEntry();
+      } else if (e.key.toLowerCase() === "i") {
+        e.preventDefault();
+        void startImport();
       }
     };
     window.addEventListener("keydown", onKey);
@@ -421,10 +435,21 @@ function MonthsView() {
                 Saisis ta première opération, ou choisis un autre compte.
               </p>
             </div>
-            <Button size="sm" onClick={startEntry} title="Ajouter une opération (N)">
-              <Plus />
-              Ajouter une opération
-            </Button>
+            <div className="flex flex-wrap gap-2">
+              <Button size="sm" onClick={() => void startImport()} title="Importer un relevé (I)">
+                <FileDown />
+                Importer un relevé
+              </Button>
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={startEntry}
+                title="Ajouter une opération (N)"
+              >
+                <Plus />
+                Ajouter une opération
+              </Button>
+            </div>
           </div>
         ) : (
           <header className="flex flex-wrap items-start justify-between gap-6">
@@ -461,36 +486,48 @@ function MonthsView() {
                 </span>
               </p>
             </div>
-            {toCategorize > 0 ? (
+            <div className="flex flex-wrap items-center gap-2">
               <Button
                 size="lg"
-                onClick={() => showLedger("uncategorized")}
-                className="h-10 rounded-lg px-5"
+                variant="outline"
+                onClick={() => void startImport()}
+                title="Importer un relevé bancaire (I)"
+                className="h-10 rounded-lg px-4"
               >
-                Catégoriser {toCategorize} opération{toCategorize > 1 ? "s" : ""}
+                <FileDown />
+                Importer un relevé
               </Button>
-            ) : toCheck > 0 ? (
-              <Button
-                size="lg"
-                onClick={() => showLedger("unchecked")}
-                className="h-10 rounded-lg px-5"
-              >
-                Pointer {toCheck} opération{toCheck > 1 ? "s" : ""}
-              </Button>
-            ) : pointed.length > 0 && accountId !== null ? (
-              <Button size="lg" onClick={reconcilePointed} className="h-10 rounded-lg px-5">
-                Rapprocher {plural(pointed.length, "opération pointée", "opérations pointées")}
-              </Button>
-            ) : reconciled ? (
-              <p className="flex h-10 items-center gap-2 text-[15px] font-medium text-income">
-                <Check className="size-4" strokeWidth={2.5} aria-hidden="true" />
-                Mois rapproché
-              </p>
-            ) : accountId === null ? (
-              <p className="flex h-10 items-center text-sm text-muted-foreground">
-                Choisis un compte pour le rapprocher
-              </p>
-            ) : null}
+              {toCategorize > 0 ? (
+                <Button
+                  size="lg"
+                  onClick={() => showLedger("uncategorized")}
+                  className="h-10 rounded-lg px-5"
+                >
+                  Catégoriser {toCategorize} opération{toCategorize > 1 ? "s" : ""}
+                </Button>
+              ) : toCheck > 0 ? (
+                <Button
+                  size="lg"
+                  onClick={() => showLedger("unchecked")}
+                  className="h-10 rounded-lg px-5"
+                >
+                  Pointer {toCheck} opération{toCheck > 1 ? "s" : ""}
+                </Button>
+              ) : pointed.length > 0 && accountId !== null ? (
+                <Button size="lg" onClick={reconcilePointed} className="h-10 rounded-lg px-5">
+                  Rapprocher {plural(pointed.length, "opération pointée", "opérations pointées")}
+                </Button>
+              ) : reconciled ? (
+                <p className="flex h-10 items-center gap-2 text-[15px] font-medium text-income">
+                  <Check className="size-4" strokeWidth={2.5} aria-hidden="true" />
+                  Mois rapproché
+                </p>
+              ) : accountId === null ? (
+                <p className="flex h-10 items-center text-sm text-muted-foreground">
+                  Choisis un compte pour le rapprocher
+                </p>
+              ) : null}
+            </div>
           </header>
         )}
 
@@ -504,6 +541,9 @@ function MonthsView() {
           </p>
         )}
         {d && <StatementSteps steps={steps} />}
+        {d?.bankCheck && accountId !== null && (
+          <BankCheckLine check={d.bankCheck} currency={currency} />
+        )}
         <AccountsStrip
           accounts={open}
           selected={accountId}
@@ -568,6 +608,31 @@ function MonthsView() {
         )}
       </div>
 
+      {importPath && (
+        <BankImportDialog
+          path={importPath}
+          onClose={() => setImportPath(null)}
+          onImported={(outcomes) => {
+            setImportPath(null);
+            const last = outcomes.at(-1);
+            if (last) {
+              setChosenAccount(last.accountId);
+              setChosenMonth(last.months.at(-1) ?? null);
+            }
+            reset();
+            const created = outcomes.reduce((n, o) => n + o.created, 0);
+            const linked = outcomes.reduce((n, o) => n + o.linked, 0);
+            setNotice(
+              [
+                `${created} opération${created > 1 ? "s" : ""} importée${created > 1 ? "s" : ""}`,
+                linked > 0 && `${linked} reliée${linked > 1 ? "s" : ""} à tes saisies`,
+              ]
+                .filter(Boolean)
+                .join(", ") + (created > 0 ? ". Les nouvelles sont à pointer." : "."),
+            );
+          }}
+        />
+      )}
       {entry && (
         <TransactionDialog
           key={entry.kind === "edit" ? `edit-${entry.row.id}` : "create"}

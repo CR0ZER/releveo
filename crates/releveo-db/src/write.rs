@@ -490,7 +490,7 @@ impl Writer<'_> {
 
     /// Met à jour le relevé d'un compte pour un mois : rapproché si toutes ses
     /// opérations actives sont rapprochées.
-    fn refresh_statement(&self, account_id: Id, month: YearMonth) -> Result<()> {
+    pub(crate) fn refresh_statement(&self, account_id: Id, month: YearMonth) -> Result<()> {
         let (active, open): (i64, i64) = self.tx.query_row(
             "SELECT COUNT(*), COALESCE(SUM(status <> 'reconciled'), 0) FROM transactions
              WHERE account_id = ?1 AND date BETWEEN ?2 AND ?3

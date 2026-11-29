@@ -100,6 +100,16 @@ export const commands = {
 	restoreBackup: (fileName: string, options?: InvokeOptions) => __TAURI_INVOKE<string>("restore_backup", { fileName }, options),
 	/**  Ouvre le dossier des sauvegardes dans l'Explorateur. */
 	openBackupsFolder: (options?: InvokeOptions) => __TAURI_INVOKE<null>("open_backups_folder", undefined, options),
+	/**
+	 *  Prépare l'import d'un relevé. `accounts[i]` force le compte du relevé `i`
+	 *  (sinon, compte reconnu ou proposé).
+	 */
+	bankImportPreview: (path: string, accounts: (number | null)[], options?: InvokeOptions) => __TAURI_INVOKE<BankImportPreview_Serialize>("bank_import_preview", { path, accounts }, options),
+	/**
+	 *  Importe les relevés choisis, en une seule fois : si l'un échoue, rien
+	 *  n'est écrit.
+	 */
+	importBankFile: (path: string, plans: StatementPlanInput[], options?: InvokeOptions) => __TAURI_INVOKE<ImportOutcome[]>("import_bank_file", { path, plans }, options),
 };
 
 /* Types */
@@ -284,6 +294,31 @@ export type BackupsOverview = {
 	items: BackupInfo[],
 };
 
+/**  Le solde de la banque face au solde pointé de Releveo, à la même date. */
+export type BankCheck = {
+	date: string,
+	bankBalance: number,
+	/**  Solde initial + opérations pointées ou rapprochées jusqu'à cette date. */
+	pointedBalance: number,
+};
+
+/**  Aperçu d'un fichier de relevé : un aperçu par compte qu'il contient. */
+export type BankImportPreview = BankImportPreview_Serialize | BankImportPreview_Deserialize;
+
+/**  Aperçu d'un fichier de relevé : un aperçu par compte qu'il contient. */
+export type BankImportPreview_Deserialize = {
+	fileName: string,
+	format: string,
+	statements: StatementPreview_Deserialize[],
+};
+
+/**  Aperçu d'un fichier de relevé : un aperçu par compte qu'il contient. */
+export type BankImportPreview_Serialize = {
+	fileName: string,
+	format: string,
+	statements: StatementPreview_Serialize[],
+};
+
 /**  Une catégorie dans l'écran de gestion. */
 export type CategoryAdmin = CategoryAdmin_Serialize | CategoryAdmin_Deserialize;
 
@@ -368,6 +403,86 @@ export type CommandError = {
 	message: string,
 };
 
+/**  L'opération existante à laquelle une ligne correspond. */
+export type ExistingOp = ExistingOp_Serialize | ExistingOp_Deserialize;
+
+/**  L'opération existante à laquelle une ligne correspond. */
+export type ExistingOp_Deserialize = {
+	id: number,
+	date: string,
+	payee?: string | null,
+	memo?: string | null,
+	category?: string | null,
+	status: string,
+};
+
+/**  L'opération existante à laquelle une ligne correspond. */
+export type ExistingOp_Serialize = {
+	id: number,
+	date: string,
+	payee: string | null,
+	memo: string | null,
+	category: string | null,
+	status: string,
+};
+
+/**  D'où vient le tiers ou la catégorie proposés. */
+export type GuessSource = 
+/**  Une règle d'affectation. */
+"rule" | 
+/**  Une opération passée au libellé semblable. */
+"history" | 
+/**  Le nom d'un tiers trouvé dans le libellé. */
+"payee";
+
+/**  Une ligne du relevé dans l'aperçu. */
+export type ImportLine = ImportLine_Serialize | ImportLine_Deserialize;
+
+/**  Une ligne du relevé dans l'aperçu. */
+export type ImportLine_Deserialize = {
+	index: number,
+	date: string,
+	amount: number,
+	label: string,
+	payment: string,
+	action: LineAction,
+	existing?: ExistingOp_Deserialize | null,
+	payeeId?: number | null,
+	payee?: string | null,
+	categoryId?: number | null,
+	/**  « Catégorie » ou « Catégorie:Sous-catégorie ». */
+	category?: string | null,
+	guess?: GuessSource | null,
+};
+
+/**  Une ligne du relevé dans l'aperçu. */
+export type ImportLine_Serialize = {
+	index: number,
+	date: string,
+	amount: number,
+	label: string,
+	payment: string,
+	action: LineAction,
+	existing: ExistingOp_Serialize | null,
+	payeeId: number | null,
+	payee: string | null,
+	categoryId: number | null,
+	/**  « Catégorie » ou « Catégorie:Sous-catégorie ». */
+	category: string | null,
+	guess: GuessSource | null,
+};
+
+/**  Résultat d'un import. */
+export type ImportOutcome = {
+	accountId: number,
+	created: number,
+	linked: number,
+	duplicates: number,
+	skipped: number,
+	/**  Mois touchés (`AAAA-MM`), du plus ancien au plus récent. */
+	months: string[],
+};
+
 /**  Résultat d'un import réussi. */
 export type ImportReport = ImportReport_Serialize | ImportReport_Deserialize;
 
@@ -391,6 +506,15 @@ export type ImportReport_Serialize = {
 	anomalies: Anomaly[],
 };
 
+/**  Ce que l'import fera d'une ligne. */
+export type LineAction = 
+/**  Nouvelle opération. */
+"new" | 
+/**  Correspond à une opération déjà saisie : on la relie. */
+"matched" | 
+/**  Déjà importée : ignorée. */
+"duplicate";
+
 /**  Le détail d'un mois. */
 export type MonthDetail = MonthDetail_Serialize | MonthDetail_Deserialize;
 
@@ -401,6 +525,11 @@ export type MonthDetail_Deserialize = {
 	categories: CategorySpendingRow_Deserialize[],
 	toCategorize: number,
 	toCheck: number,
+	/**
+	 *  Solde donné par la banque pour ce mois (relevé importé), comparé au
+	 *  solde pointé à la même date. Seulement pour un compte.
+	 */
+	bankCheck?: BankCheck | null,
 };
 
 /**  Le détail d'un mois. */
@@ -410,6 +539,11 @@ export type MonthDetail_Serialize = {
 	categories: CategorySpendingRow_Serialize[],
 	toCategorize: number,
 	toCheck: number,
+	/**
+	 *  Solde donné par la banque pour ce mois (relevé importé), comparé au
+	 *  solde pointé à la même date. Seulement pour un compte.
+	 */
+	bankCheck: BankCheck | null,
 };
 
 export type MonthStateDto = "reconciled" | "in_progress" | "empty";
@@ -467,6 +601,60 @@ export type PayeeOption_Serialize = {
 	hidden: boolean,
 	/**  Nombre d'opérations : les tiers les plus utilisés sont proposés d'abord. */
 	usage: number,
+};
+
+/**  Choix de l'utilisateur pour un relevé du fichier. */
+export type StatementPlanInput = {
+	/**  Position du relevé dans le fichier. */
+	statement: number,
+	accountId: number,
+	/**  Associer ce compte bancaire au compte choisi. */
+	remember: boolean,
+	skip: number[],
+	forceNew: number[],
+};
+
+/**  Aperçu d'un relevé. */
+export type StatementPreview = StatementPreview_Serialize | StatementPreview_Deserialize;
+
+/**  Aperçu d'un relevé. */
+export type StatementPreview_Deserialize = {
+	/**  Fin du numéro de compte (« 1234 »). */
+	accountHint: string,
+	kind?: string | null,
+	currency?: string | null,
+	start?: string | null,
+	end?: string | null,
+	closingBalance?: number | null,
+	closingOn?: string | null,
+	/**  Compte Releveo choisi ou reconnu ; `None` : à choisir. */
+	accountId?: number | null,
+	/**  Le compte a été reconnu (déjà associé à ce compte bancaire). */
+	accountKnown: boolean,
+	lines: ImportLine_Deserialize[],
+	newCount: number,
+	matchedCount: number,
+	duplicateCount: number,
+};
+
+/**  Aperçu d'un relevé. */
+export type StatementPreview_Serialize = {
+	/**  Fin du numéro de compte (« 1234 »). */
+	accountHint: string,
+	kind: string | null,
+	currency: string | null,
+	start: string | null,
+	end: string | null,
+	closingBalance: number | null,
+	closingOn: string | null,
+	/**  Compte Releveo choisi ou reconnu ; `None` : à choisir. */
+	accountId: number | null,
+	/**  Le compte a été reconnu (déjà associé à ce compte bancaire). */
+	accountKnown: boolean,
+	lines: ImportLine_Serialize[],
+	newCount: number,
+	matchedCount: number,
+	duplicateCount: number,
 };
 
 /**  Un tag dans l'écran de gestion. */

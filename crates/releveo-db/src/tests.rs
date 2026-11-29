@@ -158,7 +158,7 @@ fn les_migrations_sont_valides() {
 #[test]
 fn base_en_memoire_a_jour() {
     let db = Database::open_in_memory().unwrap();
-    assert_eq!(db.schema_version().unwrap(), 2);
+    assert_eq!(db.schema_version().unwrap(), 3);
     assert!(db.created_at().unwrap().ends_with('Z'));
     assert!(db.is_empty().unwrap());
 }
@@ -176,7 +176,7 @@ fn cree_le_fichier_et_ses_dossiers_puis_le_rouvre() {
     assert!(path.exists());
 
     let db = Database::open(&path).unwrap();
-    assert_eq!(db.schema_version().unwrap(), 2);
+    assert_eq!(db.schema_version().unwrap(), 3);
     assert_eq!(db.created_at().unwrap(), created_at);
 }
 
@@ -934,4 +934,287 @@ fn restaurer_dans_une_base_sur_disque() {
         .map(|a| a.name)
         .collect();
     assert_eq!(names, ["Courant", "Livret"]);
+}
+
+// --- Import de relevés bancaires ----------------------------------------------
+
+fn bank_line(day: u32, cents: i64, label: &str, bank_ref: &str) -> releveo_core::bank::BankLine {
+    releveo_core::bank::BankLine {
+        bank_ref: Some(bank_ref.into()),
+        date: d(11, day),
+        amount: Money::from_cents(cents),
+        label: label.into(),
+        memo: None,
+        number: None,
+        payment: Payment::DebitCard,
+    }
+}
+
+fn bank_statement(lines: Vec<releveo_core::bank::BankLine>) -> releveo_core::bank::BankStatement {
+    releveo_core::bank::BankStatement {
+        account_ref: "ofx:1:2:000123".into(),
+        account_hint: "0123".into(),
+        kind: Some(AccountKind::Checking),
+        currency: Some("EUR".into()),
+        start: Some(d(11, 1)),
+        end: Some(d(11, 30)),
+        closing: Some((Money::from_cents(123_456), d(11, 30))),
+        lines,
+    }
+}
+
+/// Salaire et courses déjà saisis, une ligne en face d'une opération annulée,
+/// deux nouvelles, et un doublon dans le fichier.
+fn novembre() -> releveo_core::bank::BankStatement {
+    bank_statement(vec![
+        bank_line(1, 245_000, "VIR SALAIRE", "R1"),
+        bank_line(5, -10_000, "CB SUPERMARCHE 04/11", "R2"),
+        bank_line(7, -999, "CB BOULANGERIE 07/11", "R3"),
+        bank_line(8, -2_500, "CB SUPERMARCHE 07/11", "R4"),
+        bank_line(9, -4_200, "PRLV SEPA EDF", "R5"),
+        bank_line(9, -4_200, "PRLV SEPA EDF", "R5"),
+    ])
+}
+
+fn add_rule(f: &mut Fixture, pattern: &str, category: &str) {
+    use releveo_core::model::{AssignMode, RuleField};
+    let category_id = category_named(f, category).id;
+    f.db.write(|w| {
+        w.insert_rule(&NewRule {
+            position: 1,
+            pattern: pattern.into(),
+            field: RuleField::Memo,
+            is_regex: false,
+            case_sensitive: false,
+            amount: None,
+            payee_id: None,
+            payee_mode: AssignMode::Off,
+            category_id: Some(category_id),
+            category_mode: AssignMode::Overwrite,
+            payment: None,
+            payment_mode: AssignMode::Off,
+            notes: None,
+            external_id: None,
+            tag_ids: Vec::new(),
+        })
+    })
+    .unwrap();
+}
+
+#[test]
+fn apercu_d_un_releve() {
+    let mut f = fixture();
+    add_rule(&mut f, "edf", "Logement");
+    let p =
+        f.db.bank_import_preview(&novembre(), Some(f.courant))
+            .unwrap();
+    let actions: Vec<LineAction> = p.lines.iter().map(|l| l.action).collect();
+    assert_eq!(
+        actions,
+        [
+            LineAction::Matched,
+            LineAction::Matched,
+            LineAction::New,
+            LineAction::New,
+            LineAction::New,
+            LineAction::Duplicate,
+        ]
+    );
+    assert_eq!((p.new_count, p.matched_count, p.duplicate_count), (3, 2, 1));
+    assert!(!p.account_known);
+
+    // Les courses saisies le 4 sont retrouvées le 5 (ventilées, avec leur tiers).
+    let courses = p.lines[1].existing.as_ref().unwrap();
+    assert_eq!(courses.date, "2026-11-04");
+    assert_eq!(courses.payee.as_deref(), Some("Supermarché"));
+    // L'opération annulée du 6 n'est pas une correspondance.
+    assert!(p.lines[2].existing.is_none());
+
+    // Tiers reconnu dans le libellé ; catégorie donnée par la règle.
+    assert_eq!(p.lines[3].payee.as_deref(), Some("Supermarché"));
+    assert_eq!(p.lines[3].guess, Some(GuessSource::Payee));
+    assert_eq!(p.lines[4].category.as_deref(), Some("Logement"));
+    assert_eq!(p.lines[4].guess, Some(GuessSource::Rule));
+    assert_eq!(p.lines[2].guess, None);
+    assert_eq!(p.closing_balance, Some(123_456));
+}
+
+#[test]
+fn importer_un_releve_puis_le_reimporter() {
+    let mut f = fixture();
+    add_rule(&mut f, "edf", "Logement");
+    let st = novembre();
+    let plan = ImportPlan {
+        account_id: f.courant,
+        remember: true,
+        ..ImportPlan::default()
+    };
+    let out = f.db.write(|w| w.import_bank_statement(&st, &plan)).unwrap();
+    assert_eq!(
+        (out.created, out.linked, out.duplicates, out.skipped),
+        (3, 2, 1, 0)
+    );
+    assert_eq!(out.months, ["2026-11"]);
+
+    let rows = nov_rows(&f);
+    let edf = rows.iter().find(|r| r.amount == -4_200).unwrap();
+    assert_eq!(edf.status, "none", "à pointer");
+    assert_eq!(edf.category.as_deref(), Some("Logement"));
+    assert_eq!(edf.memo.as_deref(), Some("PRLV SEPA EDF"));
+    let (source, raw): (String, String) =
+        f.db.conn
+            .query_row(
+                "SELECT category_source, raw_label FROM transactions WHERE bank_ref = 'R5'",
+                [],
+                |r| Ok((r.get(0)?, r.get(1)?)),
+            )
+            .unwrap();
+    assert_eq!((source.as_str(), raw.as_str()), ("rule", "PRLV SEPA EDF"));
+
+    // Le salaire saisi reste tel quel, relié à la ligne de la banque.
+    let (status, bank_ref): (String, String) =
+        f.db.conn
+            .query_row(
+                "SELECT status, bank_ref FROM transactions WHERE amount = 245000",
+                [],
+                |r| Ok((r.get(0)?, r.get(1)?)),
+            )
+            .unwrap();
+    assert_eq!((status.as_str(), bank_ref.as_str()), ("reconciled", "R1"));
+
+    // Solde de la banque gardé pour le mois de sa date.
+    let (balance, on): (i64, String) =
+        f.db.conn
+            .query_row(
+                "SELECT closing_balance, closing_on FROM statements
+             WHERE account_id = ?1 AND month = '2026-11'",
+                [f.courant],
+                |r| Ok((r.get(0)?, r.get(1)?)),
+            )
+            .unwrap();
+    assert_eq!((balance, on.as_str()), (123_456, "2026-11-30"));
+    let check =
+        f.db.month_detail(ym(11), Some(f.courant))
+            .unwrap()
+            .bank_check
+            .unwrap();
+    assert_eq!(check.bank_balance, 123_456);
+    // 1 000 € initiaux, -90 € (octobre), +2 450 € et -780 € pointés.
+    assert_eq!(check.pointed_balance, 258_000);
+    assert!(
+        f.db.month_detail(ym(11), None)
+            .unwrap()
+            .bank_check
+            .is_none(),
+        "pas pour tous les comptes"
+    );
+
+    // Réimporter le même fichier : le compte est reconnu, tout est en double.
+    let again = f.db.bank_import_preview(&st, None).unwrap();
+    assert_eq!(again.account_id, Some(f.courant));
+    assert!(again.account_known);
+    assert_eq!(again.duplicate_count, 6);
+    let out = f.db.write(|w| w.import_bank_statement(&st, &plan)).unwrap();
+    assert_eq!((out.created, out.linked), (0, 0));
+
+    // La banque a changé ses identifiants : même date, montant et libellé.
+    let renamed = bank_statement(vec![bank_line(
+        8,
+        -2_500,
+        "CB SUPERMARCHE 07/11",
+        "NOUVEAU",
+    )]);
+    let p = f.db.bank_import_preview(&renamed, None).unwrap();
+    assert_eq!(p.lines[0].action, LineAction::Duplicate);
+}
+
+#[test]
+fn choix_de_l_utilisateur_et_historique() {
+    let mut f = fixture();
+    let st = novembre();
+    let plan = ImportPlan {
+        account_id: f.courant,
+        remember: false,
+        skip: vec![2],
+        force_new: vec![1],
+    };
+    let out = f.db.write(|w| w.import_bank_statement(&st, &plan)).unwrap();
+    assert_eq!((out.created, out.linked, out.skipped), (3, 1, 1));
+    assert!(
+        !f.db.bank_import_preview(&st, None).unwrap().account_known,
+        "compte non mémorisé"
+    );
+
+    // Une catégorie donnée à la main sert pour les prochains libellés semblables.
+    let id: Id =
+        f.db.conn
+            .query_row(
+                "SELECT id FROM transactions WHERE bank_ref = 'R4'",
+                [],
+                |r| r.get(0),
+            )
+            .unwrap();
+    let courses = category_named(&f, "Alimentation:Courses").id;
+    f.db.write(|w| w.set_category(id, Some(courses))).unwrap();
+    let later = bank_statement(vec![bank_line(21, -1_234, "CB SUPERMARCHE 20/11", "R9")]);
+    let p = f.db.bank_import_preview(&later, Some(f.courant)).unwrap();
+    assert_eq!(p.lines[0].guess, Some(GuessSource::History));
+    assert_eq!(p.lines[0].category.as_deref(), Some("Alimentation:Courses"));
+}
+
+#[test]
+fn import_refuse_compte_cloture_ou_autre_devise() {
+    let mut f = fixture();
+    let before = nov_rows(&f).len();
+    let st = novembre();
+    let plan = |account_id| ImportPlan {
+        account_id,
+        ..ImportPlan::default()
+    };
+    let livret = f.livret;
+    f.db.write(|w| w.set_account_closed(livret, true)).unwrap();
+    assert!(
+        f.db.write(|w| w.import_bank_statement(&st, &plan(livret)))
+            .is_err()
+    );
+
+    let mut usd = novembre();
+    usd.currency = Some("USD".into());
+    let courant = f.courant;
+    assert!(
+        f.db.write(|w| w.import_bank_statement(&usd, &plan(courant)))
+            .is_err()
+    );
+    assert_eq!(nov_rows(&f).len(), before, "rien n'a été importé");
+}
+
+#[test]
+fn compte_reconnu_par_son_numero() {
+    let mut f = fixture();
+    let livret = f.livret;
+    f.db.write(|w| {
+        w.tx.execute(
+            "UPDATE accounts SET number = 'FR76 0000 000123' WHERE id = ?1",
+            [livret],
+        )?;
+        Ok(())
+    })
+    .unwrap();
+    let p = f.db.bank_import_preview(&novembre(), None).unwrap();
+    assert_eq!(p.account_id, Some(livret));
+    assert!(!p.account_known, "proposé, pas encore associé");
+}
+
+#[test]
+fn une_operation_rapprochee_ne_correspond_qu_au_meme_jour() {
+    let f = fixture();
+    // Le salaire du 1er novembre est rapproché : une ligne du 3 au même
+    // montant est une autre opération.
+    let st = bank_statement(vec![bank_line(3, 245_000, "VIR SALAIRE", "S1")]);
+    let p = f.db.bank_import_preview(&st, Some(f.courant)).unwrap();
+    assert_eq!(p.lines[0].action, LineAction::New);
+    // Le même jour, c'est bien elle.
+    let st = bank_statement(vec![bank_line(1, 245_000, "VIR SALAIRE", "S1")]);
+    let p = f.db.bank_import_preview(&st, Some(f.courant)).unwrap();
+    assert_eq!(p.lines[0].action, LineAction::Matched);
 }

@@ -49,7 +49,7 @@ function CategoryCell({
   }
   const content = !t.category ? (
     needsCategory(t) ? (
-      <span className="w-fit rounded-md border border-dashed border-expense/50 px-2 py-0.5 text-[12.5px] font-medium text-expense">
+      <span className="w-fit max-w-full truncate rounded-md border border-dashed border-expense/50 px-2 py-0.5 text-[12.5px] font-medium whitespace-nowrap text-expense">
         {onCategorize ? "Choisir une catégorie" : "À catégoriser"}
       </span>
     ) : (
@@ -124,8 +124,8 @@ export function MonthLedger({
     { value: "unchecked", label: "À pointer", count: counts.unchecked },
   ];
   const columns = showBalance
-    ? "grid-cols-[2.25rem_4.5rem_minmax(0,1.3fr)_minmax(0,1fr)_7.5rem_7.5rem]"
-    : "grid-cols-[2.25rem_4.5rem_minmax(0,1.3fr)_minmax(0,1fr)_7.5rem]";
+    ? "grid-cols-[2.25rem_4.5rem_minmax(0,0.9fr)_minmax(0,1.15fr)_minmax(0,1.4fr)_6.5rem_6.5rem]"
+    : "grid-cols-[2.25rem_4.5rem_minmax(0,0.9fr)_minmax(0,1.15fr)_minmax(0,1.4fr)_6.5rem]";
 
   const order = rows.map((t) => t.id);
   const { selected, active } = selection;
@@ -202,7 +202,7 @@ export function MonthLedger({
             <input
               value={query}
               onChange={(e) => onQuery(e.target.value)}
-              placeholder="Tiers, catégorie, mémo…"
+              placeholder="Tiers, catégorie, description…"
               className="min-w-0 flex-1 bg-transparent text-[13px] outline-none placeholder:text-muted-foreground"
             />
           </label>
@@ -222,6 +222,7 @@ export function MonthLedger({
           <span>Date</span>
           <span>Tiers</span>
           <span>Catégorie</span>
+          <span>Description</span>
           <span className="text-right">Montant</span>
           {showBalance && <span className="pr-2 text-right">Solde</span>}
         </div>
@@ -255,7 +256,14 @@ export function MonthLedger({
                       id={`op-${t.id}`}
                       role="option"
                       aria-selected={isSelected}
-                      aria-label={`${formatShortDay(t.date)}, ${t.payee ?? t.memo ?? "sans tiers"}, ${formatMoney(t.amount, { signed: true, currency })}`}
+                      aria-label={[
+                        formatShortDay(t.date),
+                        t.payee ?? "sans tiers",
+                        t.memo,
+                        formatMoney(t.amount, { signed: true, currency }),
+                      ]
+                        .filter(Boolean)
+                        .join(", ")}
                       onClick={(e) =>
                         selection.select(
                           t.id,
@@ -284,18 +292,15 @@ export function MonthLedger({
                       <span className="text-muted-foreground tabular">
                         {formatShortDay(t.date).replace(/^\S+ /, "")}
                       </span>
-                      <span className="min-w-0 truncate pr-3">
-                        <span className={cn("font-medium", t.status === "void" && "line-through")}>
-                          {t.payee ?? t.memo ?? "Sans tiers"}
-                        </span>
-                        {t.payee && t.memo && (
-                          <span className="text-muted-foreground">{`  ${t.memo}`}</span>
-                        )}
-                        {t.status === "remind" && (
-                          <span className="ml-2 text-xs text-muted-foreground">(rappel)</span>
-                        )}
-                        {t.status === "void" && (
-                          <span className="ml-2 text-xs text-muted-foreground">(annulée)</span>
+                      <span className="min-w-0 truncate pr-3" title={t.payee ?? undefined}>
+                        {t.payee ? (
+                          <span
+                            className={cn("font-medium", t.status === "void" && "line-through")}
+                          >
+                            {t.payee}
+                          </span>
+                        ) : (
+                          <span className="text-muted-foreground/70">Sans tiers</span>
                         )}
                         {showAccount && (
                           <span className="ml-2 text-xs text-muted-foreground">
@@ -307,6 +312,22 @@ export function MonthLedger({
                         t={t}
                         onCategorize={onCategorize ? (id) => onCategorize(t, id) : undefined}
                       />
+                      <span
+                        className={cn(
+                          "min-w-0 truncate pr-3",
+                          !t.payee && "text-foreground",
+                          t.payee && !muted && "text-foreground/80",
+                        )}
+                        title={t.memo ?? undefined}
+                      >
+                        <span className={cn(t.status === "void" && "line-through")}>{t.memo}</span>
+                        {t.status === "remind" && (
+                          <span className="ml-2 text-xs text-muted-foreground">(rappel)</span>
+                        )}
+                        {t.status === "void" && (
+                          <span className="ml-2 text-xs text-muted-foreground">(annulée)</span>
+                        )}
+                      </span>
                       <Amount
                         cents={t.amount}
                         currency={currency}
