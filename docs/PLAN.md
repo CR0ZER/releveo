@@ -142,7 +142,10 @@ Dans cet ordre, parce que chaque bloc profite du précédent :
 | `feat/planifiees` | Page **Échéances** : modèles et opérations récurrentes (déjà importés de HomeBank), « dernier vendredi du mois », report du week-end, insertion au démarrage, retards. À l'import, une ligne qui correspond à une échéance attendue la remplace au lieu de s'y ajouter |
 | `feat/saisie-avancee` | Reste de l'étape 3 : saisie des **ventilations** et des **virements**, **édition multiple** (catégorie, tiers, statut sur toute une sélection), **recherche** dans les opérations |
 
-Avancement : **import OFX fait** (PR #9) : aperçu, doublons, opérations reliées, devinettes de tiers et de catégorie, solde de la banque comparé au solde pointé, colonne Description dans le registre. Reste dans `feat/import-bancaire` : QIF (dont Microsoft Money) et CSV.
+Avancement : **`feat/import-bancaire` terminé**.
+- PR #9, import OFX : aperçu, doublons, opérations reliées, devinettes de tiers et de catégorie, solde de la banque comparé au solde pointé, colonne Description dans le registre.
+- PR #10, import QIF et CSV : QIF des banques, de Quicken et de Microsoft Money (plusieurs comptes, catégorie du fichier reprise) ; CSV avec correspondance des colonnes retenue par banque ; pas de doublon au réimport.
+- Reste pour Money : l'essai sur un vrai export des parents.
 
 ---
 
@@ -150,6 +153,7 @@ Avancement : **import OFX fait** (PR #9) : aperçu, doublons, opérations relié
 
 | Branche | Contenu |
 |---|---|
+| `feat/vue-annuelle` | **Les comptes à l'année** : les 12 mois côte à côte, pour un compte ou pour tous. Pour chaque mois : entrées, sorties, épargne du mois, solde de fin ; soldes de début et de fin d'année. Tableau des catégories par mois, avec le total et la moyenne de l'année. Année précédente ou suivante d'un clic, comparaison avec l'année d'avant, un mois cliqué ouvre son relevé |
 | `feat/tableau-de-bord` | Accueil : soldes, donut des dépenses, évolution mensuelle, échéances à venir |
 | `feat/filtres` | Filtre avancé (inclure/exclure par compte, catégorie, tiers, tag, statut, montant, texte), périodes prédéfinies |
 | `feat/statistiques` | Rapport Statistiques : par catégorie, tiers, tag, mois… ; tableau, barres, donut ; exploration des sous-catégories ; détail des opérations |
