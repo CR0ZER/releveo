@@ -142,6 +142,8 @@ Dans cet ordre, parce que chaque bloc profite du précédent :
 | `feat/planifiees` | Page **Échéances** : modèles et opérations récurrentes (déjà importés de HomeBank), « dernier vendredi du mois », report du week-end, insertion au démarrage, retards. À l'import, une ligne qui correspond à une échéance attendue la remplace au lieu de s'y ajouter |
 | `feat/saisie-avancee` | Reste de l'étape 3 : saisie des **ventilations** et des **virements**, **édition multiple** (catégorie, tiers, statut sur toute une sélection), **recherche** dans les opérations |
 
+Avancement : **import OFX fait** (PR #9) : aperçu, doublons, opérations reliées, devinettes de tiers et de catégorie, solde de la banque comparé au solde pointé, colonne Description dans le registre. Reste dans `feat/import-bancaire` : QIF (dont Microsoft Money) et CSV.
+
 ---
 
 ## Étape 5 — MVP, analyse, puis bascule
