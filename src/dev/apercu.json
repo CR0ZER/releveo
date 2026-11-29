@@ -103,6 +103,63 @@
       "parentId": null
     }
   ],
+  "categoriesAdmin": [
+    {
+      "children": 1,
+      "fullName": "Alimentation",
+      "hidden": false,
+      "id": 1,
+      "kind": "expense",
+      "name": "Alimentation",
+      "otherUsage": 12,
+      "parentId": null,
+      "usage": 1
+    },
+    {
+      "children": 0,
+      "fullName": "Alimentation:Courses",
+      "hidden": false,
+      "id": 5,
+      "kind": "expense",
+      "name": "Courses",
+      "otherUsage": 2,
+      "parentId": 1,
+      "usage": 4
+    },
+    {
+      "children": 0,
+      "fullName": "Logement",
+      "hidden": false,
+      "id": 2,
+      "kind": "expense",
+      "name": "Logement",
+      "otherUsage": 2,
+      "parentId": null,
+      "usage": 2
+    },
+    {
+      "children": 0,
+      "fullName": "Loisirs",
+      "hidden": false,
+      "id": 4,
+      "kind": "expense",
+      "name": "Loisirs",
+      "otherUsage": 0,
+      "parentId": null,
+      "usage": 2
+    },
+    {
+      "children": 0,
+      "fullName": "Salaire",
+      "hidden": false,
+      "id": 3,
+      "kind": "income",
+      "name": "Salaire",
+      "otherUsage": 1,
+      "parentId": null,
+      "usage": 1
+    }
+  ],
   "importReport": {
     "accounts": [
       {
@@ -1021,6 +1078,13 @@
       "hidden": false,
       "id": 2,
       "name": "Employeur",
+      "usage": 1
+    }
+  ],
+  "tagsAdmin": [
+    {
+      "id": 1,
+      "name": "vacances",
       "usage": 1
     }
   ],

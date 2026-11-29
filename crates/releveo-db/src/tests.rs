@@ -538,3 +538,192 @@ fn statistiques() {
     assert_eq!(s.first_date.as_deref(), Some("2026-10-10"));
     assert_eq!(s.last_date.as_deref(), Some("2026-11-20"));
 }
+
+// --- Référentiels : catégories, tiers, tags --------------------------------
+
+fn category_named(f: &Fixture, full_name: &str) -> CategoryAdmin {
+    f.db.categories_admin()
+        .unwrap()
+        .into_iter()
+        .find(|c| c.full_name == full_name)
+        .unwrap()
+}
+
+#[test]
+fn creer_renommer_et_masquer_une_categorie() {
+    let mut f = fixture();
+    let salaire = category_named(&f, "Salaire").id;
+    let prime =
+        f.db.write(|w| w.create_category("Prime", Some(salaire), CategoryKind::Expense))
+            .unwrap();
+    let c = category_named(&f, "Salaire:Prime");
+    assert_eq!(c.id, prime);
+    assert_eq!(
+        c.kind, "income",
+        "une sous-catégorie prend le sens de sa parente"
+    );
+
+    // Doublon refusé, deux-points refusé.
+    assert!(
+        f.db.write(|w| w.create_category(" logement ", None, CategoryKind::Expense))
+            .is_err()
+    );
+    assert!(
+        f.db.write(|w| w.create_category("A:B", None, CategoryKind::Expense))
+            .is_err()
+    );
+
+    f.db.write(|w| w.update_category(prime, "Primes", true, CategoryKind::Income))
+        .unwrap();
+    let c = category_named(&f, "Salaire:Primes");
+    assert!(c.hidden);
+    // Masquée : plus proposée dans les listes de choix.
+    assert!(
+        f.db.category_options()
+            .unwrap()
+            .iter()
+            .any(|o| o.id == prime && o.hidden)
+    );
+}
+
+#[test]
+fn changer_le_sens_d_une_categorie_change_ses_sous_categories() {
+    let mut f = fixture();
+    f.db.write(|w| w.update_category(f.alimentation, "Alimentation", false, CategoryKind::Income))
+        .unwrap();
+    assert_eq!(category_named(&f, "Alimentation:Courses").kind, "income");
+}
+
+#[test]
+fn fusionner_deux_categories() {
+    let mut f = fixture();
+    let logement = category_named(&f, "Logement").id;
+    let courses = category_named(&f, "Alimentation:Courses").id;
+    f.db.write(|w| {
+        w.set_budget(logement, 2026, 1, Money::from_cents(-80_000))?;
+        w.set_budget(f.alimentation, 2026, 1, Money::from_cents(-30_000))?;
+        w.set_budget(f.alimentation, 2026, 2, Money::from_cents(-30_000))
+    })
+    .unwrap();
+
+    // Impossible : dans sa propre sous-catégorie, ou une catégorie avec enfants vers une sous-catégorie.
+    assert!(
+        f.db.write(|w| w.merge_categories(f.alimentation, courses))
+            .is_err()
+    );
+    assert!(
+        f.db.write(|w| w.merge_categories(f.alimentation, f.alimentation))
+            .is_err()
+    );
+
+    f.db.write(|w| w.merge_categories(f.alimentation, logement))
+        .unwrap();
+    let names: Vec<String> =
+        f.db.categories_admin()
+            .unwrap()
+            .into_iter()
+            .map(|c| c.full_name)
+            .collect();
+    assert_eq!(names, ["Logement", "Logement:Courses", "Salaire"]);
+
+    // Les opérations et ventilations d'Alimentation sont passées sur Logement.
+    let nov = f.db.month_detail(ym(11), Some(f.courant)).unwrap();
+    let logement_spending = nov
+        .categories
+        .iter()
+        .find(|c| c.category_id == Some(logement))
+        .unwrap();
+    assert_eq!(logement_spending.spent, 78_000 + 6_000 + 4_000);
+    // Budget : celui de Logement en janvier est gardé, celui de février est repris.
+    let budget = category_named(&f, "Logement");
+    assert_eq!(budget.other_usage, 2);
+}
+
+#[test]
+fn supprimer_une_categorie_seulement_si_inutilisee() {
+    let mut f = fixture();
+    let courses = category_named(&f, "Alimentation:Courses").id;
+    assert!(
+        f.db.write(|w| w.delete_category(courses)).is_err(),
+        "utilisée"
+    );
+    assert!(
+        f.db.write(|w| w.delete_category(f.alimentation)).is_err(),
+        "a des enfants"
+    );
+    let vide =
+        f.db.write(|w| w.create_category("Vide", None, CategoryKind::Expense))
+            .unwrap();
+    f.db.write(|w| w.delete_category(vide)).unwrap();
+    assert!(
+        f.db.categories_admin()
+            .unwrap()
+            .iter()
+            .all(|c| c.id != vide)
+    );
+}
+
+#[test]
+fn gerer_les_tiers() {
+    let mut f = fixture();
+    let super_id = f.db.payee_options().unwrap()[0].id;
+    let doublon = f.db.write(|w| w.create_payee("SUPERMARCHE EU")).unwrap();
+    assert!(
+        f.db.write(|w| w.create_payee("supermarché")).is_err(),
+        "doublon"
+    );
+
+    let edit = PayeeEdit {
+        name: "Supermarché".into(),
+        hidden: false,
+        default_category_id: Some(f.alimentation),
+        default_payment: Some(Payment::DebitCard),
+    };
+    assert!(
+        f.db.write(|w| w.update_payee(doublon, &edit)).is_err(),
+        "nom déjà pris"
+    );
+    f.db.write(|w| w.update_payee(super_id, &edit)).unwrap();
+
+    let t =
+        f.db.write(|w| w.create_transaction(&edit_payee(f.courant, doublon)))
+            .unwrap();
+    f.db.write(|w| w.merge_payees(doublon, super_id)).unwrap();
+    let row = nov_rows(&f).into_iter().find(|r| r.id == t).unwrap();
+    assert_eq!(row.payee.as_deref(), Some("Supermarché"));
+
+    let unused = f.db.write(|w| w.create_payee("Ancien")).unwrap();
+    let n =
+        f.db.write(|w| w.delete_unused_payees(&[unused, super_id]))
+            .unwrap();
+    assert_eq!(n, 1, "le tiers utilisé est gardé");
+    let payees = f.db.payee_options().unwrap();
+    assert_eq!(payees.len(), 1);
+    assert_eq!(payees[0].default_payment.as_deref(), Some("debit_card"));
+}
+
+fn edit_payee(account_id: Id, payee: Id) -> EditTransaction {
+    // Le tiers est retrouvé par son nom : on reprend celui du doublon.
+    let _ = payee;
+    let mut e = edit(account_id, 26, -999, Some("SUPERMARCHE EU"));
+    e.memo = None;
+    e
+}
+
+#[test]
+fn gerer_les_tags() {
+    let mut f = fixture();
+    let a = f.db.write(|w| w.create_tag("vacances")).unwrap();
+    let b = f.db.write(|w| w.create_tag("été-2026")).unwrap();
+    assert!(f.db.write(|w| w.create_tag("deux mots")).is_err());
+    assert!(f.db.write(|w| w.create_tag("Vacances")).is_err());
+
+    f.db.write(|w| w.rename_tag(b, "ete-2026")).unwrap();
+    f.db.write(|w| w.merge_tags(b, a)).unwrap();
+    let tags = f.db.tags_admin().unwrap();
+    assert_eq!(tags.len(), 1);
+    assert_eq!(tags[0].name, "vacances");
+
+    f.db.write(|w| w.delete_tag(a)).unwrap();
+    assert!(f.db.tags_admin().unwrap().is_empty());
+}
