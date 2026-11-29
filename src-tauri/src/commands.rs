@@ -282,3 +282,159 @@ pub fn month_detail(
 ) -> CommandResult<MonthDetail> {
     Ok(db(&state)?.month_detail(parse_month(&month)?, account_id.map(Id::from))?)
 }
+
+// --- Référentiels : catégories, tiers, tags --------------------------------
+
+fn kind(kind: &str) -> CommandResult<releveo_core::model::CategoryKind> {
+    kind.parse()
+        .map_err(|e: releveo_core::model::UnknownValue| CommandError::new(e.to_string()))
+}
+
+/// Catégories avec leurs utilisations, pour l'écran de gestion.
+#[tauri::command]
+#[specta::specta]
+pub fn categories_admin(
+    state: State<'_, AppState>,
+) -> CommandResult<Vec<releveo_db::CategoryAdmin>> {
+    Ok(db(&state)?.categories_admin()?)
+}
+
+/// Crée une catégorie (`kind` : `expense` ou `income`), ou une sous-catégorie.
+#[tauri::command]
+#[specta::specta]
+pub fn create_category(
+    state: State<'_, AppState>,
+    name: String,
+    parent_id: Option<u32>,
+    kind_name: String,
+) -> CommandResult<()> {
+    let k = kind(&kind_name)?;
+    db(&state)?.write(|w| w.create_category(&name, parent_id.map(Id::from), k))?;
+    Ok(())
+}
+
+/// Renomme une catégorie, la masque ou l'affiche, change son sens.
+#[tauri::command]
+#[specta::specta]
+pub fn update_category(
+    state: State<'_, AppState>,
+    category_id: u32,
+    name: String,
+    hidden: bool,
+    kind_name: String,
+) -> CommandResult<()> {
+    let k = kind(&kind_name)?;
+    db(&state)?.write(|w| w.update_category(category_id.into(), &name, hidden, k))?;
+    Ok(())
+}
+
+/// Fusionne une catégorie dans une autre.
+#[tauri::command]
+#[specta::specta]
+pub fn merge_categories(state: State<'_, AppState>, from: u32, into: u32) -> CommandResult<()> {
+    db(&state)?.write(|w| w.merge_categories(from.into(), into.into()))?;
+    Ok(())
+}
+
+/// Supprime une catégorie inutilisée.
+#[tauri::command]
+#[specta::specta]
+pub fn delete_category(state: State<'_, AppState>, category_id: u32) -> CommandResult<()> {
+    db(&state)?.write(|w| w.delete_category(category_id.into()))?;
+    Ok(())
+}
+
+/// Crée un tiers.
+#[tauri::command]
+#[specta::specta]
+pub fn create_payee(state: State<'_, AppState>, name: String) -> CommandResult<()> {
+    db(&state)?.write(|w| w.create_payee(&name))?;
+    Ok(())
+}
+
+/// Tiers modifié dans l'écran de gestion.
+#[derive(Debug, serde::Deserialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct PayeeInput {
+    pub name: String,
+    pub hidden: bool,
+    pub default_category_id: Option<u32>,
+    pub default_payment: Option<String>,
+}
+
+/// Renomme un tiers, le masque, change sa catégorie et son paiement par défaut.
+#[tauri::command]
+#[specta::specta]
+pub fn update_payee(
+    state: State<'_, AppState>,
+    payee_id: u32,
+    input: PayeeInput,
+) -> CommandResult<()> {
+    let default_payment = match input.default_payment.as_deref() {
+        None | Some("") => None,
+        Some(p) => Some(
+            p.parse()
+                .map_err(|e: releveo_core::model::UnknownValue| CommandError::new(e.to_string()))?,
+        ),
+    };
+    let edit = releveo_db::PayeeEdit {
+        name: input.name,
+        hidden: input.hidden,
+        default_category_id: input.default_category_id.map(Id::from),
+        default_payment,
+    };
+    db(&state)?.write(|w| w.update_payee(payee_id.into(), &edit))?;
+    Ok(())
+}
+
+/// Fusionne un tiers dans un autre.
+#[tauri::command]
+#[specta::specta]
+pub fn merge_payees(state: State<'_, AppState>, from: u32, into: u32) -> CommandResult<()> {
+    db(&state)?.write(|w| w.merge_payees(from.into(), into.into()))?;
+    Ok(())
+}
+
+/// Supprime les tiers inutilisés parmi ceux donnés. Renvoie le nombre supprimé.
+#[tauri::command]
+#[specta::specta]
+pub fn delete_unused_payees(state: State<'_, AppState>, payee_ids: Vec<u32>) -> CommandResult<u32> {
+    let ids: Vec<Id> = payee_ids.into_iter().map(Id::from).collect();
+    let n = db(&state)?.write(|w| w.delete_unused_payees(&ids))?;
+    Ok(n as u32)
+}
+
+/// Tags avec leurs utilisations.
+#[tauri::command]
+#[specta::specta]
+pub fn tags_admin(state: State<'_, AppState>) -> CommandResult<Vec<releveo_db::TagAdmin>> {
+    Ok(db(&state)?.tags_admin()?)
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn create_tag(state: State<'_, AppState>, name: String) -> CommandResult<()> {
+    db(&state)?.write(|w| w.create_tag(&name))?;
+    Ok(())
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn rename_tag(state: State<'_, AppState>, tag_id: u32, name: String) -> CommandResult<()> {
+    db(&state)?.write(|w| w.rename_tag(tag_id.into(), &name))?;
+    Ok(())
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn merge_tags(state: State<'_, AppState>, from: u32, into: u32) -> CommandResult<()> {
+    db(&state)?.write(|w| w.merge_tags(from.into(), into.into()))?;
+    Ok(())
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn delete_tag(state: State<'_, AppState>, tag_id: u32) -> CommandResult<()> {
+    db(&state)?.write(|w| w.delete_tag(tag_id.into()))?;
+    Ok(())
+}

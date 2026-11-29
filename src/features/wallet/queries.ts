@@ -122,3 +122,25 @@ export function useResetWallet() {
     onSuccess: () => client.invalidateQueries({ queryKey: WALLET }),
   });
 }
+
+// --- Référentiels : catégories, tiers, tags --------------------------------
+
+export function useCategoriesAdmin() {
+  return useQuery({
+    queryKey: [...WALLET, "categories-admin"],
+    queryFn: () => commands.categoriesAdmin(),
+  });
+}
+
+export function useTagsAdmin() {
+  return useQuery({ queryKey: [...WALLET, "tags-admin"], queryFn: () => commands.tagsAdmin() });
+}
+
+/** Mutation qui rafraîchit tout le portefeuille une fois faite. */
+export function useWalletMutation<T, R>(fn: (args: T) => Promise<R>) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: fn,
+    onSuccess: () => client.invalidateQueries({ queryKey: WALLET }),
+  });
+}

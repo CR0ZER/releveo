@@ -40,6 +40,20 @@ pub fn specta_builder() -> Builder<tauri::Wry> {
         commands::create_transaction,
         commands::update_transaction,
         commands::delete_transactions,
+        commands::categories_admin,
+        commands::create_category,
+        commands::update_category,
+        commands::merge_categories,
+        commands::delete_category,
+        commands::create_payee,
+        commands::update_payee,
+        commands::merge_payees,
+        commands::delete_unused_payees,
+        commands::tags_admin,
+        commands::create_tag,
+        commands::rename_tag,
+        commands::merge_tags,
+        commands::delete_tag,
     ])
 }
 

@@ -4,6 +4,7 @@
 //! `migrations/` et appliquées automatiquement à l'ouverture : la version du
 //! schéma est stockée dans `PRAGMA user_version`.
 
+mod admin;
 mod read;
 mod write;
 
@@ -15,6 +16,7 @@ use releveo_core::model::{Id, YearMonth};
 use rusqlite::Connection;
 use rusqlite_migration::{M, Migrations};
 
+pub use admin::{CategoryAdmin, PayeeEdit, TagAdmin};
 pub use read::{
     AVERAGE_MONTHS, AccountSummary, CategoryOption, CategorySpendingRow, MonthDetail,
     MonthStateDto, MonthSummary, PayeeOption, TransactionRow, WalletStats,
@@ -187,6 +189,16 @@ impl Database {
 
     pub fn month_detail(&self, month: YearMonth, account: Option<Id>) -> Result<MonthDetail> {
         read::month_detail(&self.conn, month, account)
+    }
+
+    /// Catégories avec leurs utilisations, pour l'écran de gestion.
+    pub fn categories_admin(&self) -> Result<Vec<CategoryAdmin>> {
+        admin::categories_admin(&self.conn)
+    }
+
+    /// Tags avec leurs utilisations, pour l'écran de gestion.
+    pub fn tags_admin(&self) -> Result<Vec<TagAdmin>> {
+        admin::tags_admin(&self.conn)
     }
 
     /// Tous les tiers, les plus utilisés d'abord.

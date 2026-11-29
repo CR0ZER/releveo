@@ -55,6 +55,30 @@ export const commands = {
 	 *  rien supprimer, si l'une d'elles est rapprochée.
 	 */
 	deleteTransactions: (transactionIds: number[], options?: InvokeOptions) => __TAURI_INVOKE<number>("delete_transactions", { transactionIds }, options),
+	/**  Catégories avec leurs utilisations, pour l'écran de gestion. */
+	categoriesAdmin: (options?: InvokeOptions) => __TAURI_INVOKE<CategoryAdmin_Serialize[]>("categories_admin", undefined, options),
+	/**  Crée une catégorie (`kind` : `expense` ou `income`), ou une sous-catégorie. */
+	createCategory: (name: string, parentId: number | null, kindName: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("create_category", { name, parentId, kindName }, options),
+	/**  Renomme une catégorie, la masque ou l'affiche, change son sens. */
+	updateCategory: (categoryId: number, name: string, hidden: boolean, kindName: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("update_category", { categoryId, name, hidden, kindName }, options),
+	/**  Fusionne une catégorie dans une autre. */
+	mergeCategories: (from: number, into: number, options?: InvokeOptions) => __TAURI_INVOKE<null>("merge_categories", { from, into }, options),
+	/**  Supprime une catégorie inutilisée. */
+	deleteCategory: (categoryId: number, options?: InvokeOptions) => __TAURI_INVOKE<null>("delete_category", { categoryId }, options),
+	/**  Crée un tiers. */
+	createPayee: (name: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("create_payee", { name }, options),
+	/**  Renomme un tiers, le masque, change sa catégorie et son paiement par défaut. */
+	updatePayee: (payeeId: number, input: PayeeInput_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<null>("update_payee", { payeeId, input }, options),
+	/**  Fusionne un tiers dans un autre. */
+	mergePayees: (from: number, into: number, options?: InvokeOptions) => __TAURI_INVOKE<null>("merge_payees", { from, into }, options),
+	/**  Supprime les tiers inutilisés parmi ceux donnés. Renvoie le nombre supprimé. */
+	deleteUnusedPayees: (payeeIds: number[], options?: InvokeOptions) => __TAURI_INVOKE<number>("delete_unused_payees", { payeeIds }, options),
+	/**  Tags avec leurs utilisations. */
+	tagsAdmin: (options?: InvokeOptions) => __TAURI_INVOKE<TagAdmin[]>("tags_admin", undefined, options),
+	createTag: (name: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("create_tag", { name }, options),
+	renameTag: (tagId: number, name: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("rename_tag", { tagId, name }, options),
+	mergeTags: (from: number, into: number, options?: InvokeOptions) => __TAURI_INVOKE<null>("merge_tags", { from, into }, options),
+	deleteTag: (tagId: number, options?: InvokeOptions) => __TAURI_INVOKE<null>("delete_tag", { tagId }, options),
 };
 
 /* Types */
@@ -132,6 +156,39 @@ export type AppInfo_Serialize = {
 	dbPath: string | null,
 	schemaVersion: number,
 	dbCreatedAt: string,
+};
+
+/**  Une catégorie dans l'écran de gestion. */
+export type CategoryAdmin = CategoryAdmin_Serialize | CategoryAdmin_Deserialize;
+
+/**  Une catégorie dans l'écran de gestion. */
+export type CategoryAdmin_Deserialize = {
+	id: number,
+	parentId?: number | null,
+	name: string,
+	fullName: string,
+	kind: string,
+	hidden: boolean,
+	/**  Opérations et lignes de ventilation qui l'utilisent directement. */
+	usage: number,
+	/**  Utilisations ailleurs : tiers, règles, modèles, budget. */
+	otherUsage: number,
+	children: number,
+};
+
+/**  Une catégorie dans l'écran de gestion. */
+export type CategoryAdmin_Serialize = {
+	id: number,
+	parentId: number | null,
+	name: string,
+	fullName: string,
+	kind: string,
+	hidden: boolean,
+	/**  Opérations et lignes de ventilation qui l'utilisent directement. */
+	usage: number,
+	/**  Utilisations ailleurs : tiers, règles, modèles, budget. */
+	otherUsage: number,
+	children: number,
 };
 
 /**  Une catégorie, pour les listes de choix. */
@@ -242,6 +299,25 @@ export type MonthSummary = {
 	state: MonthStateDto,
 };
 
+/**  Tiers modifié dans l'écran de gestion. */
+export type PayeeInput = PayeeInput_Serialize | PayeeInput_Deserialize;
+
+/**  Tiers modifié dans l'écran de gestion. */
+export type PayeeInput_Deserialize = {
+	name: string,
+	hidden: boolean,
+	defaultCategoryId?: number | null,
+	defaultPayment?: string | null,
+};
+
+/**  Tiers modifié dans l'écran de gestion. */
+export type PayeeInput_Serialize = {
+	name: string,
+	hidden: boolean,
+	defaultCategoryId: number | null,
+	defaultPayment: string | null,
+};
+
 /**  Un tiers, pour la saisie (avec ses valeurs par défaut). */
 export type PayeeOption = PayeeOption_Serialize | PayeeOption_Deserialize;
 
@@ -264,6 +340,13 @@ export type PayeeOption_Serialize = {
 	defaultPayment: string | null,
 	hidden: boolean,
 	/**  Nombre d'opérations : les tiers les plus utilisés sont proposés d'abord. */
+	usage: number,
+};
+
+/**  Un tag dans l'écran de gestion. */
+export type TagAdmin = {
+	id: number,
+	name: string,
 	usage: number,
 };
 
