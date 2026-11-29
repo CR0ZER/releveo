@@ -1,6 +1,7 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   type AccountSummary_Serialize as AccountSummary,
+  type CsvMapping_Serialize as CsvMapping,
   commands,
   type ImportReport_Serialize as ImportReport,
   type MonthDetail_Serialize as MonthDetail,
@@ -166,21 +167,30 @@ export function useRestoreBackup() {
   });
 }
 
-/** Aperçu de l'import d'un relevé bancaire ; `accounts[i]` force le compte du relevé `i`. */
-export function useBankImportPreview(path: string, accounts: (number | null)[]) {
+/**
+ * Aperçu de l'import d'un relevé bancaire ; `accounts[i]` force le compte du
+ * relevé `i`, `csv` la correspondance des colonnes d'un CSV.
+ */
+export function useBankImportPreview(
+  path: string,
+  accounts: (number | null)[],
+  csv: CsvMapping | null,
+) {
   return useQuery({
-    queryKey: ["bank-import", path, accounts],
-    queryFn: () => commands.bankImportPreview(path, accounts),
+    queryKey: ["bank-import", path, accounts, csv],
+    queryFn: () => commands.bankImportPreview(path, accounts, csv),
     // L'aperçu dépend de la base : toujours le recalculer à l'ouverture.
     gcTime: 0,
+    // Pendant qu'une nouvelle correspondance est lue, l'aperçu précédent reste affiché.
+    placeholderData: keepPreviousData,
   });
 }
 
 export function useImportBankFile() {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: (args: { path: string; plans: StatementPlanInput[] }) =>
-      commands.importBankFile(args.path, args.plans),
+    mutationFn: (args: { path: string; plans: StatementPlanInput[]; csv: CsvMapping | null }) =>
+      commands.importBankFile(args.path, args.plans, args.csv),
     onSuccess: () => client.invalidateQueries({ queryKey: WALLET }),
   });
 }

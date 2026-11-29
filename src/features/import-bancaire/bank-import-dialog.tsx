@@ -11,9 +11,11 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { CsvMappingPanel } from "@/features/import-bancaire/csv-mapping";
 import { PAYMENTS } from "@/features/releves/payments";
 import { useAccounts, useBankImportPreview, useImportBankFile } from "@/features/wallet/queries";
 import type {
+  CsvMapping_Serialize as CsvMapping,
   ImportLine_Serialize as ImportLine,
   ImportOutcome,
   StatementPreview_Serialize as StatementPreview,
@@ -26,6 +28,7 @@ const GUESS: Record<string, string> = {
   rule: "règle",
   history: "d'après l'historique",
   payee: "tiers reconnu",
+  file: "catégorie du fichier",
 };
 
 const paymentLabel = (p: string) => PAYMENTS.find((m) => m.value === p)?.label;
@@ -144,15 +147,30 @@ function LineRow({
   );
 }
 
+/** Le compte du fichier, tel qu'on peut le montrer. */
+function bankAccountLabel(st: StatementPreview, format: string) {
+  if (st.accountName) return `Compte « ${st.accountName} »`;
+  if (st.accountHint) return `Compte bancaire •••• ${st.accountHint}`;
+  return `Relevé ${format}`;
+}
+
+function rememberLabel(st: StatementPreview, format: string) {
+  if (format === "CSV") return "Choisir ce compte d'office pour les prochains CSV de cette banque";
+  if (st.accountName) return `Reconnaître le compte « ${st.accountName} » aux prochains imports`;
+  return "Reconnaître ce compte bancaire aux prochains imports";
+}
+
 function StatementSection({
   st,
   si,
+  format,
   choices,
   setChoices,
   onAccount,
 }: {
   st: StatementPreview;
   si: number;
+  format: string;
   choices: Choices;
   setChoices: (update: (c: Choices) => Choices) => void;
   onAccount: (id: number) => void;
@@ -173,11 +191,11 @@ function StatementSection({
   const range = period(st.start, st.end);
 
   return (
-    <section className="flex flex-col gap-3" aria-label={`Relevé du compte ${st.accountHint}`}>
+    <section className="flex flex-col gap-3" aria-label={bankAccountLabel(st, format)}>
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div className="flex flex-col gap-0.5">
           <p className="text-[14px] font-semibold">
-            Compte bancaire •••• {st.accountHint}
+            {bankAccountLabel(st, format)}
             {range && <span className="font-normal text-muted-foreground"> · {range}</span>}
           </p>
           {st.closingBalance !== null && st.closingOn && (
@@ -212,7 +230,9 @@ function StatementSection({
       {st.accountId !== null &&
         (st.accountKnown ? (
           <p className="-mt-1 text-xs text-muted-foreground">
-            Compte reconnu : ce compte bancaire y est associé.
+            {format === "CSV"
+              ? "Compte choisi d'office pour les CSV de cette banque."
+              : "Compte reconnu : ce compte bancaire y est associé."}
           </p>
         ) : (
           <label className="-mt-1 flex items-center gap-2 text-xs text-muted-foreground">
@@ -228,7 +248,7 @@ function StatementSection({
               }
               className="size-3.5 accent-primary"
             />
-            Reconnaître ce compte bancaire aux prochains imports
+            {rememberLabel(st, format)}
           </label>
         ))}
 
@@ -289,7 +309,8 @@ export function BankImportDialog({
   onImported: (outcomes: ImportOutcome[]) => void;
 }) {
   const [accounts, setAccounts] = useState<(number | null)[]>([]);
-  const preview = useBankImportPreview(path, accounts);
+  const [csv, setCsv] = useState<CsvMapping | null>(null);
+  const preview = useBankImportPreview(path, accounts, csv);
   const importer = useImportBankFile();
   const [choices, setChoices] = useState<Choices>({
     remember: [],
@@ -297,6 +318,14 @@ export function BankImportDialog({
     forceNew: new Set(),
   });
   const statements = preview.data?.statements ?? [];
+  const format = preview.data?.format ?? "";
+  const csvSetup = preview.data?.csv ?? null;
+
+  const chooseCsv = (mapping: CsvMapping) => {
+    setCsv(mapping);
+    // Les lignes vont être relues : on repart des choix par défaut.
+    setChoices((c) => ({ ...c, skip: new Set(), forceNew: new Set() }));
+  };
 
   const chooseAccount = (si: number, id: number) => {
     setAccounts((a) => {
@@ -336,7 +365,7 @@ export function BankImportDialog({
         forceNew: indexes(choices.forceNew),
       };
     });
-    importer.mutate({ path, plans }, { onSuccess: onImported });
+    importer.mutate({ path, plans, csv: csvSetup?.mapping ?? null }, { onSuccess: onImported });
   };
 
   return (
@@ -351,6 +380,9 @@ export function BankImportDialog({
         </DialogHeader>
 
         <div className="-mx-1 flex min-h-0 flex-col gap-8 overflow-y-auto px-1">
+          {csvSetup && (
+            <CsvMappingPanel setup={csvSetup} pending={preview.isFetching} onChange={chooseCsv} />
+          )}
           {preview.isPending && (
             <p className="flex items-center gap-2 text-sm" role="status">
               <LoaderCircle className="size-4 animate-spin" aria-hidden="true" />
@@ -367,6 +399,7 @@ export function BankImportDialog({
               key={si}
               st={st}
               si={si}
+              format={format}
               choices={choices}
               setChoices={setChoices}
               onAccount={(id) => chooseAccount(si, id)}
@@ -381,14 +414,20 @@ export function BankImportDialog({
         )}
         <DialogFooter className="items-center gap-3 sm:justify-between">
           <p className="text-xs text-muted-foreground">
-            {preview.data && !ready && "Choisis le compte de chaque relevé."}
+            {preview.data &&
+              !ready &&
+              (statements.length === 0
+                ? csvSetup && "Indique les colonnes du fichier."
+                : "Choisis le compte de chaque relevé.")}
           </p>
           <div className="flex gap-2">
             <DialogClose asChild>
               <Button variant="outline">Annuler</Button>
             </DialogClose>
             <Button
-              disabled={!ready || importer.isPending || created + linked === 0}
+              disabled={
+                !ready || importer.isPending || preview.isFetching || created + linked === 0
+              }
               onClick={submit}
             >
               {created + linked === 0

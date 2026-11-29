@@ -947,6 +947,7 @@ fn bank_line(day: u32, cents: i64, label: &str, bank_ref: &str) -> releveo_core:
         memo: None,
         number: None,
         payment: Payment::DebitCard,
+        category: None,
     }
 }
 
@@ -954,6 +955,8 @@ fn bank_statement(lines: Vec<releveo_core::bank::BankLine>) -> releveo_core::ban
     releveo_core::bank::BankStatement {
         account_ref: "ofx:1:2:000123".into(),
         account_hint: "0123".into(),
+        account_name: None,
+        source: StatementSource::Ofx,
         kind: Some(AccountKind::Checking),
         currency: Some("EUR".into()),
         start: Some(d(11, 1)),
@@ -1217,4 +1220,108 @@ fn une_operation_rapprochee_ne_correspond_qu_au_meme_jour() {
     let st = bank_statement(vec![bank_line(1, 245_000, "VIR SALAIRE", "S1")]);
     let p = f.db.bank_import_preview(&st, Some(f.courant)).unwrap();
     assert_eq!(p.lines[0].action, LineAction::Matched);
+}
+
+/// Relevé sans identifiants de banque (QIF, CSV), comme le produisent les
+/// lecteurs : identifiants construits à partir de la date, du montant et du
+/// libellé.
+fn qif_statement(lines: Vec<releveo_core::bank::BankLine>) -> releveo_core::bank::BankStatement {
+    let mut st = bank_statement(
+        lines
+            .into_iter()
+            .map(|l| releveo_core::bank::BankLine {
+                bank_ref: None,
+                ..l
+            })
+            .collect(),
+    );
+    st.account_ref = "qif:compte chèques".into();
+    st.account_hint = String::new();
+    st.account_name = Some("Compte chèques".into());
+    st.source = StatementSource::Qif;
+    st.currency = None;
+    st.closing = None;
+    st.fill_missing_refs();
+    st
+}
+
+#[test]
+fn releve_sans_identifiants_reimporte_sans_doublon() {
+    let mut f = fixture();
+    let st = qif_statement(vec![
+        bank_line(12, -1_500, "Cinéma", ""),
+        bank_line(12, -1_500, "Cinéma", ""),
+        bank_line(13, -3_000, "Restaurant", ""),
+    ]);
+    let plan = ImportPlan {
+        account_id: f.courant,
+        remember: true,
+        ..ImportPlan::default()
+    };
+    let out = f.db.write(|w| w.import_bank_statement(&st, &plan)).unwrap();
+    assert_eq!(out.created, 3, "deux séances identiques le même jour");
+    let source: String =
+        f.db.conn
+            .query_row(
+                "SELECT source FROM statements WHERE account_id = ?1 AND month = '2026-11'",
+                [f.courant],
+                |r| r.get(0),
+            )
+            .unwrap();
+    assert_eq!(source, "qif");
+
+    // Le même fichier, ou un fichier qui le chevauche : rien en double.
+    let again = qif_statement(vec![
+        bank_line(12, -1_500, "Cinéma", ""),
+        bank_line(12, -1_500, "Cinéma", ""),
+        bank_line(13, -3_000, "Restaurant", ""),
+        bank_line(14, -800, "Boulangerie", ""),
+    ]);
+    let p = f.db.bank_import_preview(&again, None).unwrap();
+    assert_eq!(p.account_id, Some(f.courant), "compte reconnu par son nom");
+    assert!(p.account_known);
+    assert_eq!(p.account_name.as_deref(), Some("Compte chèques"));
+    assert_eq!((p.duplicate_count, p.new_count), (3, 1));
+}
+
+#[test]
+fn categorie_donnee_par_le_fichier() {
+    let mut f = fixture();
+    add_rule(&mut f, "edf", "Logement");
+    let mut known = bank_line(9, -4_200, "PRLV SEPA EDF", "");
+    known.category = Some("alimentation:courses".into());
+    let mut short = bank_line(10, -900, "Épicerie", "");
+    short.category = Some("Courses".into());
+    let mut unknown = bank_line(11, -500, "Kiosque", "");
+    unknown.category = Some("Presse".into());
+    let st = qif_statement(vec![known, short, unknown]);
+
+    let p = f.db.bank_import_preview(&st, Some(f.courant)).unwrap();
+    assert_eq!(p.lines[0].category.as_deref(), Some("Alimentation:Courses"));
+    assert_eq!(
+        p.lines[0].guess,
+        Some(GuessSource::File),
+        "le fichier l'emporte sur la règle"
+    );
+    assert_eq!(
+        p.lines[1].category.as_deref(),
+        Some("Alimentation:Courses"),
+        "nom seul"
+    );
+    assert_eq!(p.lines[2].category, None, "catégorie inconnue de Releveo");
+
+    let plan = ImportPlan {
+        account_id: f.courant,
+        ..ImportPlan::default()
+    };
+    f.db.write(|w| w.import_bank_statement(&st, &plan)).unwrap();
+    let source: String =
+        f.db.conn
+            .query_row(
+                "SELECT category_source FROM transactions WHERE raw_label = 'PRLV SEPA EDF'",
+                [],
+                |r| r.get(0),
+            )
+            .unwrap();
+    assert_eq!(source, "import");
 }

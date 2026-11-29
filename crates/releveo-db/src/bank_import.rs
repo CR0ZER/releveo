@@ -1,4 +1,4 @@
-//! Import d'un relevé bancaire (OFX aujourd'hui, QIF et CSV ensuite).
+//! Import d'un relevé bancaire (OFX, QIF ou CSV).
 //!
 //! Deux temps :
 //! 1. **l'aperçu** classe chaque ligne du relevé :
@@ -10,7 +10,9 @@
 //!      opération déjà rapprochée ne correspond qu'à une ligne du même jour :
 //!      elle a déjà été vérifiée sur un relevé précédent ;
 //!    - *nouvelle* : avec le tiers et la catégorie devinés (règles
-//!      d'affectation, historique des libellés, tiers reconnu dans le libellé) ;
+//!      d'affectation, historique des libellés, tiers reconnu dans le libellé),
+//!      ou la catégorie donnée par le fichier si elle existe dans Releveo
+//!      (export de Money ou de Quicken) ;
 //! 2. **l'import** refait l'aperçu (la base n'a pas changé entre-temps) et
 //!    applique les choix de l'utilisateur.
 
@@ -19,7 +21,7 @@ use std::collections::{HashMap, HashSet};
 use chrono::NaiveDate;
 use releveo_core::Money;
 use releveo_core::bank::{BankLine, BankStatement, normalize_label};
-use releveo_core::model::{AssignMode, Id, Payment, RuleField, StatementSource, Status, YearMonth};
+use releveo_core::model::{AssignMode, CategorySource, Id, Payment, RuleField, Status, YearMonth};
 use releveo_core::rules::{Assignment, CompiledRule, Rule, apply_first};
 use rusqlite::{Connection, OptionalExtension, params};
 use serde::Serialize;
@@ -55,6 +57,8 @@ pub enum GuessSource {
     History,
     /// Le nom d'un tiers trouvé dans le libellé.
     Payee,
+    /// La catégorie indiquée dans le fichier.
+    File,
 }
 
 /// L'opération existante à laquelle une ligne correspond.
@@ -96,8 +100,10 @@ pub struct ImportLine {
 #[derive(Debug, Clone, Serialize, Type)]
 #[serde(rename_all = "camelCase")]
 pub struct StatementPreview {
-    /// Fin du numéro de compte (« 1234 »).
+    /// Fin du numéro de compte (« 1234 »), vide si le fichier ne le donne pas.
     pub account_hint: String,
+    /// Nom du compte dans le logiciel qui a produit le fichier (QIF).
+    pub account_name: Option<String>,
     pub kind: Option<String>,
     pub currency: Option<String>,
     pub start: Option<String>,
@@ -236,6 +242,9 @@ struct Guesser {
     payee_names: HashMap<Id, String>,
     payee_defaults: HashMap<Id, Option<Id>>,
     category_names: HashMap<Id, String>,
+    /// Nom complet (« alimentation:courses ») ou nom seul, en minuscules →
+    /// catégorie ; `None` si le nom seul est ambigu.
+    category_lookup: HashMap<String, Option<Id>>,
 }
 
 impl Guesser {
@@ -345,14 +354,32 @@ impl Guesser {
         payees.sort_by_key(|p| std::cmp::Reverse(p.0.len()));
 
         let mut category_names = HashMap::new();
+        let mut category_lookup: HashMap<String, Option<Id>> = HashMap::new();
         let mut stmt = conn.prepare(
             "SELECT c.id, CASE WHEN p.id IS NULL THEN c.name ELSE p.name || ':' || c.name END
              FROM categories c LEFT JOIN categories p ON p.id = c.parent_id",
         )?;
         let rows = stmt.query_map([], |r| Ok((r.get::<_, Id>(0)?, r.get::<_, String>(1)?)))?;
+        let mut short_names = Vec::new();
         for row in rows {
             let (id, name) = row?;
+            category_lookup.insert(name.to_lowercase(), Some(id));
+            if let Some((_, child)) = name.split_once(':') {
+                short_names.push((child.to_lowercase(), id));
+            }
             category_names.insert(id, name);
+        }
+        // Une sous-catégorie peut être désignée par son seul nom, s'il n'est
+        // pas ambigu (« Courses » pour « Alimentation:Courses »).
+        let mut by_short: HashMap<String, Option<Id>> = HashMap::new();
+        for (name, id) in short_names {
+            by_short
+                .entry(name)
+                .and_modify(|e| *e = None)
+                .or_insert(Some(id));
+        }
+        for (name, id) in by_short {
+            category_lookup.entry(name).or_insert(id);
         }
 
         Ok(Guesser {
@@ -362,11 +389,29 @@ impl Guesser {
             payee_names,
             payee_defaults,
             category_names,
+            category_lookup,
         })
     }
 
-    /// Tiers, catégorie et paiement proposés pour une nouvelle ligne.
+    /// Tiers, catégorie et paiement proposés pour une nouvelle ligne. La
+    /// catégorie donnée par le fichier l'emporte, si Releveo la connaît.
     fn guess(&self, line: &BankLine) -> (Assignment, Option<GuessSource>) {
+        let (mut a, source) = self.guess_from_label(line);
+        match line.category.as_deref().and_then(|c| {
+            self.category_lookup
+                .get(&c.trim().to_lowercase())
+                .copied()
+                .flatten()
+        }) {
+            Some(category) => {
+                a.category_id = Some(category);
+                (a, Some(GuessSource::File))
+            }
+            None => (a, source),
+        }
+    }
+
+    fn guess_from_label(&self, line: &BankLine) -> (Assignment, Option<GuessSource>) {
         let text = line.full_label();
         let start = Assignment {
             payment: (line.payment != Payment::None).then_some(line.payment),
@@ -428,7 +473,11 @@ fn detect_account(conn: &Connection, st: &BankStatement) -> Result<(Option<Id>, 
     if known.is_some() {
         return Ok((known, true));
     }
-    // Le numéro saisi dans HomeBank contient souvent le numéro de compte.
+    // Le numéro saisi dans HomeBank contient souvent le numéro de compte
+    // (que seuls les relevés OFX donnent).
+    if !st.account_ref.starts_with("ofx:") {
+        return Ok((None, false));
+    }
     let acct: String = st
         .account_ref
         .rsplit(':')
@@ -578,6 +627,7 @@ pub(crate) fn preview(
     };
     Ok(StatementPreview {
         account_hint: st.account_hint.clone(),
+        account_name: st.account_name.clone(),
         kind: st.kind.map(|k| k.as_str().to_owned()),
         currency: st.currency.clone(),
         start: st.start.map(|d| d.to_string()),
@@ -673,10 +723,15 @@ impl Writer<'_> {
                         splits: Vec::new(),
                         tag_ids: Vec::new(),
                     })?;
-                    if p.category_id.is_some() && p.guess == Some(GuessSource::Rule) {
+                    let source = match p.guess {
+                        Some(GuessSource::Rule) => Some(CategorySource::Rule),
+                        Some(GuessSource::File) => Some(CategorySource::Import),
+                        _ => None,
+                    };
+                    if let Some(source) = source.filter(|_| p.category_id.is_some()) {
                         self.tx.execute(
-                            "UPDATE transactions SET category_source = 'rule' WHERE id = ?1",
-                            [id],
+                            "UPDATE transactions SET category_source = ?2 WHERE id = ?1",
+                            params![id, source.as_str()],
                         )?;
                     }
                     outcome.created += 1;
@@ -688,7 +743,7 @@ impl Writer<'_> {
             }
         }
 
-        if plan.remember {
+        if plan.remember && !st.account_ref.is_empty() {
             self.tx.execute(
                 "UPDATE accounts SET bank_ref = NULL WHERE bank_ref = ?1",
                 [&st.account_ref],
@@ -705,11 +760,7 @@ impl Writer<'_> {
             // Le relevé vient de la banque.
             self.tx.execute(
                 "UPDATE statements SET source = ?3 WHERE account_id = ?1 AND month = ?2",
-                params![
-                    plan.account_id,
-                    month.to_string(),
-                    StatementSource::Ofx.as_str()
-                ],
+                params![plan.account_id, month.to_string(), st.source.as_str()],
             )?;
         }
         if let Some((balance, on)) = st.closing {
@@ -722,7 +773,7 @@ impl Writer<'_> {
                 params![
                     plan.account_id,
                     YearMonth::of(on).to_string(),
-                    StatementSource::Ofx.as_str(),
+                    st.source.as_str(),
                     balance.cents(),
                     on.to_string()
                 ],

@@ -618,27 +618,123 @@ pub fn open_backups_folder(app: tauri::AppHandle) -> CommandResult<()> {
 
 // --- Import de relevés bancaires ---------------------------------------------------
 
-fn read_bank_file(path: &str) -> CommandResult<Vec<releveo_core::bank::BankStatement>> {
+use releveo_import::csv::{CsvFile, CsvMapping};
+
+/// Réglage de l'import d'un CSV : la correspondance des colonnes et ce qu'il
+/// faut pour la vérifier.
+#[derive(Debug, Serialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct CsvSetup {
+    pub mapping: CsvMapping,
+    /// Titres des colonnes, ou « Colonne 3 ».
+    pub columns: Vec<String>,
+    /// Les premières lignes du tableau.
+    pub sample: Vec<Vec<String>>,
+    /// Lignes sans date lisible, ignorées (titres, solde en bas…).
+    pub ignored: u32,
+    /// Correspondance retenue lors d'un import précédent de ce format.
+    pub remembered: bool,
+    /// Pourquoi le relevé n'a pas pu être lu avec cette correspondance.
+    pub error: Option<String>,
+}
+
+/// Un fichier de relevé lu.
+struct BankFile {
+    format: &'static str,
+    statements: Vec<releveo_core::bank::BankStatement>,
+    csv: Option<CsvSetup>,
+    /// Clé sous laquelle retenir la correspondance des colonnes d'un CSV.
+    csv_key: Option<String>,
+}
+
+fn csv_key(signature: &str) -> String {
+    format!("csv_format:{signature}")
+}
+
+fn read_error(e: &dyn std::fmt::Display) -> CommandError {
+    CommandError::new(e.to_string())
+}
+
+/// Lit un relevé OFX, QIF ou CSV. Pour un CSV : la correspondance donnée,
+/// sinon celle retenue pour ce format, sinon celle devinée.
+fn read_bank_file(db: &Database, path: &str, csv: Option<CsvMapping>) -> CommandResult<BankFile> {
+    use releveo_import::FileFormat;
     let ext = std::path::Path::new(path)
         .extension()
         .and_then(|e| e.to_str())
         .unwrap_or_default();
-    match releveo_import::FileFormat::from_extension(ext) {
-        Some(releveo_import::FileFormat::Ofx) => {}
-        Some(releveo_import::FileFormat::Qif | releveo_import::FileFormat::Csv) => {
-            return Err(CommandError::new(
-                "les relevés QIF et CSV arrivent bientôt : pour l'instant, choisis un fichier OFX",
-            ));
-        }
+    let format = match FileFormat::from_extension(ext) {
+        Some(f @ (FileFormat::Ofx | FileFormat::Qif | FileFormat::Csv)) => f,
         _ => {
             return Err(CommandError::new(
-                "format non reconnu : choisis un relevé OFX (.ofx ou .qfx)",
+                "format non reconnu : choisis un relevé OFX, QIF ou CSV",
             ));
         }
-    }
+    };
     let bytes = std::fs::read(path)
         .map_err(|e| CommandError::new(format!("impossible de lire le fichier : {e}")))?;
-    releveo_import::parse_ofx(&bytes).map_err(|e| CommandError::new(e.to_string()))
+    let simple = |format, statements| BankFile {
+        format,
+        statements,
+        csv: None,
+        csv_key: None,
+    };
+    match format {
+        FileFormat::Qif => Ok(simple(
+            "QIF",
+            releveo_import::parse_qif(&bytes).map_err(|e| read_error(&e))?,
+        )),
+        FileFormat::Csv => {
+            let file = CsvFile::new(&bytes);
+            let detection = file.detect().map_err(|e| read_error(&e))?;
+            let key = csv_key(&detection.signature);
+            let saved = db
+                .meta(&key)?
+                .and_then(|json| serde_json::from_str::<CsvMapping>(&json).ok())
+                .filter(|m| file.fits(m));
+            // Une correspondance qui ne va pas au fichier (séparateur changé)
+            // est redevinée avec son séparateur.
+            let mut problem = None;
+            let (mapping, remembered) = match (csv, saved) {
+                (Some(m), _) if file.fits(&m) => (m, false),
+                (Some(m), _) => match file.detect_with(Some(&m.delimiter)) {
+                    Ok(d) => (d.mapping, false),
+                    Err(_) => {
+                        problem = Some(
+                            "avec ce séparateur, le fichier n'a qu'une colonne : séparateur deviné rétabli"
+                                .to_owned(),
+                        );
+                        (detection.mapping.clone(), false)
+                    }
+                },
+                (None, Some(m)) => (m, true),
+                (None, None) => (detection.mapping.clone(), false),
+            };
+            let preview = file.preview(&mapping);
+            let (statements, ignored, error) =
+                match file.statement(&mapping, format!("csv:{}", detection.signature)) {
+                    Ok(read) => (vec![read.statement], read.ignored, problem),
+                    Err(e) => (Vec::new(), 0, Some(e.to_string())),
+                };
+            Ok(BankFile {
+                format: "CSV",
+                statements,
+                csv: Some(CsvSetup {
+                    mapping,
+                    columns: preview.columns,
+                    sample: preview.sample,
+                    ignored,
+                    remembered,
+                    error,
+                }),
+                csv_key: Some(key),
+            })
+        }
+        _ => Ok(simple(
+            "OFX",
+            releveo_import::parse_ofx(&bytes).map_err(|e| read_error(&e))?,
+        )),
+    }
 }
 
 /// Aperçu d'un fichier de relevé : un aperçu par compte qu'il contient.
@@ -648,20 +744,25 @@ pub struct BankImportPreview {
     pub file_name: String,
     pub format: String,
     pub statements: Vec<releveo_db::StatementPreview>,
+    /// Pour un CSV : la correspondance des colonnes utilisée.
+    pub csv: Option<CsvSetup>,
 }
 
 /// Prépare l'import d'un relevé. `accounts[i]` force le compte du relevé `i`
-/// (sinon, compte reconnu ou proposé).
+/// (sinon, compte reconnu ou proposé). `csv` : correspondance des colonnes
+/// choisie par l'utilisateur, pour un CSV.
 #[tauri::command]
 #[specta::specta]
 pub fn bank_import_preview(
     state: State<'_, AppState>,
     path: String,
     accounts: Vec<Option<u32>>,
+    csv: Option<CsvMapping>,
 ) -> CommandResult<BankImportPreview> {
-    let statements = read_bank_file(&path)?;
     let db = db(&state)?;
-    let previews = statements
+    let file = read_bank_file(&db, &path, csv)?;
+    let previews = file
+        .statements
         .iter()
         .enumerate()
         .map(|(i, st)| {
@@ -674,8 +775,9 @@ pub fn bank_import_preview(
             .file_name()
             .map(|f| f.to_string_lossy().into_owned())
             .unwrap_or_default(),
-        format: "OFX".into(),
+        format: file.format.into(),
         statements: previews,
+        csv: file.csv,
     })
 }
 
@@ -693,21 +795,33 @@ pub struct StatementPlanInput {
 }
 
 /// Importe les relevés choisis, en une seule fois : si l'un échoue, rien
-/// n'est écrit.
+/// n'est écrit. La correspondance des colonnes d'un CSV est retenue pour les
+/// prochains fichiers du même format.
 #[tauri::command]
 #[specta::specta]
 pub fn import_bank_file(
     state: State<'_, AppState>,
     path: String,
     plans: Vec<StatementPlanInput>,
+    csv: Option<CsvMapping>,
 ) -> CommandResult<Vec<releveo_db::ImportOutcome>> {
-    let statements = read_bank_file(&path)?;
     let mut db = db(&state)?;
+    let file = read_bank_file(&db, &path, csv)?;
+    if let Some(error) = file.csv.as_ref().and_then(|c| c.error.clone()) {
+        return Err(CommandError::new(error));
+    }
+    let remembered = match (&file.csv_key, &file.csv) {
+        (Some(key), Some(setup)) => Some((
+            key.clone(),
+            serde_json::to_string(&setup.mapping).map_err(|e| read_error(&e))?,
+        )),
+        _ => None,
+    };
     Ok(db.write(|w| {
-        plans
+        let outcomes = plans
             .iter()
             .map(|p| {
-                let st = statements.get(p.statement as usize).ok_or_else(|| {
+                let st = file.statements.get(p.statement as usize).ok_or_else(|| {
                     releveo_db::DbError::Invalid("relevé introuvable dans le fichier".into())
                 })?;
                 w.import_bank_statement(
@@ -720,6 +834,10 @@ pub fn import_bank_file(
                     },
                 )
             })
-            .collect()
+            .collect::<Result<Vec<_>, _>>()?;
+        if let Some((key, json)) = &remembered {
+            w.set_meta(key, json)?;
+        }
+        Ok(outcomes)
     })?)
 }

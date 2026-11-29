@@ -7,7 +7,7 @@
 use chrono::NaiveDate;
 
 use crate::Money;
-use crate::model::{AccountKind, Payment};
+use crate::model::{AccountKind, Payment, StatementSource};
 
 /// Un relevé : les opérations d'un compte bancaire sur une période.
 #[derive(Debug, Clone, PartialEq)]
@@ -15,8 +15,14 @@ pub struct BankStatement {
     /// Identifiant stable du compte à la banque (pour le reconnaître au
     /// prochain import). Jamais affiché tel quel.
     pub account_ref: String,
-    /// Fin du numéro de compte, pour l'afficher (« •••• 1234 »).
+    /// Fin du numéro de compte, pour l'afficher (« •••• 1234 ») ; vide si le
+    /// fichier ne le donne pas.
     pub account_hint: String,
+    /// Nom du compte dans le logiciel qui a produit le fichier (QIF de Money
+    /// ou de Quicken), s'il est connu.
+    pub account_name: Option<String>,
+    /// Format du fichier.
+    pub source: StatementSource,
     pub kind: Option<AccountKind>,
     /// Code ISO de la devise (`EUR`).
     pub currency: Option<String>,
@@ -41,6 +47,9 @@ pub struct BankLine {
     /// Numéro de chèque.
     pub number: Option<String>,
     pub payment: Payment,
+    /// Catégorie donnée par le fichier (« Alimentation:Courses »), si le
+    /// logiciel qui l'a produit en a une.
+    pub category: Option<String>,
 }
 
 impl BankLine {
@@ -51,6 +60,40 @@ impl BankLine {
                 format!("{} {memo}", self.label)
             }
             _ => self.label.clone(),
+        }
+    }
+}
+
+impl BankStatement {
+    /// Donne un identifiant aux lignes qui n'en ont pas (QIF, CSV), pour
+    /// reconnaître les doublons au prochain import du même relevé, ou d'un
+    /// relevé qui le chevauche. Il est construit à partir de la date, du
+    /// montant et du libellé, et numérote les lignes identiques d'un même jour.
+    pub fn fill_missing_refs(&mut self) {
+        let mut seen: std::collections::HashMap<String, u32> = std::collections::HashMap::new();
+        for line in &mut self.lines {
+            if line.bank_ref.is_some() {
+                continue;
+            }
+            let base = format!(
+                "gen:{}:{}:{}",
+                line.date,
+                line.amount.cents(),
+                normalize_label(&line.full_label())
+            );
+            let n = seen.entry(base.clone()).or_insert(0);
+            *n += 1;
+            line.bank_ref = Some(format!("{base}:{n}"));
+        }
+    }
+
+    /// Période couverte, d'après les lignes, si le fichier ne la donne pas.
+    pub fn fill_period(&mut self) {
+        if self.start.is_none() {
+            self.start = self.lines.iter().map(|l| l.date).min();
+        }
+        if self.end.is_none() {
+            self.end = self.lines.iter().map(|l| l.date).max();
         }
     }
 }
@@ -114,6 +157,7 @@ mod tests {
             memo: None,
             number: None,
             payment: Payment::DebitCard,
+            category: None,
         };
         assert_eq!(line.full_label(), "CB SHOP");
         line.memo = Some("PARIS".into());
@@ -124,5 +168,54 @@ mod tests {
             "CB SHOP",
             "complément déjà dans le libellé"
         );
+    }
+
+    #[test]
+    fn identifiants_generes() {
+        let line = |day, label: &str, bank_ref: Option<&str>| BankLine {
+            bank_ref: bank_ref.map(str::to_owned),
+            date: NaiveDate::from_ymd_opt(2026, 9, day).unwrap(),
+            amount: Money::from_cents(-250),
+            label: label.into(),
+            memo: None,
+            number: None,
+            payment: Payment::None,
+            category: None,
+        };
+        let mut st = BankStatement {
+            account_ref: String::new(),
+            account_hint: String::new(),
+            account_name: None,
+            source: StatementSource::Csv,
+            kind: None,
+            currency: None,
+            start: None,
+            end: None,
+            closing: None,
+            lines: vec![
+                line(3, "Boulangerie 12", None),
+                line(3, "BOULANGERIE 15", None),
+                line(4, "Boulangerie", Some("FIT1")),
+                line(1, "Café", None),
+            ],
+        };
+        st.fill_missing_refs();
+        st.fill_period();
+        let refs: Vec<_> = st
+            .lines
+            .iter()
+            .map(|l| l.bank_ref.as_deref().unwrap())
+            .collect();
+        assert_eq!(
+            refs,
+            [
+                "gen:2026-09-03:-250:BOULANGERIE:1",
+                "gen:2026-09-03:-250:BOULANGERIE:2",
+                "FIT1",
+                "gen:2026-09-01:-250:CAFE:1",
+            ]
+        );
+        assert_eq!(st.start, NaiveDate::from_ymd_opt(2026, 9, 1));
+        assert_eq!(st.end, NaiveDate::from_ymd_opt(2026, 9, 4));
     }
 }

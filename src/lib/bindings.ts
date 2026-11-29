@@ -102,14 +102,16 @@ export const commands = {
 	openBackupsFolder: (options?: InvokeOptions) => __TAURI_INVOKE<null>("open_backups_folder", undefined, options),
 	/**
 	 *  Prépare l'import d'un relevé. `accounts[i]` force le compte du relevé `i`
-	 *  (sinon, compte reconnu ou proposé).
+	 *  (sinon, compte reconnu ou proposé). `csv` : correspondance des colonnes
+	 *  choisie par l'utilisateur, pour un CSV.
 	 */
-	bankImportPreview: (path: string, accounts: (number | null)[], options?: InvokeOptions) => __TAURI_INVOKE<BankImportPreview_Serialize>("bank_import_preview", { path, accounts }, options),
+	bankImportPreview: (path: string, accounts: (number | null)[], csv: CsvMapping_Deserialize | null, options?: InvokeOptions) => __TAURI_INVOKE<BankImportPreview_Serialize>("bank_import_preview", { path, accounts, csv }, options),
 	/**
 	 *  Importe les relevés choisis, en une seule fois : si l'un échoue, rien
-	 *  n'est écrit.
+	 *  n'est écrit. La correspondance des colonnes d'un CSV est retenue pour les
+	 *  prochains fichiers du même format.
 	 */
-	importBankFile: (path: string, plans: StatementPlanInput[], options?: InvokeOptions) => __TAURI_INVOKE<ImportOutcome[]>("import_bank_file", { path, plans }, options),
+	importBankFile: (path: string, plans: StatementPlanInput[], csv: CsvMapping_Deserialize | null, options?: InvokeOptions) => __TAURI_INVOKE<ImportOutcome[]>("import_bank_file", { path, plans, csv }, options),
 };
 
 /* Types */
@@ -310,6 +312,8 @@ export type BankImportPreview_Deserialize = {
 	fileName: string,
 	format: string,
 	statements: StatementPreview_Deserialize[],
+	/**  Pour un CSV : la correspondance des colonnes utilisée. */
+	csv?: CsvSetup_Deserialize | null,
 };
 
 /**  Aperçu d'un fichier de relevé : un aperçu par compte qu'il contient. */
@@ -317,6 +321,8 @@ export type BankImportPreview_Serialize = {
 	fileName: string,
 	format: string,
 	statements: StatementPreview_Serialize[],
+	/**  Pour un CSV : la correspondance des colonnes utilisée. */
+	csv: CsvSetup_Serialize | null,
 };
 
 /**  Une catégorie dans l'écran de gestion. */
@@ -403,6 +409,116 @@ export type CommandError = {
 	message: string,
 };
 
+/**
+ *  Où trouver chaque information dans les colonnes du fichier (numérotées à
+ *  partir de 0).
+ */
+export type CsvMapping = CsvMapping_Serialize | CsvMapping_Deserialize;
+
+/**
+ *  Où trouver chaque information dans les colonnes du fichier (numérotées à
+ *  partir de 0).
+ */
+export type CsvMapping_Deserialize = {
+	/**  `;`, `,`, tabulation ou `|`. */
+	delimiter: string,
+	/**  Ligne des titres de colonnes, s'il y en a une. */
+	header?: number | null,
+	date: number,
+	dateOrder: DateOrder,
+	label: number,
+	memo?: number | null,
+	category?: number | null,
+	/**  Montant signé. Sinon, `debit` et `credit`. */
+	amount?: number | null,
+	/**  Dépenses (le signe du fichier est ignoré : toujours négatif). */
+	debit?: number | null,
+	/**  Recettes (toujours positif). */
+	credit?: number | null,
+	decimal: Decimal,
+};
+
+/**
+ *  Où trouver chaque information dans les colonnes du fichier (numérotées à
+ *  partir de 0).
+ */
+export type CsvMapping_Serialize = {
+	/**  `;`, `,`, tabulation ou `|`. */
+	delimiter: string,
+	/**  Ligne des titres de colonnes, s'il y en a une. */
+	header: number | null,
+	date: number,
+	dateOrder: DateOrder,
+	label: number,
+	memo: number | null,
+	category: number | null,
+	/**  Montant signé. Sinon, `debit` et `credit`. */
+	amount: number | null,
+	/**  Dépenses (le signe du fichier est ignoré : toujours négatif). */
+	debit: number | null,
+	/**  Recettes (toujours positif). */
+	credit: number | null,
+	decimal: Decimal,
+};
+
+/**
+ *  Réglage de l'import d'un CSV : la correspondance des colonnes et ce qu'il
+ *  faut pour la vérifier.
+ */
+export type CsvSetup = CsvSetup_Serialize | CsvSetup_Deserialize;
+
+/**
+ *  Réglage de l'import d'un CSV : la correspondance des colonnes et ce qu'il
+ *  faut pour la vérifier.
+ */
+export type CsvSetup_Deserialize = {
+	mapping: CsvMapping_Deserialize,
+	/**  Titres des colonnes, ou « Colonne 3 ». */
+	columns: string[],
+	/**  Les premières lignes du tableau. */
+	sample: string[][],
+	/**  Lignes sans date lisible, ignorées (titres, solde en bas…). */
+	ignored: number,
+	/**  Correspondance retenue lors d'un import précédent de ce format. */
+	remembered: boolean,
+	/**  Pourquoi le relevé n'a pas pu être lu avec cette correspondance. */
+	error?: string | null,
+};
+
+/**
+ *  Réglage de l'import d'un CSV : la correspondance des colonnes et ce qu'il
+ *  faut pour la vérifier.
+ */
+export type CsvSetup_Serialize = {
+	mapping: CsvMapping_Serialize,
+	/**  Titres des colonnes, ou « Colonne 3 ». */
+	columns: string[],
+	/**  Les premières lignes du tableau. */
+	sample: string[][],
+	/**  Lignes sans date lisible, ignorées (titres, solde en bas…). */
+	ignored: number,
+	/**  Correspondance retenue lors d'un import précédent de ce format. */
+	remembered: boolean,
+	/**  Pourquoi le relevé n'a pas pu être lu avec cette correspondance. */
+	error: string | null,
+};
+
+/**  Ordre du jour, du mois et de l'année dans une date écrite en chiffres. */
+export type DateOrder = 
+/**  31/12/2026, à la française. */
+"dmy" | 
+/**  12/31/2026, à l'américaine. */
+"mdy" | 
+/**  2026-12-31. */
+"ymd";
+
+/**  Séparateur décimal d'un montant. */
+export type Decimal = 
+/**  1 234,56 */
+"comma" | 
+/**  1,234.56 */
+"point";
+
 /**  L'opération existante à laquelle une ligne correspond. */
 export type ExistingOp = ExistingOp_Serialize | ExistingOp_Deserialize;
 
@@ -433,7 +549,9 @@ export type GuessSource =
 /**  Une opération passée au libellé semblable. */
 "history" | 
 /**  Le nom d'un tiers trouvé dans le libellé. */
-"payee";
+"payee" | 
+/**  La catégorie indiquée dans le fichier. */
+"file";
 
 /**  Une ligne du relevé dans l'aperçu. */
 export type ImportLine = ImportLine_Serialize | ImportLine_Deserialize;
@@ -619,8 +737,10 @@ export type StatementPreview = StatementPreview_Serialize | StatementPreview_Des
 
 /**  Aperçu d'un relevé. */
 export type StatementPreview_Deserialize = {
-	/**  Fin du numéro de compte (« 1234 »). */
+	/**  Fin du numéro de compte (« 1234 »), vide si le fichier ne le donne pas. */
 	accountHint: string,
+	/**  Nom du compte dans le logiciel qui a produit le fichier (QIF). */
+	accountName?: string | null,
 	kind?: string | null,
 	currency?: string | null,
 	start?: string | null,
@@ -639,8 +759,10 @@ export type StatementPreview_Deserialize = {
 
 /**  Aperçu d'un relevé. */
 export type StatementPreview_Serialize = {
-	/**  Fin du numéro de compte (« 1234 »). */
+	/**  Fin du numéro de compte (« 1234 »), vide si le fichier ne le donne pas. */
 	accountHint: string,
+	/**  Nom du compte dans le logiciel qui a produit le fichier (QIF). */
+	accountName: string | null,
 	kind: string | null,
 	currency: string | null,
 	start: string | null,

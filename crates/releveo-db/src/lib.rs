@@ -118,6 +118,17 @@ impl Database {
         )?)
     }
 
+    /// Valeur enregistrée sous cette clé (réglages, formats CSV retenus…).
+    pub fn meta(&self, key: &str) -> Result<Option<String>> {
+        use rusqlite::OptionalExtension;
+        Ok(self
+            .conn
+            .query_row("SELECT value FROM meta WHERE key = ?1", [key], |row| {
+                row.get(0)
+            })
+            .optional()?)
+    }
+
     /// Exécute des écritures dans une seule transaction : si `f` échoue, rien
     /// n'est écrit.
     pub fn write<T>(&mut self, f: impl FnOnce(&Writer<'_>) -> Result<T>) -> Result<T> {

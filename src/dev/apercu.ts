@@ -4,15 +4,21 @@
  * FICTIF des tests (`cargo run -p releveo-import --example apercu_json`).
  *
  * Actif uniquement en développement, hors de l'app Tauri, et seulement si
- * l'URL contient `?apercu` (`?apercu=vide` pour l'écran d'import).
+ * l'URL contient `?apercu` (`?apercu=vide` pour l'écran d'import). Le relevé
+ * bancaire proposé à l'import est l'OFX, ou `&releve=csv` / `&releve=qif`.
  */
 import data from "./apercu.json";
 
 type Args = Record<string, unknown> | undefined;
 
 export function installApercu() {
-  const mode = new URLSearchParams(window.location.search).get("apercu");
+  const params = new URLSearchParams(window.location.search);
+  const mode = params.get("apercu");
   if (mode === null) return;
+  const bankFile =
+    ({ csv: "banque-a.csv", qif: "money.qif" } as Record<string, keyof typeof data.bankImport>)[
+      params.get("releve") ?? ""
+    ] ?? "exemple.ofx";
   let empty = mode === "vide";
 
   // Référentiels modifiables le temps de la session, pour essayer les écrans.
@@ -91,21 +97,30 @@ export function installApercu() {
         : detail;
     },
     "plugin:dialog|open": (a) =>
-      JSON.stringify(a ?? {}).includes("ofx") ? "exemple.ofx" : "exemple.xhb",
-    bank_import_preview: (a) =>
-      (a?.accounts as (number | null)[] | undefined)?.[0] != null
-        ? data.bankImport.courant
-        : data.bankImport.auto,
+      JSON.stringify(a ?? {}).includes("ofx") ? bankFile : "exemple.xhb",
+    bank_import_preview: (a) => {
+      const sets = data.bankImport[a?.path as keyof typeof data.bankImport];
+      const chosen = (a?.accounts as (number | null)[] | undefined)?.some((x) => x != null);
+      const preview = structuredClone(chosen ? sets.courant : sets.auto) as {
+        csv: { mapping: unknown } | null;
+      };
+      // La correspondance choisie est reprise telle quelle (l'aperçu ne relit pas le fichier).
+      if (preview.csv && a?.csv) preview.csv.mapping = a.csv;
+      return preview;
+    },
     import_bank_file: (a) => {
-      const plan = (a?.plans as { skip: number[]; forceNew: number[] }[])[0];
-      const lines = data.bankImport.courant.statements[0].lines.filter(
-        (l) => !plan.skip.includes(l.index),
-      );
-      const linked = lines.filter(
-        (l) => l.action === "matched" && !plan.forceNew.includes(l.index),
-      ).length;
-      const created = lines.filter((l) => l.action !== "duplicate").length - linked;
-      return [{ accountId: 1, created, linked, duplicates: 0, skipped: 0, months: ["2026-11"] }];
+      const plans = a?.plans as { statement: number; skip: number[]; forceNew: number[] }[];
+      const sets = data.bankImport[a?.path as keyof typeof data.bankImport];
+      return plans.map((plan) => {
+        const lines = sets.courant.statements[plan.statement].lines.filter(
+          (l) => !plan.skip.includes(l.index),
+        );
+        const linked = lines.filter(
+          (l) => l.action === "matched" && !plan.forceNew.includes(l.index),
+        ).length;
+        const created = lines.filter((l) => l.action !== "duplicate").length - linked;
+        return { accountId: 1, created, linked, duplicates: 0, skipped: 0, months: ["2026-11"] };
+      });
     },
     import_homebank: () => data.importReport,
     reset_wallet: () => "(aperçu)",

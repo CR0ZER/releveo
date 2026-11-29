@@ -58,7 +58,7 @@ export function CommandPalette({
         <CommandSeparator />
         <CommandGroup heading="Actions">
           <CommandItem
-            keywords={["ofx", "banque", "import"]}
+            keywords={["ofx", "qif", "csv", "money", "banque", "import"]}
             onSelect={() =>
               run(() => {
                 void navigate({ to: "/" });

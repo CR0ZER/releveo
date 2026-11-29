@@ -34,19 +34,55 @@ fn main() {
         months.insert(key, json!(list));
     }
 
-    // Aperçu de l'import du relevé OFX fictif : compte à choisir, puis
-    // « Compte courant ».
+    // Aperçu de l'import des relevés fictifs (OFX, CSV, QIF) : compte à
+    // choisir (ou reconnu), puis « Compte courant ».
     let ofx = releveo_import::parse_ofx(include_bytes!("../tests/fixtures/exemple.ofx")).unwrap();
-    let preview = |account| {
+    let qif = releveo_import::parse_qif(include_bytes!("../tests/fixtures/money.qif")).unwrap();
+    let csv_file =
+        releveo_import::csv::CsvFile::new(include_bytes!("../tests/fixtures/banque-a.csv"));
+    let detection = csv_file.detect().unwrap();
+    let csv_read = csv_file
+        .statement(&detection.mapping, format!("csv:{}", detection.signature))
+        .unwrap();
+    let csv_preview = csv_file.preview(&detection.mapping);
+    let csv_setup = json!({
+        "mapping": detection.mapping,
+        "columns": csv_preview.columns,
+        "sample": csv_preview.sample,
+        "ignored": csv_read.ignored,
+        "remembered": false,
+        "error": null,
+    });
+    let preview = |file: &str,
+                   format: &str,
+                   statements: &[releveo_core::bank::BankStatement],
+                   account,
+                   csv: &Value| {
         json!({
-            "fileName": "exemple.ofx",
-            "format": "OFX",
-            "statements": [db.bank_import_preview(&ofx[0], account).unwrap()],
+            "fileName": file,
+            "format": format,
+            "statements": statements
+                .iter()
+                .map(|st| db.bank_import_preview(st, account).unwrap())
+                .collect::<Vec<_>>(),
+            "csv": csv,
         })
     };
+    let courant = Some(accounts[0].id);
+    let csv_statements = [csv_read.statement];
     let bank_import = json!({
-        "auto": preview(None),
-        "courant": preview(Some(accounts[0].id)),
+        "exemple.ofx": {
+            "auto": preview("exemple.ofx", "OFX", &ofx, None, &Value::Null),
+            "courant": preview("exemple.ofx", "OFX", &ofx, courant, &Value::Null),
+        },
+        "banque-a.csv": {
+            "auto": preview("banque-a.csv", "CSV", &csv_statements, None, &csv_setup),
+            "courant": preview("banque-a.csv", "CSV", &csv_statements, courant, &csv_setup),
+        },
+        "money.qif": {
+            "auto": preview("money.qif", "QIF", &qif, None, &Value::Null),
+            "courant": preview("money.qif", "QIF", &qif, courant, &Value::Null),
+        },
     });
 
     let out = json!({

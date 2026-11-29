@@ -35,7 +35,9 @@ export async function chooseBankFile(): Promise<string | null> {
     title: "Choisir un relevé bancaire",
     multiple: false,
     directory: false,
-    filters: [{ name: "Relevé bancaire OFX", extensions: ["ofx", "qfx"] }],
+    filters: [
+      { name: "Relevé bancaire (OFX, QIF, CSV)", extensions: ["ofx", "qfx", "qif", "csv"] },
+    ],
   });
   return typeof path === "string" ? path : null;
 }
