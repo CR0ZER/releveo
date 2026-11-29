@@ -1,7 +1,9 @@
 import { open } from "@tauri-apps/plugin-dialog";
 import { FileUp, LoaderCircle } from "lucide-react";
+import { useState } from "react";
 import { AppIcon } from "@/components/brand/logo";
 import { Button } from "@/components/ui/button";
+import { AccountDialog } from "@/features/comptes/account-dialog";
 import { type ImportReport, useImportHomebank } from "@/features/wallet/queries";
 import { errorMessage } from "@/lib/errors";
 
@@ -11,6 +13,7 @@ import { errorMessage } from "@/lib/errors";
  */
 export function HomebankImport({ onImported }: { onImported: (report: ImportReport) => void }) {
   const importer = useImportHomebank();
+  const [creating, setCreating] = useState(false);
 
   const choose = async () => {
     const path = await open({
@@ -43,11 +46,21 @@ export function HomebankImport({ onImported }: { onImported: (report: ImportRepo
           Import en cours…
         </p>
       ) : (
-        <Button size="lg" onClick={choose} className="h-11 rounded-lg px-5 text-[15px]">
-          <FileUp />
-          Choisir le fichier HomeBank
-        </Button>
+        <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
+          <Button size="lg" onClick={choose} className="h-11 rounded-lg px-5 text-[15px]">
+            <FileUp />
+            Choisir le fichier HomeBank
+          </Button>
+          <Button
+            variant="link"
+            onClick={() => setCreating(true)}
+            className="px-0 text-[14px] text-muted-foreground"
+          >
+            Ou partir de zéro : créer un compte
+          </Button>
+        </div>
       )}
+      {creating && <AccountDialog onClose={() => setCreating(false)} />}
 
       {importer.error && (
         <div

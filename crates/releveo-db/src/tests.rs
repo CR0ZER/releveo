@@ -727,3 +727,211 @@ fn gerer_les_tags() {
     f.db.write(|w| w.delete_tag(a)).unwrap();
     assert!(f.db.tags_admin().unwrap().is_empty());
 }
+
+fn account_edit(name: &str) -> AccountEdit {
+    AccountEdit {
+        name: name.into(),
+        kind: AccountKind::Savings,
+        group_name: Some("Épargne".into()),
+        institution: Some("Banque".into()),
+        number: None,
+        initial_balance: Money::from_cents(10_000),
+        overdraft_limit: None,
+        exclude_reports: false,
+        notes: None,
+    }
+}
+
+fn account_named(f: &Fixture, name: &str) -> AccountAdmin {
+    f.db.accounts_admin()
+        .unwrap()
+        .into_iter()
+        .find(|a| a.name == name)
+        .unwrap()
+}
+
+#[test]
+fn creer_et_modifier_un_compte() {
+    let mut f = fixture();
+    let id =
+        f.db.write(|w| w.create_account(&account_edit("LEP")))
+            .unwrap();
+    let lep = account_named(&f, "LEP");
+    assert_eq!(lep.id, id);
+    assert_eq!(lep.currency, "EUR", "devise de base du portefeuille");
+    assert_eq!(lep.position, 1, "placé après les autres (positions à 0)");
+    assert_eq!(lep.group_name.as_deref(), Some("Épargne"));
+    assert_eq!(lep.usage, 0);
+
+    // Nom vide ou déjà pris (sans tenir compte de la casse) : refusé.
+    assert!(
+        f.db.write(|w| w.create_account(&account_edit("  ")))
+            .is_err()
+    );
+    assert!(
+        f.db.write(|w| w.create_account(&account_edit("courant")))
+            .is_err()
+    );
+
+    let mut e = account_edit("Livret d'épargne populaire");
+    e.initial_balance = Money::from_cents(25_000);
+    e.overdraft_limit = Some(Money::from_cents(-10_000));
+    f.db.write(|w| w.update_account(id, &e)).unwrap();
+    let lep = account_named(&f, "Livret d'épargne populaire");
+    assert_eq!(lep.initial_balance, 25_000);
+    assert_eq!(lep.overdraft_limit, Some(-10_000));
+    // Garder son propre nom est permis.
+    f.db.write(|w| w.update_account(id, &e)).unwrap();
+
+    let summary = f.db.accounts(d(11, 30)).unwrap();
+    let s = summary.iter().find(|a| a.id == id).unwrap();
+    assert_eq!(s.balance_today, 25_000, "le solde initial compte");
+}
+
+#[test]
+fn le_premier_compte_cree_l_euro() {
+    let mut db = Database::open_in_memory().unwrap();
+    db.write(|w| w.create_account(&account_edit("Courant")))
+        .unwrap();
+    let accounts = db.accounts_admin().unwrap();
+    assert_eq!(accounts.len(), 1);
+    assert_eq!(accounts[0].currency, "EUR");
+}
+
+#[test]
+fn cloturer_reordonner_et_supprimer_un_compte() {
+    let mut f = fixture();
+    let (courant, livret) = (f.courant, f.livret);
+
+    f.db.write(|w| w.set_account_closed(livret, true)).unwrap();
+    assert!(account_named(&f, "Livret").closed);
+    f.db.write(|w| w.set_account_closed(livret, false)).unwrap();
+    assert!(!account_named(&f, "Livret").closed);
+
+    f.db.write(|w| w.reorder_accounts(&[livret, courant]))
+        .unwrap();
+    let order: Vec<Id> =
+        f.db.accounts_admin()
+            .unwrap()
+            .iter()
+            .map(|a| a.id)
+            .collect();
+    assert_eq!(order, vec![livret, courant]);
+    assert!(
+        f.db.write(|w| w.reorder_accounts(&[livret])).is_err(),
+        "il manque un compte"
+    );
+    assert!(
+        f.db.write(|w| w.reorder_accounts(&[livret, livret]))
+            .is_err()
+    );
+
+    // Un compte avec des opérations ne se supprime pas.
+    assert!(f.db.write(|w| w.delete_account(courant)).is_err());
+    let vide =
+        f.db.write(|w| w.create_account(&account_edit("Vide")))
+            .unwrap();
+    f.db.write(|w| w.delete_account(vide)).unwrap();
+    assert_eq!(f.db.accounts_admin().unwrap().len(), 2);
+}
+
+#[test]
+fn sauvegarde_automatique_quotidienne() {
+    let f = fixture();
+    let dir = tempfile::tempdir().unwrap();
+    let day = |n: u32| NaiveDate::from_ymd_opt(2026, 11, n).unwrap();
+
+    let first = f.db.daily_backup(dir.path(), day(1), 3).unwrap();
+    assert!(first.is_some());
+    assert!(
+        f.db.daily_backup(dir.path(), day(1), 3).unwrap().is_none(),
+        "une seule par jour"
+    );
+    for n in 2..=5 {
+        f.db.daily_backup(dir.path(), day(n), 3).unwrap();
+    }
+    // Une sauvegarde manuelle n'est jamais supprimée par la rotation.
+    f.db.backup_to(dir.path().join("manuelle_2026-11-01_10h00m00s.db"))
+        .unwrap();
+    f.db.daily_backup(dir.path(), day(6), 3).unwrap();
+
+    let list = list_backups(dir.path()).unwrap();
+    let mut autos: Vec<&str> = list
+        .iter()
+        .filter(|b| b.kind == "auto")
+        .map(|b| b.file_name.as_str())
+        .collect();
+    autos.sort_unstable();
+    assert_eq!(
+        autos,
+        [
+            "auto_2026-11-04.db",
+            "auto_2026-11-05.db",
+            "auto_2026-11-06.db"
+        ]
+    );
+    assert!(list.iter().any(|b| b.kind == "manuelle"));
+    assert!(list.iter().all(|b| b.size > 0));
+
+    // Portefeuille vide : rien à sauvegarder.
+    let empty = Database::open_in_memory().unwrap();
+    assert!(empty.daily_backup(dir.path(), day(7), 3).unwrap().is_none());
+    assert!(list_backups(&dir.path().join("absent")).unwrap().is_empty());
+}
+
+#[test]
+fn restaurer_une_sauvegarde() {
+    let mut f = fixture();
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("manuelle_test.db");
+    f.db.backup_to(&path).unwrap();
+
+    f.db.clear_wallet().unwrap();
+    assert!(f.db.is_empty().unwrap());
+    f.db.restore_from(&path).unwrap();
+    assert_eq!(f.db.stats().unwrap().transactions, 7);
+    assert_eq!(f.db.stats().unwrap().accounts, 2);
+
+    // Un fichier qui n'est pas une base Releveo est refusé sans rien toucher.
+    let bad = dir.path().join("autre.db");
+    std::fs::write(&bad, b"pas une base").unwrap();
+    assert!(f.db.restore_from(&bad).is_err());
+    let foreign = dir.path().join("etrangere.db");
+    Connection::open(&foreign)
+        .unwrap()
+        .execute("CREATE TABLE x (y)", [])
+        .unwrap();
+    assert!(f.db.restore_from(&foreign).is_err());
+    assert_eq!(f.db.stats().unwrap().transactions, 7);
+
+    // Seuls les noms de fichiers du dossier sont acceptés.
+    assert!(backup_path(dir.path(), "manuelle_test.db").is_ok());
+    assert!(backup_path(dir.path(), "../manuelle_test.db").is_err());
+    assert!(backup_path(dir.path(), "absente.db").is_err());
+}
+
+#[test]
+fn restaurer_dans_une_base_sur_disque() {
+    let f = fixture();
+    let dir = tempfile::tempdir().unwrap();
+    let backup = dir.path().join("auto_2026-11-01.db");
+    f.db.backup_to(&backup).unwrap();
+
+    // Comme dans l'app : un fichier en WAL, avec des données à remplacer.
+    let path = dir.path().join("releveo.db");
+    let mut db = Database::open(&path).unwrap();
+    db.write(|w| w.create_account(&account_edit("Autre")))
+        .unwrap();
+    db.restore_from(&backup).unwrap();
+    assert_eq!(db.stats().unwrap().transactions, 7);
+    drop(db);
+
+    let reopened = Database::open(&path).unwrap();
+    let names: Vec<String> = reopened
+        .accounts_admin()
+        .unwrap()
+        .into_iter()
+        .map(|a| a.name)
+        .collect();
+    assert_eq!(names, ["Courant", "Livret"]);
+}

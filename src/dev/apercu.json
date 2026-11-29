@@ -61,6 +61,72 @@
       "position": 3
     }
   ],
+  "accountsAdmin": [
+    {
+      "closed": false,
+      "currency": "EUR",
+      "excludeReports": false,
+      "groupName": null,
+      "id": 1,
+      "initialBalance": 100000,
+      "institution": "Banque d'exemple",
+      "kind": "bank",
+      "name": "Compte courant",
+      "notes": null,
+      "number": null,
+      "overdraftLimit": -50000,
+      "position": 1,
+      "usage": 13
+    },
+    {
+      "closed": false,
+      "currency": "EUR",
+      "excludeReports": false,
+      "groupName": null,
+      "id": 2,
+      "initialBalance": 500000,
+      "institution": null,
+      "kind": "savings",
+      "name": "Livret",
+      "notes": null,
+      "number": null,
+      "overdraftLimit": null,
+      "position": 2,
+      "usage": 1
+    },
+    {
+      "closed": false,
+      "currency": "USD",
+      "excludeReports": false,
+      "groupName": null,
+      "id": 4,
+      "initialBalance": 10000,
+      "institution": null,
+      "kind": "bank",
+      "name": "Compte en dollars",
+      "notes": null,
+      "number": null,
+      "overdraftLimit": null,
+      "position": 4,
+      "usage": 1
+    },
+    {
+      "closed": true,
+      "currency": "EUR",
+      "excludeReports": false,
+      "groupName": null,
+      "id": 3,
+      "initialBalance": 5000,
+      "institution": null,
+      "kind": "bank",
+      "name": "Ancien compte",
+      "notes": null,
+      "number": null,
+      "overdraftLimit": null,
+      "position": 3,
+      "usage": 1
+    }
+  ],
   "categories": [
     {
       "fullName": "Alimentation",

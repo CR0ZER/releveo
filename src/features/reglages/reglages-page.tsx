@@ -11,9 +11,11 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
+import { AccountsManager } from "@/features/comptes/accounts-manager";
 import { CategoriesManager } from "@/features/referentiels/categories-manager";
 import { PayeesManager } from "@/features/referentiels/payees-manager";
 import { TagsManager } from "@/features/referentiels/tags-manager";
+import { BackupsSection } from "@/features/sauvegardes/backups-section";
 import { useResetWallet, useWalletStats } from "@/features/wallet/queries";
 import { commands } from "@/lib/bindings";
 import { errorMessage } from "@/lib/errors";
@@ -153,9 +155,11 @@ function AboutSection() {
 
 const SECTIONS = [
   { id: "portefeuille", label: "Portefeuille", render: () => <WalletSection /> },
+  { id: "comptes", label: "Comptes", render: () => <AccountsManager /> },
   { id: "categories", label: "Catégories", render: () => <CategoriesManager /> },
   { id: "tiers", label: "Tiers", render: () => <PayeesManager /> },
   { id: "tags", label: "Tags", render: () => <TagsManager /> },
+  { id: "sauvegardes", label: "Sauvegardes", render: () => <BackupsSection /> },
   { id: "a-propos", label: "À propos", render: () => <AboutSection /> },
 ] as const;
 

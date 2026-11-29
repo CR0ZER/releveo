@@ -10,7 +10,7 @@ repository.workspace = true
 [dependencies]
 chrono.workspace = true
 thiserror.workspace = true
-rusqlite = { version = "0.43", features = ["bundled"] }
+rusqlite = { version = "0.43", features = ["backup", "bundled"] }
 rusqlite_migration = "2.9"
 releveo-core.workspace = true
 serde.workspace = true

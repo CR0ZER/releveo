@@ -17,6 +17,14 @@ use tauri_specta::{Builder, collect_commands};
 /// (`%APPDATA%\com.releveo.desktop\` sous Windows).
 const DB_FILE_NAME: &str = "releveo.db";
 
+/// Nombre de sauvegardes automatiques quotidiennes conservées.
+pub const AUTO_BACKUPS_KEPT: u32 = 30;
+
+/// Dossier des sauvegardes, à côté de la base.
+pub fn backups_dir(app: &tauri::AppHandle) -> tauri::Result<std::path::PathBuf> {
+    Ok(app.path().app_data_dir()?.join("sauvegardes"))
+}
+
 /// État partagé entre les commandes.
 pub struct AppState {
     pub db: Mutex<Database>,
@@ -54,6 +62,16 @@ pub fn specta_builder() -> Builder<tauri::Wry> {
         commands::rename_tag,
         commands::merge_tags,
         commands::delete_tag,
+        commands::accounts_admin,
+        commands::create_account,
+        commands::update_account,
+        commands::set_account_closed,
+        commands::reorder_accounts,
+        commands::delete_account,
+        commands::backups,
+        commands::backup_now,
+        commands::restore_backup,
+        commands::open_backups_folder,
     ])
 }
 
@@ -85,6 +103,13 @@ pub fn run() {
 
             let data_dir = app.path().app_data_dir()?;
             let db = Database::open(data_dir.join(DB_FILE_NAME))?;
+            // Sauvegarde du jour, à l'ouverture. Un échec ne doit pas
+            // empêcher d'utiliser l'app.
+            let today = chrono::Local::now().date_naive();
+            let kept = AUTO_BACKUPS_KEPT as usize;
+            if let Err(e) = db.daily_backup(&backups_dir(app.handle())?, today, kept) {
+                eprintln!("sauvegarde automatique impossible : {e}");
+            }
             app.manage(AppState { db: Mutex::new(db) });
             Ok(())
         })
