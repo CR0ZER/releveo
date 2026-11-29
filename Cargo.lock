@@ -3019,6 +3019,7 @@ name = "releveo-db"
 version = "0.1.0"
 dependencies = [
  "chrono",
+ "regex",
  "releveo-core",
  "rusqlite",
  "rusqlite_migration",

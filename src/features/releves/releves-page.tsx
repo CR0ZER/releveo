@@ -21,6 +21,7 @@ import { BankCheckLine } from "@/features/import-bancaire/bank-check";
 import { BankImportDialog } from "@/features/import-bancaire/bank-import-dialog";
 import { chooseBankFile, useBankImportRequests } from "@/features/import-bancaire/request";
 import { ImportReportView } from "@/features/import/import-report";
+import { RuleDialog } from "@/features/regles/rule-dialog";
 import { CategoryBreakdown } from "@/features/releves/category-breakdown";
 import {
   type LedgerFilter,
@@ -48,8 +49,10 @@ import {
   useReconcileTransactions,
   useSetCategory,
   useSetStatus,
+  useWalletMutation,
   useWalletStats,
 } from "@/features/wallet/queries";
+import { commands, type RuleDraft_Serialize as RuleDraft } from "@/lib/bindings";
 import { errorMessage } from "@/lib/errors";
 import { currentMonth, monthName, monthTitle, nextMonth } from "@/lib/months";
 import { cn } from "@/lib/utils";
@@ -169,6 +172,8 @@ function MonthsView() {
   const [entry, setEntry] = useState<TransactionDialogMode | null>(null);
   const [importPath, setImportPath] = useState<string | null>(null);
   const [confirm, setConfirm] = useState<Confirm | null>(null);
+  const [ruleDraft, setRuleDraft] = useState<RuleDraft | null>(null);
+  const applyRules = useWalletMutation((ids: number[]) => commands.applyRules(ids));
 
   const setStatus = useSetStatus();
   const setCategory = useSetCategory();
@@ -281,6 +286,29 @@ function MonthsView() {
     removeBlocked: reconciledSel.length
       ? "Une opération rapprochée ne se supprime pas : dé-rapproche-la d'abord"
       : undefined,
+    applyRules: active.length
+      ? () =>
+          applyRules.mutate(
+            active.map((t) => t.id),
+            {
+              onSuccess: (n) =>
+                setNotice(
+                  n === 0
+                    ? "Aucune règle ne change ces opérations."
+                    : `${plural(n, "opération modifiée", "opérations modifiées")} par les règles.`,
+                ),
+              onError: (e) => setNotice(errorMessage(e)),
+            },
+          )
+      : undefined,
+    createRule:
+      selectedRows.length === 1
+        ? () =>
+            void commands
+              .ruleDraft(selectedRows[0].id)
+              .then(setRuleDraft)
+              .catch((e: unknown) => setNotice(errorMessage(e)))
+        : undefined,
   };
 
   const onShortcut = (shortcut: LedgerShortcut) => {
@@ -311,6 +339,13 @@ function MonthsView() {
       )}
       {actions.unreconcile && (
         <ContextMenuItem onSelect={actions.unreconcile}>Dé-rapprocher…</ContextMenuItem>
+      )}
+      {(actions.createRule || actions.applyRules) && <ContextMenuSeparator />}
+      {actions.createRule && (
+        <ContextMenuItem onSelect={actions.createRule}>Créer une règle…</ContextMenuItem>
+      )}
+      {actions.applyRules && (
+        <ContextMenuItem onSelect={actions.applyRules}>Appliquer les règles</ContextMenuItem>
       )}
       <ContextMenuSeparator />
       <ContextMenuItem
@@ -632,6 +667,9 @@ function MonthsView() {
             );
           }}
         />
+      )}
+      {ruleDraft && (
+        <RuleDialog draft={ruleDraft} onClose={() => setRuleDraft(null)} onSaved={setNotice} />
       )}
       {entry && (
         <TransactionDialog

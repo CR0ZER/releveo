@@ -92,6 +92,7 @@ fn main() {
         "monthDetail": details,
         "importReport": report,
         "categories": db.category_options().unwrap(),
+        "rules": db.rules_admin().unwrap(),
         "payees": db.payee_options().unwrap(),
         "categoriesAdmin": db.categories_admin().unwrap(),
         "tagsAdmin": db.tags_admin().unwrap(),
