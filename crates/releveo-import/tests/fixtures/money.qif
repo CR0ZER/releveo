@@ -1,0 +1,69 @@
+!Option:AutoSwitch
+!Account
+NCompte chèques
+TBank
+^
+NLivret A
+TBank
+^
+!Clear:AutoSwitch
+!Account
+NCompte chèques
+TBank
+^
+!Type:Bank
+D01/10/2026
+T1 250,00
+CX
+PSolde d'ouverture
+L[Compte chèques]
+^
+D03/10/2026
+T-45,90
+PSupermarché du Centre
+MCourses de la semaine
+LAlimentation:Courses
+^
+D05/10/2026
+T-120,00
+N1042
+PGarage Martin
+LAuto:Entretien
+^
+D10/10/2026
+T-200,00
+PVirement épargne
+L[Livret A]
+^
+D15/10/2026
+T-80,00
+PHypermarché
+SAlimentation:Courses
+$-60,00
+SMaison
+$-20,00
+^
+D28/10/2026
+T2 100,50
+PEmployeur SA
+LSalaire
+^
+!Account
+NLivret A
+TBank
+^
+!Type:Bank
+D01/10/2026
+T3 000,00
+POpening Balance
+L[Livret A]
+^
+D10/10/2026
+T200,00
+PVirement épargne
+L[Compte chèques]
+^
+!Type:Cat
+NAlimentation
+E
+^

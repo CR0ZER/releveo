@@ -2,15 +2,21 @@
 //!
 //! - portefeuille HomeBank (`.xhb`) : module [`homebank`] ;
 //! - relevés bancaires OFX/QFX : module [`ofx`] ;
-//! - à venir : QIF et CSV.
+//! - relevés et exports QIF (banques, Quicken, Microsoft Money) : module [`qif`] ;
+//! - relevés CSV, avec la correspondance des colonnes : module [`csv`].
 
+pub mod csv;
 pub mod homebank;
 pub mod ofx;
+pub mod qif;
 pub mod report;
+mod text;
 
 pub use homebank::{ImportError, import_homebank};
 pub use ofx::{OfxError, parse_ofx};
+pub use qif::{QifError, parse_qif};
 pub use report::{Anomaly, AnomalyKind, ImportReport};
+pub use text::{DateOrder, Decimal};
 
 /// Formats de fichiers que Releveo saura importer.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

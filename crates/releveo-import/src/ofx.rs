@@ -15,7 +15,9 @@
 use chrono::NaiveDate;
 use releveo_core::Money;
 use releveo_core::bank::{BankLine, BankStatement};
-use releveo_core::model::{AccountKind, Payment};
+use releveo_core::model::{AccountKind, Payment, StatementSource};
+
+use crate::text::decode;
 
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum OfxError {
@@ -57,28 +59,6 @@ impl Node {
                 c.find_all(name, out);
             }
         }
-    }
-}
-
-/// Texte du fichier : UTF-8 s'il est valide, sinon Windows-1252 (le jeu de
-/// caractères annoncé par la plupart des banques françaises).
-fn decode(bytes: &[u8]) -> String {
-    let bytes = bytes.strip_prefix(b"\xEF\xBB\xBF").unwrap_or(bytes);
-    match std::str::from_utf8(bytes) {
-        Ok(s) => s.to_owned(),
-        Err(_) => bytes.iter().map(|&b| cp1252(b)).collect(),
-    }
-}
-
-fn cp1252(b: u8) -> char {
-    const HIGH: [char; 32] = [
-        '€', '\u{81}', '‚', 'ƒ', '„', '…', '†', '‡', 'ˆ', '‰', 'Š', '‹', 'Œ', '\u{8D}', 'Ž',
-        '\u{8F}', '\u{90}', '‘', '’', '“', '”', '•', '–', '—', '˜', '™', 'š', '›', 'œ', '\u{9D}',
-        'ž', 'Ÿ',
-    ];
-    match b {
-        0x80..=0x9F => HIGH[usize::from(b - 0x80)],
-        _ => char::from(b),
     }
 }
 
@@ -310,6 +290,7 @@ fn statement(st: &Node, credit_card: bool) -> Result<BankStatement, OfxError> {
             label,
             number: t.text("CHECKNUM").map(str::to_owned),
             payment: payment(t.text("TRNTYPE")),
+            category: None,
         });
     }
     // Les banques listent souvent du plus récent au plus ancien.
@@ -325,6 +306,8 @@ fn statement(st: &Node, credit_card: bool) -> Result<BankStatement, OfxError> {
     Ok(BankStatement {
         account_ref,
         account_hint,
+        account_name: None,
+        source: StatementSource::Ofx,
         kind,
         currency: st.text("CURDEF").map(str::to_ascii_uppercase),
         start: list.and_then(|l| l.text("DTSTART")).and_then(parse_date),
@@ -378,8 +361,6 @@ mod tests {
     fn entites_et_encodage() {
         assert_eq!(unescape("A &amp; B &#233;t&#xE9; &lt;"), "A & B été <");
         assert_eq!(unescape("R&D"), "R&D");
-        assert_eq!(decode(b"\xC9t\xE9 \x80"), "Été €");
-        assert_eq!(decode("Été".as_bytes()), "Été");
     }
 
     #[test]

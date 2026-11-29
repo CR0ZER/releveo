@@ -128,266 +128,855 @@
     }
   ],
   "bankImport": {
-    "auto": {
-      "fileName": "exemple.ofx",
-      "format": "OFX",
-      "statements": [
-        {
-          "accountHint": "5678",
-          "accountId": null,
-          "accountKnown": false,
-          "closingBalance": 320933,
-          "closingOn": "2026-11-30",
-          "currency": "EUR",
-          "duplicateCount": 0,
-          "end": "2026-11-30",
-          "kind": "checking",
-          "lines": [
-            {
-              "action": "new",
-              "amount": -4599,
-              "category": null,
-              "categoryId": null,
-              "date": "2026-11-02",
-              "existing": null,
-              "guess": null,
-              "index": 0,
-              "label": "CB SUPER U 01/11",
-              "payee": null,
-              "payeeId": null,
-              "payment": "debit_card"
-            },
-            {
-              "action": "new",
-              "amount": 245000,
-              "category": "Salaire",
-              "categoryId": 3,
-              "date": "2026-11-03",
-              "existing": null,
-              "guess": "rule",
-              "index": 1,
-              "label": "VIR SEPA EMPLOYEUR SALAIRE",
-              "payee": "Employeur",
-              "payeeId": 2,
-              "payment": "bank_transfer"
-            },
-            {
-              "action": "new",
-              "amount": -3000,
-              "category": null,
-              "categoryId": null,
-              "date": "2026-11-06",
-              "existing": null,
-              "guess": null,
-              "index": 2,
-              "label": "CB CINEMA PATHE 05/11",
-              "payee": null,
-              "payeeId": null,
-              "payment": "debit_card"
-            },
-            {
-              "action": "new",
-              "amount": -1999,
-              "category": null,
-              "categoryId": null,
-              "date": "2026-11-10",
-              "existing": null,
-              "guess": null,
-              "index": 3,
-              "label": "PRLV SEPA FREE MOBILE",
-              "payee": null,
-              "payeeId": null,
-              "payment": "direct_debit"
-            },
-            {
-              "action": "new",
-              "amount": -2340,
-              "category": "Alimentation:Courses",
-              "categoryId": 5,
-              "date": "2026-11-14",
-              "existing": null,
-              "guess": "payee",
-              "index": 4,
-              "label": "CB SUPERMARCHE 13/11",
-              "payee": "Supermarché",
-              "payeeId": 1,
-              "payment": "debit_card"
-            },
-            {
-              "action": "new",
-              "amount": -7000,
-              "category": null,
-              "categoryId": null,
-              "date": "2026-11-21",
-              "existing": null,
-              "guess": null,
-              "index": 5,
-              "label": "CB BRICO DEPOT 20/11",
-              "payee": null,
-              "payeeId": null,
-              "payment": "debit_card"
-            },
-            {
-              "action": "new",
-              "amount": -850,
-              "category": null,
-              "categoryId": null,
-              "date": "2026-11-25",
-              "existing": null,
-              "guess": null,
-              "index": 6,
-              "label": "Frais de tenue de compte – été",
-              "payee": null,
-              "payeeId": null,
-              "payment": "fee"
-            }
+    "banque-a.csv": {
+      "auto": {
+        "csv": {
+          "columns": [
+            "Date",
+            "Libellé",
+            "Débit euros",
+            "Crédit euros"
           ],
-          "matchedCount": 0,
-          "newCount": 7,
-          "start": "2026-11-01"
-        }
-      ]
-    },
-    "courant": {
-      "fileName": "exemple.ofx",
-      "format": "OFX",
-      "statements": [
-        {
-          "accountHint": "5678",
-          "accountId": 1,
-          "accountKnown": false,
-          "closingBalance": 320933,
-          "closingOn": "2026-11-30",
-          "currency": "EUR",
-          "duplicateCount": 0,
-          "end": "2026-11-30",
-          "kind": "checking",
-          "lines": [
-            {
-              "action": "matched",
-              "amount": -4599,
-              "category": null,
-              "categoryId": null,
-              "date": "2026-11-02",
-              "existing": {
-                "category": "Alimentation:Courses",
-                "date": "2026-11-02",
-                "id": 7,
-                "memo": null,
-                "payee": "Supermarché",
-                "status": "cleared"
-              },
-              "guess": null,
-              "index": 0,
-              "label": "CB SUPER U 01/11",
-              "payee": null,
-              "payeeId": null,
-              "payment": "debit_card"
-            },
-            {
-              "action": "new",
-              "amount": 245000,
-              "category": "Salaire",
-              "categoryId": 3,
-              "date": "2026-11-03",
-              "existing": null,
-              "guess": "rule",
-              "index": 1,
-              "label": "VIR SEPA EMPLOYEUR SALAIRE",
-              "payee": "Employeur",
-              "payeeId": 2,
-              "payment": "bank_transfer"
-            },
-            {
-              "action": "matched",
-              "amount": -3000,
-              "category": null,
-              "categoryId": null,
-              "date": "2026-11-06",
-              "existing": {
-                "category": "Loisirs",
-                "date": "2026-11-05",
-                "id": 8,
-                "memo": "Cinéma",
-                "payee": null,
-                "status": "none"
-              },
-              "guess": null,
-              "index": 2,
-              "label": "CB CINEMA PATHE 05/11",
-              "payee": null,
-              "payeeId": null,
-              "payment": "debit_card"
-            },
-            {
-              "action": "new",
-              "amount": -1999,
-              "category": null,
-              "categoryId": null,
-              "date": "2026-11-10",
-              "existing": null,
-              "guess": null,
-              "index": 3,
-              "label": "PRLV SEPA FREE MOBILE",
-              "payee": null,
-              "payeeId": null,
-              "payment": "direct_debit"
-            },
-            {
-              "action": "new",
-              "amount": -2340,
-              "category": "Alimentation:Courses",
-              "categoryId": 5,
-              "date": "2026-11-14",
-              "existing": null,
-              "guess": "payee",
-              "index": 4,
-              "label": "CB SUPERMARCHE 13/11",
-              "payee": "Supermarché",
-              "payeeId": 1,
-              "payment": "debit_card"
-            },
-            {
-              "action": "matched",
-              "amount": -7000,
-              "category": null,
-              "categoryId": null,
-              "date": "2026-11-21",
-              "existing": {
+          "error": null,
+          "ignored": 1,
+          "mapping": {
+            "amount": null,
+            "category": null,
+            "credit": 3,
+            "date": 0,
+            "dateOrder": "dmy",
+            "debit": 2,
+            "decimal": "comma",
+            "delimiter": ";",
+            "header": 3,
+            "label": 1,
+            "memo": null
+          },
+          "remembered": false,
+          "sample": [
+            [
+              "02/11/2026",
+              "CB SUPER U 01/11",
+              "45,99",
+              "",
+              ""
+            ],
+            [
+              "03/11/2026",
+              "VIR SEPA EMPLOYEUR Salaire novembre",
+              "",
+              "2 450,00",
+              ""
+            ],
+            [
+              "05/11/2026",
+              "PRLV SEPA EDF",
+              "78,40",
+              "",
+              ""
+            ],
+            [
+              "05/11/2026",
+              "CB BOULANGERIE",
+              "4,20",
+              "",
+              ""
+            ],
+            [
+              "05/11/2026",
+              "CB BOULANGERIE",
+              "4,20",
+              "",
+              ""
+            ],
+            [
+              "12/11/2026",
+              "Information : nouvelles conditions",
+              "0,00",
+              "",
+              ""
+            ]
+          ]
+        },
+        "fileName": "banque-a.csv",
+        "format": "CSV",
+        "statements": [
+          {
+            "accountHint": "",
+            "accountId": null,
+            "accountKnown": false,
+            "accountName": null,
+            "closingBalance": null,
+            "closingOn": null,
+            "currency": null,
+            "duplicateCount": 0,
+            "end": "2026-11-05",
+            "kind": null,
+            "lines": [
+              {
+                "action": "new",
+                "amount": -4599,
                 "category": null,
-                "date": "2026-11-20",
-                "id": 11,
-                "memo": null,
+                "categoryId": null,
+                "date": "2026-11-02",
+                "existing": null,
+                "guess": null,
+                "index": 0,
+                "label": "CB SUPER U 01/11",
                 "payee": null,
-                "status": "none"
+                "payeeId": null,
+                "payment": "debit_card"
               },
-              "guess": null,
-              "index": 5,
-              "label": "CB BRICO DEPOT 20/11",
-              "payee": null,
-              "payeeId": null,
-              "payment": "debit_card"
-            },
-            {
-              "action": "new",
-              "amount": -850,
-              "category": null,
-              "categoryId": null,
-              "date": "2026-11-25",
-              "existing": null,
-              "guess": null,
-              "index": 6,
-              "label": "Frais de tenue de compte – été",
-              "payee": null,
-              "payeeId": null,
-              "payment": "fee"
-            }
+              {
+                "action": "new",
+                "amount": 245000,
+                "category": "Salaire",
+                "categoryId": 3,
+                "date": "2026-11-03",
+                "existing": null,
+                "guess": "rule",
+                "index": 1,
+                "label": "VIR SEPA EMPLOYEUR Salaire novembre",
+                "payee": "Employeur",
+                "payeeId": 2,
+                "payment": "bank_transfer"
+              },
+              {
+                "action": "new",
+                "amount": -7840,
+                "category": null,
+                "categoryId": null,
+                "date": "2026-11-05",
+                "existing": null,
+                "guess": null,
+                "index": 2,
+                "label": "PRLV SEPA EDF",
+                "payee": null,
+                "payeeId": null,
+                "payment": "direct_debit"
+              },
+              {
+                "action": "new",
+                "amount": -420,
+                "category": null,
+                "categoryId": null,
+                "date": "2026-11-05",
+                "existing": null,
+                "guess": null,
+                "index": 3,
+                "label": "CB BOULANGERIE",
+                "payee": null,
+                "payeeId": null,
+                "payment": "debit_card"
+              },
+              {
+                "action": "new",
+                "amount": -420,
+                "category": null,
+                "categoryId": null,
+                "date": "2026-11-05",
+                "existing": null,
+                "guess": null,
+                "index": 4,
+                "label": "CB BOULANGERIE",
+                "payee": null,
+                "payeeId": null,
+                "payment": "debit_card"
+              }
+            ],
+            "matchedCount": 0,
+            "newCount": 5,
+            "start": "2026-11-02"
+          }
+        ]
+      },
+      "courant": {
+        "csv": {
+          "columns": [
+            "Date",
+            "Libellé",
+            "Débit euros",
+            "Crédit euros"
           ],
-          "matchedCount": 3,
-          "newCount": 4,
-          "start": "2026-11-01"
-        }
-      ]
+          "error": null,
+          "ignored": 1,
+          "mapping": {
+            "amount": null,
+            "category": null,
+            "credit": 3,
+            "date": 0,
+            "dateOrder": "dmy",
+            "debit": 2,
+            "decimal": "comma",
+            "delimiter": ";",
+            "header": 3,
+            "label": 1,
+            "memo": null
+          },
+          "remembered": false,
+          "sample": [
+            [
+              "02/11/2026",
+              "CB SUPER U 01/11",
+              "45,99",
+              "",
+              ""
+            ],
+            [
+              "03/11/2026",
+              "VIR SEPA EMPLOYEUR Salaire novembre",
+              "",
+              "2 450,00",
+              ""
+            ],
+            [
+              "05/11/2026",
+              "PRLV SEPA EDF",
+              "78,40",
+              "",
+              ""
+            ],
+            [
+              "05/11/2026",
+              "CB BOULANGERIE",
+              "4,20",
+              "",
+              ""
+            ],
+            [
+              "05/11/2026",
+              "CB BOULANGERIE",
+              "4,20",
+              "",
+              ""
+            ],
+            [
+              "12/11/2026",
+              "Information : nouvelles conditions",
+              "0,00",
+              "",
+              ""
+            ]
+          ]
+        },
+        "fileName": "banque-a.csv",
+        "format": "CSV",
+        "statements": [
+          {
+            "accountHint": "",
+            "accountId": 1,
+            "accountKnown": false,
+            "accountName": null,
+            "closingBalance": null,
+            "closingOn": null,
+            "currency": null,
+            "duplicateCount": 0,
+            "end": "2026-11-05",
+            "kind": null,
+            "lines": [
+              {
+                "action": "matched",
+                "amount": -4599,
+                "category": null,
+                "categoryId": null,
+                "date": "2026-11-02",
+                "existing": {
+                  "category": "Alimentation:Courses",
+                  "date": "2026-11-02",
+                  "id": 7,
+                  "memo": null,
+                  "payee": "Supermarché",
+                  "status": "cleared"
+                },
+                "guess": null,
+                "index": 0,
+                "label": "CB SUPER U 01/11",
+                "payee": null,
+                "payeeId": null,
+                "payment": "debit_card"
+              },
+              {
+                "action": "new",
+                "amount": 245000,
+                "category": "Salaire",
+                "categoryId": 3,
+                "date": "2026-11-03",
+                "existing": null,
+                "guess": "rule",
+                "index": 1,
+                "label": "VIR SEPA EMPLOYEUR Salaire novembre",
+                "payee": "Employeur",
+                "payeeId": 2,
+                "payment": "bank_transfer"
+              },
+              {
+                "action": "new",
+                "amount": -7840,
+                "category": null,
+                "categoryId": null,
+                "date": "2026-11-05",
+                "existing": null,
+                "guess": null,
+                "index": 2,
+                "label": "PRLV SEPA EDF",
+                "payee": null,
+                "payeeId": null,
+                "payment": "direct_debit"
+              },
+              {
+                "action": "new",
+                "amount": -420,
+                "category": null,
+                "categoryId": null,
+                "date": "2026-11-05",
+                "existing": null,
+                "guess": null,
+                "index": 3,
+                "label": "CB BOULANGERIE",
+                "payee": null,
+                "payeeId": null,
+                "payment": "debit_card"
+              },
+              {
+                "action": "new",
+                "amount": -420,
+                "category": null,
+                "categoryId": null,
+                "date": "2026-11-05",
+                "existing": null,
+                "guess": null,
+                "index": 4,
+                "label": "CB BOULANGERIE",
+                "payee": null,
+                "payeeId": null,
+                "payment": "debit_card"
+              }
+            ],
+            "matchedCount": 1,
+            "newCount": 4,
+            "start": "2026-11-02"
+          }
+        ]
+      }
+    },
+    "exemple.ofx": {
+      "auto": {
+        "csv": null,
+        "fileName": "exemple.ofx",
+        "format": "OFX",
+        "statements": [
+          {
+            "accountHint": "5678",
+            "accountId": null,
+            "accountKnown": false,
+            "accountName": null,
+            "closingBalance": 320933,
+            "closingOn": "2026-11-30",
+            "currency": "EUR",
+            "duplicateCount": 0,
+            "end": "2026-11-30",
+            "kind": "checking",
+            "lines": [
+              {
+                "action": "new",
+                "amount": -4599,
+                "category": null,
+                "categoryId": null,
+                "date": "2026-11-02",
+                "existing": null,
+                "guess": null,
+                "index": 0,
+                "label": "CB SUPER U 01/11",
+                "payee": null,
+                "payeeId": null,
+                "payment": "debit_card"
+              },
+              {
+                "action": "new",
+                "amount": 245000,
+                "category": "Salaire",
+                "categoryId": 3,
+                "date": "2026-11-03",
+                "existing": null,
+                "guess": "rule",
+                "index": 1,
+                "label": "VIR SEPA EMPLOYEUR SALAIRE",
+                "payee": "Employeur",
+                "payeeId": 2,
+                "payment": "bank_transfer"
+              },
+              {
+                "action": "new",
+                "amount": -3000,
+                "category": null,
+                "categoryId": null,
+                "date": "2026-11-06",
+                "existing": null,
+                "guess": null,
+                "index": 2,
+                "label": "CB CINEMA PATHE 05/11",
+                "payee": null,
+                "payeeId": null,
+                "payment": "debit_card"
+              },
+              {
+                "action": "new",
+                "amount": -1999,
+                "category": null,
+                "categoryId": null,
+                "date": "2026-11-10",
+                "existing": null,
+                "guess": null,
+                "index": 3,
+                "label": "PRLV SEPA FREE MOBILE",
+                "payee": null,
+                "payeeId": null,
+                "payment": "direct_debit"
+              },
+              {
+                "action": "new",
+                "amount": -2340,
+                "category": "Alimentation:Courses",
+                "categoryId": 5,
+                "date": "2026-11-14",
+                "existing": null,
+                "guess": "payee",
+                "index": 4,
+                "label": "CB SUPERMARCHE 13/11",
+                "payee": "Supermarché",
+                "payeeId": 1,
+                "payment": "debit_card"
+              },
+              {
+                "action": "new",
+                "amount": -7000,
+                "category": null,
+                "categoryId": null,
+                "date": "2026-11-21",
+                "existing": null,
+                "guess": null,
+                "index": 5,
+                "label": "CB BRICO DEPOT 20/11",
+                "payee": null,
+                "payeeId": null,
+                "payment": "debit_card"
+              },
+              {
+                "action": "new",
+                "amount": -850,
+                "category": null,
+                "categoryId": null,
+                "date": "2026-11-25",
+                "existing": null,
+                "guess": null,
+                "index": 6,
+                "label": "Frais de tenue de compte – été",
+                "payee": null,
+                "payeeId": null,
+                "payment": "fee"
+              }
+            ],
+            "matchedCount": 0,
+            "newCount": 7,
+            "start": "2026-11-01"
+          }
+        ]
+      },
+      "courant": {
+        "csv": null,
+        "fileName": "exemple.ofx",
+        "format": "OFX",
+        "statements": [
+          {
+            "accountHint": "5678",
+            "accountId": 1,
+            "accountKnown": false,
+            "accountName": null,
+            "closingBalance": 320933,
+            "closingOn": "2026-11-30",
+            "currency": "EUR",
+            "duplicateCount": 0,
+            "end": "2026-11-30",
+            "kind": "checking",
+            "lines": [
+              {
+                "action": "matched",
+                "amount": -4599,
+                "category": null,
+                "categoryId": null,
+                "date": "2026-11-02",
+                "existing": {
+                  "category": "Alimentation:Courses",
+                  "date": "2026-11-02",
+                  "id": 7,
+                  "memo": null,
+                  "payee": "Supermarché",
+                  "status": "cleared"
+                },
+                "guess": null,
+                "index": 0,
+                "label": "CB SUPER U 01/11",
+                "payee": null,
+                "payeeId": null,
+                "payment": "debit_card"
+              },
+              {
+                "action": "new",
+                "amount": 245000,
+                "category": "Salaire",
+                "categoryId": 3,
+                "date": "2026-11-03",
+                "existing": null,
+                "guess": "rule",
+                "index": 1,
+                "label": "VIR SEPA EMPLOYEUR SALAIRE",
+                "payee": "Employeur",
+                "payeeId": 2,
+                "payment": "bank_transfer"
+              },
+              {
+                "action": "matched",
+                "amount": -3000,
+                "category": null,
+                "categoryId": null,
+                "date": "2026-11-06",
+                "existing": {
+                  "category": "Loisirs",
+                  "date": "2026-11-05",
+                  "id": 8,
+                  "memo": "Cinéma",
+                  "payee": null,
+                  "status": "none"
+                },
+                "guess": null,
+                "index": 2,
+                "label": "CB CINEMA PATHE 05/11",
+                "payee": null,
+                "payeeId": null,
+                "payment": "debit_card"
+              },
+              {
+                "action": "new",
+                "amount": -1999,
+                "category": null,
+                "categoryId": null,
+                "date": "2026-11-10",
+                "existing": null,
+                "guess": null,
+                "index": 3,
+                "label": "PRLV SEPA FREE MOBILE",
+                "payee": null,
+                "payeeId": null,
+                "payment": "direct_debit"
+              },
+              {
+                "action": "new",
+                "amount": -2340,
+                "category": "Alimentation:Courses",
+                "categoryId": 5,
+                "date": "2026-11-14",
+                "existing": null,
+                "guess": "payee",
+                "index": 4,
+                "label": "CB SUPERMARCHE 13/11",
+                "payee": "Supermarché",
+                "payeeId": 1,
+                "payment": "debit_card"
+              },
+              {
+                "action": "matched",
+                "amount": -7000,
+                "category": null,
+                "categoryId": null,
+                "date": "2026-11-21",
+                "existing": {
+                  "category": null,
+                  "date": "2026-11-20",
+                  "id": 11,
+                  "memo": null,
+                  "payee": null,
+                  "status": "none"
+                },
+                "guess": null,
+                "index": 5,
+                "label": "CB BRICO DEPOT 20/11",
+                "payee": null,
+                "payeeId": null,
+                "payment": "debit_card"
+              },
+              {
+                "action": "new",
+                "amount": -850,
+                "category": null,
+                "categoryId": null,
+                "date": "2026-11-25",
+                "existing": null,
+                "guess": null,
+                "index": 6,
+                "label": "Frais de tenue de compte – été",
+                "payee": null,
+                "payeeId": null,
+                "payment": "fee"
+              }
+            ],
+            "matchedCount": 3,
+            "newCount": 4,
+            "start": "2026-11-01"
+          }
+        ]
+      }
+    },
+    "money.qif": {
+      "auto": {
+        "csv": null,
+        "fileName": "money.qif",
+        "format": "QIF",
+        "statements": [
+          {
+            "accountHint": "",
+            "accountId": null,
+            "accountKnown": false,
+            "accountName": "Compte chèques",
+            "closingBalance": null,
+            "closingOn": null,
+            "currency": null,
+            "duplicateCount": 0,
+            "end": "2026-10-28",
+            "kind": "bank",
+            "lines": [
+              {
+                "action": "new",
+                "amount": -4590,
+                "category": "Alimentation:Courses",
+                "categoryId": 5,
+                "date": "2026-10-03",
+                "existing": null,
+                "guess": "file",
+                "index": 0,
+                "label": "Supermarché du Centre Courses de la semaine",
+                "payee": null,
+                "payeeId": null,
+                "payment": "none"
+              },
+              {
+                "action": "new",
+                "amount": -12000,
+                "category": null,
+                "categoryId": null,
+                "date": "2026-10-05",
+                "existing": null,
+                "guess": null,
+                "index": 1,
+                "label": "Garage Martin",
+                "payee": null,
+                "payeeId": null,
+                "payment": "check"
+              },
+              {
+                "action": "new",
+                "amount": -20000,
+                "category": null,
+                "categoryId": null,
+                "date": "2026-10-10",
+                "existing": null,
+                "guess": null,
+                "index": 2,
+                "label": "Virement épargne",
+                "payee": null,
+                "payeeId": null,
+                "payment": "none"
+              },
+              {
+                "action": "new",
+                "amount": -8000,
+                "category": null,
+                "categoryId": null,
+                "date": "2026-10-15",
+                "existing": null,
+                "guess": null,
+                "index": 3,
+                "label": "Hypermarché",
+                "payee": null,
+                "payeeId": null,
+                "payment": "none"
+              },
+              {
+                "action": "new",
+                "amount": 210050,
+                "category": "Salaire",
+                "categoryId": 3,
+                "date": "2026-10-28",
+                "existing": null,
+                "guess": "file",
+                "index": 4,
+                "label": "Employeur SA",
+                "payee": "Employeur",
+                "payeeId": 2,
+                "payment": "none"
+              }
+            ],
+            "matchedCount": 0,
+            "newCount": 5,
+            "start": "2026-10-03"
+          },
+          {
+            "accountHint": "",
+            "accountId": null,
+            "accountKnown": false,
+            "accountName": "Livret A",
+            "closingBalance": null,
+            "closingOn": null,
+            "currency": null,
+            "duplicateCount": 0,
+            "end": "2026-10-10",
+            "kind": "bank",
+            "lines": [
+              {
+                "action": "new",
+                "amount": 20000,
+                "category": null,
+                "categoryId": null,
+                "date": "2026-10-10",
+                "existing": null,
+                "guess": null,
+                "index": 0,
+                "label": "Virement épargne",
+                "payee": null,
+                "payeeId": null,
+                "payment": "none"
+              }
+            ],
+            "matchedCount": 0,
+            "newCount": 1,
+            "start": "2026-10-10"
+          }
+        ]
+      },
+      "courant": {
+        "csv": null,
+        "fileName": "money.qif",
+        "format": "QIF",
+        "statements": [
+          {
+            "accountHint": "",
+            "accountId": 1,
+            "accountKnown": false,
+            "accountName": "Compte chèques",
+            "closingBalance": null,
+            "closingOn": null,
+            "currency": null,
+            "duplicateCount": 0,
+            "end": "2026-10-28",
+            "kind": "bank",
+            "lines": [
+              {
+                "action": "new",
+                "amount": -4590,
+                "category": "Alimentation:Courses",
+                "categoryId": 5,
+                "date": "2026-10-03",
+                "existing": null,
+                "guess": "file",
+                "index": 0,
+                "label": "Supermarché du Centre Courses de la semaine",
+                "payee": null,
+                "payeeId": null,
+                "payment": "none"
+              },
+              {
+                "action": "new",
+                "amount": -12000,
+                "category": null,
+                "categoryId": null,
+                "date": "2026-10-05",
+                "existing": null,
+                "guess": null,
+                "index": 1,
+                "label": "Garage Martin",
+                "payee": null,
+                "payeeId": null,
+                "payment": "check"
+              },
+              {
+                "action": "new",
+                "amount": -20000,
+                "category": null,
+                "categoryId": null,
+                "date": "2026-10-10",
+                "existing": null,
+                "guess": null,
+                "index": 2,
+                "label": "Virement épargne",
+                "payee": null,
+                "payeeId": null,
+                "payment": "none"
+              },
+              {
+                "action": "new",
+                "amount": -8000,
+                "category": null,
+                "categoryId": null,
+                "date": "2026-10-15",
+                "existing": null,
+                "guess": null,
+                "index": 3,
+                "label": "Hypermarché",
+                "payee": null,
+                "payeeId": null,
+                "payment": "none"
+              },
+              {
+                "action": "new",
+                "amount": 210050,
+                "category": "Salaire",
+                "categoryId": 3,
+                "date": "2026-10-28",
+                "existing": null,
+                "guess": "file",
+                "index": 4,
+                "label": "Employeur SA",
+                "payee": "Employeur",
+                "payeeId": 2,
+                "payment": "none"
+              }
+            ],
+            "matchedCount": 0,
+            "newCount": 5,
+            "start": "2026-10-03"
+          },
+          {
+            "accountHint": "",
+            "accountId": 1,
+            "accountKnown": false,
+            "accountName": "Livret A",
+            "closingBalance": null,
+            "closingOn": null,
+            "currency": null,
+            "duplicateCount": 0,
+            "end": "2026-10-10",
+            "kind": "bank",
+            "lines": [
+              {
+                "action": "new",
+                "amount": 20000,
+                "category": null,
+                "categoryId": null,
+                "date": "2026-10-10",
+                "existing": null,
+                "guess": null,
+                "index": 0,
+                "label": "Virement épargne",
+                "payee": null,
+                "payeeId": null,
+                "payment": "none"
+              }
+            ],
+            "matchedCount": 0,
+            "newCount": 1,
+            "start": "2026-10-10"
+          }
+        ]
+      }
     }
   },
   "categories": [
