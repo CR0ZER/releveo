@@ -166,6 +166,11 @@ Avancement : **étape 4 terminée**.
 | `feat/export` | **Porte de sortie**, avant d'arrêter HomeBank : export **CSV** (toutes les opérations ou le filtre en cours, séparateur et format des montants au choix, lisible par Excel), **QIF** (repris par la plupart des logiciels de comptes), **XHB** (portefeuille HomeBank complet, vérifié par un aller-retour : export puis réimport donnent les mêmes soldes au centime). Choix du **dossier des sauvegardes** (OneDrive, clé USB) pour une copie hors du PC |
 | `feat/installeur` | Installeur Windows (`.exe`), icône, **mises à jour automatiques** via les releases GitHub |
 
+Avancement :
+- PR #14, vue annuelle : dans Relevés, bouton « Année ». Bilan signé de l'année en tête, soldes au 1er janvier et en fin de période ; mois par mois (entrées, sorties, bilan) ; catégories mois par mois avec sous-catégories à déplier et écart avec l'année d'avant. Montants sans signe, en vert léger pour l'argent qui rentre et en orange léger pour celui qui sort. Version allégée à ta demande (pas de moyennes ni de solde mois par mois).
+
+Suite de l'étape 5 : `feat/tableau-de-bord`.
+
 🎉 **Fin du MVP : tu peux arrêter HomeBank.** Publication de la **v0.1.0**.
 
 ---
