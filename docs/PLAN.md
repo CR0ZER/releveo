@@ -142,14 +142,15 @@ Dans cet ordre, parce que chaque bloc profite du précédent :
 | `feat/planifiees` | Page **Échéances** : modèles et opérations récurrentes (déjà importés de HomeBank), « dernier vendredi du mois », report du week-end, insertion au démarrage, retards. À l'import, une ligne qui correspond à une échéance attendue la remplace au lieu de s'y ajouter |
 | `feat/saisie-avancee` | Reste de l'étape 3 : saisie des **ventilations** et des **virements**, **édition multiple** (catégorie, tiers, statut sur toute une sélection), **recherche** dans les opérations |
 
-Avancement : **`feat/import-bancaire` et `feat/regles` terminés**.
+Avancement : **`feat/import-bancaire`, `feat/regles` et `feat/planifiees` terminés**.
 - PR #9, import OFX : aperçu, doublons, opérations reliées, devinettes de tiers et de catégorie, solde de la banque comparé au solde pointé, colonne Description dans le registre.
 - PR #10, import QIF et CSV : QIF des banques, de Quicken et de Microsoft Money (plusieurs comptes, catégorie du fichier reprise) ; CSV avec correspondance des colonnes retenue par banque ; pas de doublon au réimport.
 - PR #11, règles : liste ordonnée dans les réglages, fenêtre avec aperçu en direct des opérations concernées, « Créer une règle… » au clic droit sur une opération, « Appliquer les règles » sur une sélection.
+- PR #12, échéances : création (y compris depuis une opération), « le dernier vendredi du mois », report du week-end, nombre de fois ; ajout au registre à l'ouverture ; à l'import, une ligne remplace l'échéance attendue. Tu n'en as pas dans HomeBank et ne comptes pas t'en servir : la page reste pour d'autres utilisateurs.
 - Reste pour Money : l'essai sur un vrai export des parents.
 - Idées pour les règles, pas demandées pour l'instant : montant approximatif (« entre 38 € et 42 € »), condition sur le compte, catégorie modifiable dans l'aperçu de l'import.
 
-Suite de l'étape 4 : `feat/planifiees`, puis `feat/saisie-avancee`.
+Reste de l'étape 4 : `feat/saisie-avancee`.
 
 ---
 
