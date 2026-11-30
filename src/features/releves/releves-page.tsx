@@ -21,6 +21,7 @@ import { BankCheckLine } from "@/features/import-bancaire/bank-check";
 import { BankImportDialog } from "@/features/import-bancaire/bank-import-dialog";
 import { chooseBankFile, useBankImportRequests } from "@/features/import-bancaire/request";
 import { ImportReportView } from "@/features/import/import-report";
+import { ScheduleDialog } from "@/features/echeances/schedule-dialog";
 import { RuleDialog } from "@/features/regles/rule-dialog";
 import { CategoryBreakdown } from "@/features/releves/category-breakdown";
 import {
@@ -48,6 +49,7 @@ import {
   useMonths,
   useReconcileTransactions,
   useSetCategory,
+  useInsertDueSchedules,
   useSetStatus,
   useWalletMutation,
   useWalletStats,
@@ -173,6 +175,12 @@ function MonthsView() {
   const [importPath, setImportPath] = useState<string | null>(null);
   const [confirm, setConfirm] = useState<Confirm | null>(null);
   const [ruleDraft, setRuleDraft] = useState<RuleDraft | null>(null);
+  const [scheduleFrom, setScheduleFrom] = useState<TransactionRow | null>(null);
+  useInsertDueSchedules((inserted) =>
+    setNotice(
+      `${plural(inserted.count, "échéance ajoutée", "échéances ajoutées")} au registre, à pointer : ${inserted.labels.join(", ")}.`,
+    ),
+  );
   const applyRules = useWalletMutation((ids: number[]) => commands.applyRules(ids));
 
   const setStatus = useSetStatus();
@@ -301,6 +309,10 @@ function MonthsView() {
             },
           )
       : undefined,
+    createSchedule:
+      selectedRows.length === 1 && editable(selectedRows[0])
+        ? () => setScheduleFrom(selectedRows[0])
+        : undefined,
     createRule:
       selectedRows.length === 1
         ? () =>
@@ -340,7 +352,12 @@ function MonthsView() {
       {actions.unreconcile && (
         <ContextMenuItem onSelect={actions.unreconcile}>Dé-rapprocher…</ContextMenuItem>
       )}
-      {(actions.createRule || actions.applyRules) && <ContextMenuSeparator />}
+      {(actions.createRule || actions.applyRules || actions.createSchedule) && (
+        <ContextMenuSeparator />
+      )}
+      {actions.createSchedule && (
+        <ContextMenuItem onSelect={actions.createSchedule}>Créer une échéance…</ContextMenuItem>
+      )}
       {actions.createRule && (
         <ContextMenuItem onSelect={actions.createRule}>Créer une règle…</ContextMenuItem>
       )}
@@ -666,6 +683,13 @@ function MonthsView() {
                 .join(", ") + (created > 0 ? ". Les nouvelles sont à pointer." : "."),
             );
           }}
+        />
+      )}
+      {scheduleFrom && (
+        <ScheduleDialog
+          from={scheduleFrom}
+          onClose={() => setScheduleFrom(null)}
+          onSaved={setNotice}
         />
       )}
       {ruleDraft && (

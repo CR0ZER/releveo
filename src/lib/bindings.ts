@@ -99,6 +99,17 @@ export const commands = {
 	 *  modifiées.
 	 */
 	applyRules: (transactionIds: number[], options?: InvokeOptions) => __TAURI_INVOKE<number>("apply_rules", { transactionIds }, options),
+	/**  Les échéances, la plus proche d'abord. */
+	schedules: (options?: InvokeOptions) => __TAURI_INVOKE<ScheduleRow_Serialize[]>("schedules", undefined, options),
+	/**  Crée (`schedule_id` absent) ou modifie une échéance. */
+	saveSchedule: (scheduleId: number | null, input: ScheduleInput_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<null>("save_schedule", { scheduleId, input }, options),
+	deleteSchedule: (scheduleId: number, options?: InvokeOptions) => __TAURI_INVOKE<null>("delete_schedule", { scheduleId }, options),
+	/**  Ne pas insérer la prochaine occurrence. */
+	skipSchedule: (scheduleId: number, options?: InvokeOptions) => __TAURI_INVOKE<null>("skip_schedule", { scheduleId }, options),
+	/**  Insère tout de suite la prochaine occurrence, à sa date. */
+	insertScheduleNow: (scheduleId: number, options?: InvokeOptions) => __TAURI_INVOKE<null>("insert_schedule_now", { scheduleId }, options),
+	/**  Insère les échéances arrivées jusqu'à aujourd'hui (appelé à l'ouverture). */
+	insertDueSchedules: (options?: InvokeOptions) => __TAURI_INVOKE<InsertedSchedules>("insert_due_schedules", undefined, options),
 	/**  Les comptes, avec tout ce qui se modifie. */
 	accountsAdmin: (options?: InvokeOptions) => __TAURI_INVOKE<AccountAdmin_Serialize[]>("accounts_admin", undefined, options),
 	/**  Crée un compte. Renvoie son identifiant. */
@@ -562,6 +573,15 @@ export type ExistingOp_Serialize = {
 	status: string,
 };
 
+/**  L'échéance attendue qu'une nouvelle ligne remplace. */
+export type ExpectedSchedule = {
+	id: number,
+	/**  Date à laquelle elle était attendue. */
+	date: string,
+	/**  Tiers ou description de l'échéance. */
+	label: string,
+};
+
 /**  D'où vient le tiers ou la catégorie proposés. */
 export type GuessSource = 
 /**  Une règle d'affectation. */
@@ -591,6 +611,8 @@ export type ImportLine_Deserialize = {
 	/**  « Catégorie » ou « Catégorie:Sous-catégorie ». */
 	category?: string | null,
 	guess?: GuessSource | null,
+	/**  Échéance attendue que cette nouvelle ligne remplace. */
+	expected?: ExpectedSchedule | null,
 };
 
 /**  Une ligne du relevé dans l'aperçu. */
@@ -608,6 +630,8 @@ export type ImportLine_Serialize = {
 	/**  « Catégorie » ou « Catégorie:Sous-catégorie ». */
 	category: string | null,
 	guess: GuessSource | null,
+	/**  Échéance attendue que cette nouvelle ligne remplace. */
+	expected: ExpectedSchedule | null,
 };
 
 /**  Résultat d'un import. */
@@ -617,6 +641,8 @@ export type ImportOutcome = {
 	linked: number,
 	duplicates: number,
 	skipped: number,
+	/**  Échéances attendues arrivées par ce relevé. */
+	schedules: number,
 	/**  Mois touchés (`AAAA-MM`), du plus ancien au plus récent. */
 	months: string[],
 };
@@ -642,6 +668,13 @@ export type ImportReport_Serialize = {
 	/**  Les comptes et leurs 4 soldes, à comparer avec HomeBank. */
 	accounts: AccountSummary_Serialize[],
 	anomalies: Anomaly[],
+};
+
+/**  Opérations insérées par les échéances. */
+export type InsertedSchedules = {
+	count: number,
+	/**  Libellés des échéances concernées (tiers ou description). */
+	labels: string[],
 };
 
 /**  Ce que l'import fera d'une ligne. */
@@ -914,6 +947,124 @@ export type RulePreview_Serialize = {
 	changed: number,
 	/**  Les plus récentes d'abord, celles qui changent en premier. */
 	lines: RuleMatch_Serialize[],
+};
+
+/**  Échéance saisie dans la page Échéances. */
+export type ScheduleInput = ScheduleInput_Serialize | ScheduleInput_Deserialize;
+
+/**  Échéance saisie dans la page Échéances. */
+export type ScheduleInput_Deserialize = {
+	accountId: number,
+	/**  Montant signé, en centimes (négatif : dépense). */
+	amount: number | null,
+	/**  Nom du tiers : retrouvé, ou créé. */
+	payee?: string | null,
+	categoryId?: number | null,
+	memo?: string | null,
+	payment: string,
+	/**  Première date prévue (`AAAA-MM-JJ`). */
+	nextDate: string,
+	every: number,
+	/**  `day`, `week`, `month` ou `year`. */
+	unit: string,
+	/**  « Le 2e mardi » : 1 à 4, ou -1 pour « le dernier ». */
+	ordinal?: number | null,
+	/**  1 = lundi … 7 = dimanche. */
+	weekday?: number | null,
+	/**  `possible`, `before` ou `after`. */
+	weekend: string,
+	/**  Nombre de fois ; `None` : sans limite. */
+	remaining?: number | null,
+};
+
+/**  Échéance saisie dans la page Échéances. */
+export type ScheduleInput_Serialize = {
+	accountId: number,
+	/**  Montant signé, en centimes (négatif : dépense). */
+	amount: number | null,
+	/**  Nom du tiers : retrouvé, ou créé. */
+	payee: string | null,
+	categoryId: number | null,
+	memo: string | null,
+	payment: string,
+	/**  Première date prévue (`AAAA-MM-JJ`). */
+	nextDate: string,
+	every: number,
+	/**  `day`, `week`, `month` ou `year`. */
+	unit: string,
+	/**  « Le 2e mardi » : 1 à 4, ou -1 pour « le dernier ». */
+	ordinal: number | null,
+	/**  1 = lundi … 7 = dimanche. */
+	weekday: number | null,
+	/**  `possible`, `before` ou `after`. */
+	weekend: string,
+	/**  Nombre de fois ; `None` : sans limite. */
+	remaining: number | null,
+};
+
+/**  Une échéance dans la page Échéances. */
+export type ScheduleRow = ScheduleRow_Serialize | ScheduleRow_Deserialize;
+
+/**  Une échéance dans la page Échéances. */
+export type ScheduleRow_Deserialize = {
+	id: number,
+	accountId?: number | null,
+	accountName?: string | null,
+	/**  Virement vers ce compte. */
+	transferAccountName?: string | null,
+	amount: number,
+	payee?: string | null,
+	categoryId?: number | null,
+	category?: string | null,
+	memo?: string | null,
+	payment: string,
+	every: number,
+	/**  `day`, `week`, `month` ou `year`. */
+	unit: string,
+	ordinal?: number | null,
+	weekday?: number | null,
+	/**  `possible`, `before` ou `after`. */
+	weekend: string,
+	/**  Date prévue (avant report du week-end). */
+	nextDate?: string | null,
+	/**  Date à laquelle l'opération sera insérée. */
+	nextEffective?: string | null,
+	/**  Insertions restantes ; `None` : sans limite. */
+	remaining?: number | null,
+	splitCount: number,
+	/**  Nombre de fois qu'elle tombe dans les 30 prochains jours. */
+	upcomingCount: number,
+};
+
+/**  Une échéance dans la page Échéances. */
+export type ScheduleRow_Serialize = {
+	id: number,
+	accountId: number | null,
+	accountName: string | null,
+	/**  Virement vers ce compte. */
+	transferAccountName: string | null,
+	amount: number,
+	payee: string | null,
+	categoryId: number | null,
+	category: string | null,
+	memo: string | null,
+	payment: string,
+	every: number,
+	/**  `day`, `week`, `month` ou `year`. */
+	unit: string,
+	ordinal: number | null,
+	weekday: number | null,
+	/**  `possible`, `before` ou `after`. */
+	weekend: string,
+	/**  Date prévue (avant report du week-end). */
+	nextDate: string | null,
+	/**  Date à laquelle l'opération sera insérée. */
+	nextEffective: string | null,
+	/**  Insertions restantes ; `None` : sans limite. */
+	remaining: number | null,
+	splitCount: number,
+	/**  Nombre de fois qu'elle tombe dans les 30 prochains jours. */
+	upcomingCount: number,
 };
 
 /**  Choix de l'utilisateur pour un relevé du fichier. */

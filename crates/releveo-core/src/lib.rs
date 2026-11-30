@@ -10,6 +10,7 @@ pub mod model;
 pub mod money;
 pub mod months;
 pub mod rules;
+pub mod schedule;
 
 pub use balances::{Balances, balances};
 pub use money::{Money, MoneyParseError};

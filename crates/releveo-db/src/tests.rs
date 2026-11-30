@@ -1530,3 +1530,168 @@ fn regle_proposee_depuis_une_operation() {
     assert_eq!(f.db.rule_draft(c).unwrap().pattern, "PHARMACIE");
     assert!(f.db.rule_draft(9_999).is_err());
 }
+
+// --- Échéances --------------------------------------------------------------------
+
+fn schedule_edit(account_id: Id, cents: i64, payee: &str, next: NaiveDate) -> ScheduleEdit {
+    use releveo_core::model::{RecurrenceUnit, WeekendRule};
+    ScheduleEdit {
+        account_id,
+        amount: Money::from_cents(cents),
+        payee: Some(payee.into()),
+        category_id: None,
+        memo: None,
+        payment: Payment::DirectDebit,
+        next_date: next,
+        every: 1,
+        unit: RecurrenceUnit::Month,
+        ordinal: None,
+        weekday: None,
+        weekend: WeekendRule::Possible,
+        remaining: None,
+    }
+}
+
+fn amounts_on(f: &Fixture, cents: i64) -> Vec<(String, String)> {
+    let mut stmt =
+        f.db.conn
+            .prepare("SELECT date, status FROM transactions WHERE amount = ?1 ORDER BY date")
+            .unwrap();
+    stmt.query_map([cents], |r| Ok((r.get(0)?, r.get(1)?)))
+        .unwrap()
+        .map(|r| r.unwrap())
+        .collect()
+}
+
+#[test]
+fn inserer_les_echeances_arrivees() {
+    use releveo_core::model::WeekendRule;
+    let mut f = fixture();
+    let logement = category_named(&f, "Logement").id;
+    let mut loyer = schedule_edit(f.courant, -65_000, "Agence", d(11, 5));
+    loyer.category_id = Some(logement);
+    // Le 5 décembre 2026 est un samedi : reporté au lundi 7.
+    loyer.weekend = WeekendRule::After;
+    let id = f.db.write(|w| w.create_schedule(&loyer)).unwrap();
+
+    let list = f.db.schedules(d(11, 1)).unwrap();
+    assert_eq!(list.len(), 1);
+    assert_eq!(list[0].payee.as_deref(), Some("Agence"), "tiers créé");
+    assert_eq!(list[0].category.as_deref(), Some("Logement"));
+    assert_eq!(list[0].upcoming_count, 1, "une fois dans les 30 jours");
+
+    let out = f.db.write(|w| w.insert_due_schedules(d(12, 10))).unwrap();
+    assert_eq!(out.count, 2);
+    assert_eq!(out.labels, ["Agence"]);
+    assert_eq!(
+        amounts_on(&f, -65_000),
+        [
+            ("2026-11-05".to_owned(), "none".to_owned()),
+            ("2026-12-07".to_owned(), "none".to_owned()),
+        ],
+        "à pointer, week-end reporté"
+    );
+    let row = &f.db.schedules(d(12, 10)).unwrap()[0];
+    assert_eq!(
+        row.next_date.as_deref(),
+        Some("2027-01-05"),
+        "date prévue, pas reportée"
+    );
+    assert_eq!(
+        f.db.write(|w| w.insert_due_schedules(d(12, 10)))
+            .unwrap()
+            .count,
+        0,
+        "rien en double"
+    );
+
+    // Passer une fois, puis insérer tout de suite la suivante.
+    f.db.write(|w| w.skip_schedule(id)).unwrap();
+    assert_eq!(
+        f.db.schedules(d(12, 10)).unwrap()[0].next_date.as_deref(),
+        Some("2027-02-05")
+    );
+    f.db.write(|w| w.insert_schedule_now(id)).unwrap();
+    assert_eq!(amounts_on(&f, -65_000).len(), 3);
+    assert_eq!(amounts_on(&f, -65_000)[2].0, "2027-02-05");
+}
+
+#[test]
+fn echeance_limitee_et_saisies_refusees() {
+    use releveo_core::model::RecurrenceUnit;
+    let mut f = fixture();
+    let mut credit = schedule_edit(f.courant, -10_000, "Banque", d(10, 1));
+    credit.remaining = Some(2);
+    f.db.write(|w| w.create_schedule(&credit)).unwrap();
+    let out = f.db.write(|w| w.insert_due_schedules(d(12, 31))).unwrap();
+    assert_eq!(out.count, 2, "limité à 2 fois");
+    assert!(f.db.schedules(d(12, 31)).unwrap().is_empty(), "terminée");
+
+    let refuse = |f: &mut Fixture, e: ScheduleEdit| f.db.write(|w| w.create_schedule(&e)).is_err();
+    let courant = f.courant;
+    assert!(refuse(&mut f, schedule_edit(courant, 0, "X", d(12, 1))));
+    let mut weekly = schedule_edit(courant, -100, "X", d(12, 1));
+    weekly.unit = RecurrenceUnit::Week;
+    weekly.ordinal = Some(-1);
+    weekly.weekday = Some(5);
+    assert!(
+        refuse(&mut f, weekly),
+        "« le dernier vendredi » est mensuel"
+    );
+
+    // « Le dernier vendredi du mois » : la date est alignée.
+    let mut paie = schedule_edit(courant, 200_000, "Employeur", d(12, 1));
+    paie.ordinal = Some(-1);
+    paie.weekday = Some(5);
+    f.db.write(|w| w.create_schedule(&paie)).unwrap();
+    assert_eq!(
+        f.db.schedules(d(12, 1)).unwrap()[0].next_date.as_deref(),
+        Some("2026-12-25")
+    );
+}
+
+#[test]
+fn le_releve_remplace_l_echeance_attendue() {
+    let mut f = fixture();
+    let free = schedule_edit(f.courant, -2_999, "Free", d(12, 5));
+    f.db.write(|w| w.create_schedule(&free)).unwrap();
+
+    // Prélevée le 3, deux jours avant la date prévue : pas encore insérée.
+    let mut st = bank_statement(vec![bank_line(30, -2_999, "PRLV FREE MOBILE", "F1")]);
+    st.lines[0].date = d(12, 3);
+    let p = f.db.bank_import_preview(&st, Some(f.courant)).unwrap();
+    assert_eq!(p.lines[0].action, LineAction::New);
+    let expected = p.lines[0].expected.as_ref().unwrap();
+    assert_eq!(
+        (expected.date.as_str(), expected.label.as_str()),
+        ("2026-12-05", "Free")
+    );
+
+    let plan = ImportPlan {
+        account_id: f.courant,
+        ..ImportPlan::default()
+    };
+    let out = f.db.write(|w| w.import_bank_statement(&st, &plan)).unwrap();
+    assert_eq!((out.created, out.schedules), (1, 1));
+    assert_eq!(
+        f.db.schedules(d(12, 10)).unwrap()[0].next_date.as_deref(),
+        Some("2027-01-05"),
+        "l'échéance passe au mois suivant"
+    );
+    assert_eq!(
+        f.db.write(|w| w.insert_due_schedules(d(12, 10)))
+            .unwrap()
+            .count,
+        0
+    );
+    assert_eq!(amounts_on(&f, -2_999).len(), 1, "pas de doublon");
+
+    // Le mois suivant, l'échéance est insérée d'abord : le relevé s'y relie.
+    let jan = NaiveDate::from_ymd_opt(2027, 1, 5).unwrap();
+    f.db.write(|w| w.insert_due_schedules(jan)).unwrap();
+    let mut st = bank_statement(vec![bank_line(1, -2_999, "PRLV FREE MOBILE", "F2")]);
+    st.lines[0].date = NaiveDate::from_ymd_opt(2027, 1, 6).unwrap();
+    let p = f.db.bank_import_preview(&st, Some(f.courant)).unwrap();
+    assert_eq!(p.lines[0].action, LineAction::Matched);
+    assert!(p.lines[0].expected.is_none());
+}

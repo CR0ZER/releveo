@@ -133,6 +133,11 @@ function LineRow({
               )}
             </span>
             {line.guess && <span className="text-muted-foreground">{GUESS[line.guess]}</span>}
+            {line.expected && (
+              <span className="text-muted-foreground">
+                échéance « {line.expected.label} » du {formatShortDay(line.expected.date)}
+              </span>
+            )}
           </span>
         )}
       </span>

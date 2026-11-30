@@ -555,6 +555,112 @@ pub fn apply_rules(state: State<'_, AppState>, transaction_ids: Vec<u32>) -> Com
     Ok(db(&state)?.write(|w| w.apply_rules_to(&ids))?)
 }
 
+// --- Échéances --------------------------------------------------------------------
+
+/// Échéance saisie dans la page Échéances.
+#[derive(Debug, Clone, serde::Deserialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct ScheduleInput {
+    pub account_id: u32,
+    /// Montant signé, en centimes (négatif : dépense).
+    pub amount: f64,
+    /// Nom du tiers : retrouvé, ou créé.
+    pub payee: Option<String>,
+    pub category_id: Option<u32>,
+    pub memo: Option<String>,
+    pub payment: String,
+    /// Première date prévue (`AAAA-MM-JJ`).
+    pub next_date: String,
+    pub every: u32,
+    /// `day`, `week`, `month` ou `year`.
+    pub unit: String,
+    /// « Le 2e mardi » : 1 à 4, ou -1 pour « le dernier ».
+    pub ordinal: Option<i8>,
+    /// 1 = lundi … 7 = dimanche.
+    pub weekday: Option<u8>,
+    /// `possible`, `before` ou `after`.
+    pub weekend: String,
+    /// Nombre de fois ; `None` : sans limite.
+    pub remaining: Option<u32>,
+}
+
+impl TryFrom<ScheduleInput> for releveo_db::ScheduleEdit {
+    type Error = CommandError;
+    fn try_from(i: ScheduleInput) -> Result<Self, Self::Error> {
+        let bad = |what: &str| CommandError::new(format!("{what} invalide"));
+        Ok(releveo_db::ScheduleEdit {
+            account_id: i.account_id.into(),
+            amount: cents(i.amount, "montant")?,
+            payee: clean(i.payee),
+            category_id: i.category_id.map(Id::from),
+            memo: clean(i.memo),
+            payment: i.payment.parse().map_err(|_| bad("moyen de paiement"))?,
+            next_date: i.next_date.parse().map_err(|_| bad("date"))?,
+            every: i.every,
+            unit: i.unit.parse().map_err(|_| bad("unité"))?,
+            ordinal: i.ordinal,
+            weekday: i.weekday,
+            weekend: i.weekend.parse().map_err(|_| bad("règle de week-end"))?,
+            remaining: i.remaining,
+        })
+    }
+}
+
+/// Les échéances, la plus proche d'abord.
+#[tauri::command]
+#[specta::specta]
+pub fn schedules(state: State<'_, AppState>) -> CommandResult<Vec<releveo_db::ScheduleRow>> {
+    Ok(db(&state)?.schedules(today())?)
+}
+
+/// Crée (`schedule_id` absent) ou modifie une échéance.
+#[tauri::command]
+#[specta::specta]
+pub fn save_schedule(
+    state: State<'_, AppState>,
+    schedule_id: Option<u32>,
+    input: ScheduleInput,
+) -> CommandResult<()> {
+    let edit = releveo_db::ScheduleEdit::try_from(input)?;
+    db(&state)?.write(|w| match schedule_id {
+        Some(id) => w.update_schedule(id.into(), &edit),
+        None => w.create_schedule(&edit).map(|_| ()),
+    })?;
+    Ok(())
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn delete_schedule(state: State<'_, AppState>, schedule_id: u32) -> CommandResult<()> {
+    db(&state)?.write(|w| w.delete_schedule(schedule_id.into()))?;
+    Ok(())
+}
+
+/// Ne pas insérer la prochaine occurrence.
+#[tauri::command]
+#[specta::specta]
+pub fn skip_schedule(state: State<'_, AppState>, schedule_id: u32) -> CommandResult<()> {
+    db(&state)?.write(|w| w.skip_schedule(schedule_id.into()))?;
+    Ok(())
+}
+
+/// Insère tout de suite la prochaine occurrence, à sa date.
+#[tauri::command]
+#[specta::specta]
+pub fn insert_schedule_now(state: State<'_, AppState>, schedule_id: u32) -> CommandResult<()> {
+    db(&state)?.write(|w| w.insert_schedule_now(schedule_id.into()))?;
+    Ok(())
+}
+
+/// Insère les échéances arrivées jusqu'à aujourd'hui (appelé à l'ouverture).
+#[tauri::command]
+#[specta::specta]
+pub fn insert_due_schedules(
+    state: State<'_, AppState>,
+) -> CommandResult<releveo_db::InsertedSchedules> {
+    Ok(db(&state)?.write(|w| w.insert_due_schedules(today()))?)
+}
+
 // --- Comptes ---------------------------------------------------------------------
 
 /// Les comptes, avec tout ce qui se modifie.
