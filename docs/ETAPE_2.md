@@ -43,7 +43,7 @@ L'étape est découpée en **deux branches**, chacune avec sa PR, que tu valides
 | `assignment_rules` | Règles d'affectation : texte ou regex, champ cherché (mémo ou tiers), montant, sensibilité à la casse, ordre, et pour chaque affectation (tiers, catégorie, paiement, tags) le mode « désactivé », « si vide » ou « écraser » |
 | `budgets` | Budget par catégorie et par mois, **avec l'année** (amélioration par rapport à HomeBank, dont le budget est le même chaque année) |
 
-Des champs sont prévus dès maintenant pour l'IA de la V1 : **libellé bancaire brut conservé**, **origine de la catégorie** (manuelle, règle, import, IA) et **niveau de confiance**.
+Des champs sont prévus dès maintenant pour l'IA de la V2 : **libellé bancaire brut conservé**, **origine de la catégorie** (manuelle, règle, import, IA) et **niveau de confiance**.
 
 Des **index** sont ajoutés sur ce qui sera filtré tout le temps : compte + date, catégorie, tiers, statut.
 
