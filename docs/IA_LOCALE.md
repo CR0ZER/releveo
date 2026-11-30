@@ -138,11 +138,17 @@ Avantage : le modèle **ne calcule jamais lui-même** un total ou un solde. Il c
   - **Ollama** : il faut l'installer à part, et on maîtrise moins le cycle de vie du modèle.
   - **Exécution dans le même processus** (crates `llama-cpp-2`, `tauri-plugin-llm`) : compilation CUDA plus pénible, et un plantage ferait tomber toute l'app.
 
-### Distribution des modèles
-- Les modèles **ne sont pas dans l'installeur**, qui reste léger.
-- Écran **Réglages → IA** : « Activer l'assistant (téléchargement de 6 Go) ». Le fichier GGUF est téléchargé depuis Hugging Face, son empreinte SHA-256 est vérifiée, puis il est stocké dans `%APPDATA%`.
-- Le modèle d'embeddings (~120 Mo) est téléchargé de la même façon, au premier lancement ou à la demande.
-- On peut choisir le modèle dans les réglages : Favori, Challenger ou Léger.
+### Mode IA : désactivé par défaut, installé à la demande
+- L'app fonctionne entièrement **sans IA**. Les modèles et le moteur **ne sont pas dans l'installeur**, qui reste léger, et rien n'est téléchargé tant que l'utilisateur ne l'a pas demandé.
+- Deux niveaux, activés dans **Réglages → IA** :
+  - **IA légère** (v2.0) : étages 1 et 2, ≈ 120 Mo, sur le processeur ;
+  - **IA complète** (v2.x) : étage 3 en plus, ≈ 6 à 8 Go.
+- **Vérification du PC avant tout téléchargement** : RAM totale et disponible, processeur (nombre de cœurs, AVX2), carte graphique (marque et mémoire vidéo, lues via DXGI), espace disque libre. Une fois l'IA légère installée, un petit test mesure la vitesse réelle avant de proposer l'IA complète. Verdict par niveau : compatible, possible mais lent (avec le temps de réponse estimé), ou non compatible (avec la raison). Un niveau incompatible n'est pas proposé.
+- **Écran d'avertissement** avant de commencer : ce que ça fait, taille exacte, temps estimé, « tout reste sur ton PC, internet ne sert qu'au téléchargement », licences des modèles.
+- **Téléchargement** depuis Hugging Face (modèles ONNX et GGUF) et depuis les versions publiées de llama.cpp (moteur), avec progression, pause et reprise. **L'empreinte SHA-256 de chaque fichier est fixée dans l'app** : un fichier qui ne correspond pas est refusé, ce qui empêche d'installer autre chose que prévu.
+- Le moteur est choisi selon la carte graphique : CUDA (NVIDIA), Vulkan (AMD, Intel) ou processeur seul.
+- Tout est rangé dans `%APPDATA%\com.releveo.desktop\ia\`, avec un bouton **« Désinstaller l'IA »** qui libère la place.
+- Une mise à jour de Releveo peut **proposer** un nouveau modèle, jamais l'imposer.
 
 ### Côté Rust
 - Un module `ai/` avec un trait `LlmClient` (client HTTP vers llama-server, API compatible OpenAI), un trait `Embedder` (ONNX) et un `ToolRegistry` (les outils ci-dessus, typés avec `serde` + `schemars`, qui génère le schéma JSON envoyé au modèle).
@@ -171,10 +177,11 @@ On compare Qwen3.5-9B, Gemma 4 12B et un modèle léger. Le banc d'essai reste d
 
 | Phase | IA livrée | Dépendances |
 |---|---|---|
-| **MVP** | Aucune, mais un schéma de données prêt (libellé brut conservé, origine de la catégorie : manuelle, règle, IA) | — |
-| **V1** | Étage 1 (récurrences, anomalies, prévision, budget suggéré) + étage 2 (catégorisation par embeddings, fusion de tiers, règles proposées) | ONNX Runtime + e5-small (~120 Mo) |
-| **V2** | Étage 3 : nettoyage des libellés, import CSV universel, chat avec outils, simulations, bilan mensuel | llama-server + Qwen3.5-9B ou Gemma 4 12B (~6-8 Go) |
-| **V2+** | Import de relevés PDF (texte, puis scannés) | Gemma 4 12B (vision) ou PaddleOCR-VL |
+| **v0.1 (MVP)** | Aucune, mais un schéma de données prêt (libellé brut conservé, origine de la catégorie : manuelle, règle, IA) | — |
+| **v1.0** | Aucune : l'app complète, sans IA | — |
+| **v2.0** | Mode IA (désactivé par défaut), vérification du PC, installateur intégré, puis **IA légère** : étage 1 (récurrences, anomalies, prévision, budget suggéré) + étage 2 (catégorisation par embeddings, fusion de tiers, règles proposées) | ONNX Runtime + e5-small (~120 Mo), téléchargés à la demande |
+| **v2.x** | **IA complète** : étage 3 (nettoyage des libellés, import CSV universel, chat avec outils, simulations, bilan mensuel) | llama-server + Qwen3.5-9B ou Gemma 4 12B (~6-8 Go), téléchargés à la demande |
+| **v2.x+** | Import de relevés PDF (texte, puis scannés) | Gemma 4 12B (vision) ou PaddleOCR-VL |
 
 ---
 

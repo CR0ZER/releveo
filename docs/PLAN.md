@@ -166,21 +166,51 @@ Reste de l'étape 4 : `feat/saisie-avancee`.
 | `feat/export` | **Porte de sortie**, avant d'arrêter HomeBank : export **CSV** (toutes les opérations ou le filtre en cours, séparateur et format des montants au choix, lisible par Excel), **QIF** (repris par la plupart des logiciels de comptes), **XHB** (portefeuille HomeBank complet, vérifié par un aller-retour : export puis réimport donnent les mêmes soldes au centime). Choix du **dossier des sauvegardes** (OneDrive, clé USB) pour une copie hors du PC |
 | `feat/installeur` | Installeur Windows (`.exe`), icône, **mises à jour automatiques** via les releases GitHub |
 
-🎉 **Fin du MVP : tu peux arrêter HomeBank.** Publication de la v0.1.0.
+🎉 **Fin du MVP : tu peux arrêter HomeBank.** Publication de la **v0.1.0**.
 
 ---
 
-## Étape 6 — V1
+## Versions
 
-- Le reste des fonctionnalités **[V1]** de l'inventaire : rapports Tendance et Solde, prévision de trésorerie, multi-devises, filtres favoris, export des rapports, drapeaux, statut « en attente », préférences complètes…
-- **IA, étages 1 et 2** (voir IA_LOCALE.md) : récurrences, anomalies, prévision réaliste, budget suggéré, **catégorisation par embeddings** avec niveau de confiance, fusion de tiers, règles proposées
-- **Banc d'essai IA** sur tes données
+| Version | Contenu |
+|---|---|
+| **v0.1.0** | Fin du MVP (étape 5) : Releveo remplace HomeBank |
+| **v1.0** | Étape 6 : le reste des fonctionnalités de HomeBank, **sans IA** |
+| **v2.0** | Étape 7 : le **mode IA**, désactivé par défaut, avec l'**IA légère** |
+| **v2.x** | Étape 8 : l'**IA complète** (modèle de langage) |
 
-## Étape 7 — V2
+**Principe** (décidé le 30/11/2026) : l'app fonctionne entièrement sans IA, et l'installeur reste léger. L'IA est une mise à niveau que l'utilisateur active lui-même dans Réglages → IA. L'app vérifie d'abord que le PC peut la faire tourner, puis télécharge et installe tout elle-même, en local. Rien n'est téléchargé tant qu'on ne l'a pas demandé.
 
-- **IA, étage 3** : modèle de langage local (llama-server embarqué), nettoyage des libellés, import CSV universel, **chat avec outils typés**, simulations « et si… », bilan mensuel
-- Import de relevés **PDF**
-- Les fonctionnalités **[+]** si elles te manquent (coût des véhicules, module crédit, « qui me doit quoi »…)
+---
+
+## Étape 6 — v1.0, sans IA
+
+Le reste des fonctionnalités **[V1]** de l'inventaire, découpé en branches le moment venu :
+- rapports **Tendance** et **Solde** (jours sous le découvert mis en évidence), **prévision de trésorerie** à partir des échéances ;
+- **filtres favoris**, export des rapports (CSV, PDF) ;
+- **multi-devises** complet, taux de change mis à jour en ligne ;
+- statut **« en attente »**, **drapeaux** de couleur ;
+- virements : recherche de la contrepartie, vérification des virements internes, virements entre devises ;
+- **détecteur de doublons**, vérification du sens des catégories ;
+- **préférences** complètes ; import et export CSV des catégories, tiers et budget.
+
+## Étape 7 — v2.0, le mode IA et l'IA légère
+
+Voir [IA_LOCALE.md](IA_LOCALE.md). Dans cet ordre :
+1. **Vérification du PC** : RAM, processeur (AVX2), carte graphique et mémoire vidéo, espace disque. Verdict par niveau : compatible, possible mais lent, ou non compatible, avec la raison. Un niveau incompatible n'est pas proposé.
+2. **Installateur intégré** : écran d'avertissement (ce que ça fait, taille, temps estimé, tout reste en local, licences), téléchargement avec progression, pause et reprise, **empreinte SHA-256 de chaque fichier fixée dans l'app** (tout autre fichier est refusé), bouton « Désinstaller l'IA ».
+3. **IA légère** (≈ 120 Mo, sur le processeur) : récurrences, alertes d'anomalies, abonnement qui augmente, prévision réaliste de fin de mois, budget suggéré, **catégorisation par embeddings** avec niveau de confiance, fusion de tiers, règles proposées.
+4. **Banc d'essai** sur tes données, sans lecture de leur contenu.
+
+## Étape 8 — v2.x, l'IA complète
+
+- Moteur **llama-server** téléchargé dans la bonne version (NVIDIA, AMD, Intel ou processeur seul), modèle de langage local (≈ 6 à 8 Go), choisi au dernier moment par le banc d'essai.
+- Nettoyage des libellés, import CSV universel, **chat avec outils typés**, simulations « et si… », bilan mensuel.
+- Ensuite, import de relevés **PDF**.
+
+## Plus tard
+
+- Les fonctionnalités **[+]** si elles te manquent (coût des véhicules, module crédit, « qui me doit quoi »…).
 
 ---
 
