@@ -48,13 +48,22 @@ export const commands = {
 	payees: (options?: InvokeOptions) => __TAURI_INVOKE<PayeeOption_Serialize[]>("payees", undefined, options),
 	/**  Ajoute une opération. Renvoie son identifiant. */
 	createTransaction: (input: TransactionInput_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<number>("create_transaction", { input }, options),
-	/**  Modifie une opération simple (ni rapprochée, ni ventilée, ni virement). */
+	/**  Modifie une opération non rapprochée (ventilation et virement compris). */
 	updateTransaction: (transactionId: number, input: TransactionInput_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<null>("update_transaction", { transactionId, input }, options),
 	/**
 	 *  Supprime des opérations (et l'autre moitié des virements). Refusé, sans
 	 *  rien supprimer, si l'une d'elles est rapprochée.
 	 */
 	deleteTransactions: (transactionIds: number[], options?: InvokeOptions) => __TAURI_INVOKE<number>("delete_transactions", { transactionIds }, options),
+	/**
+	 *  Tout ce qu'il faut pour modifier une opération (lignes de ventilation,
+	 *  compte de l'autre moitié d'un virement).
+	 */
+	transactionDetail: (transactionId: number, options?: InvokeOptions) => __TAURI_INVOKE<TransactionDetail_Serialize>("transaction_detail", { transactionId }, options),
+	/**  Cherche dans toutes les opérations, tous comptes et tous mois. */
+	searchTransactions: (query: string, options?: InvokeOptions) => __TAURI_INVOKE<SearchResult_Serialize>("search_transactions", { query }, options),
+	/**  Change plusieurs opérations d'un coup. */
+	editTransactions: (transactionIds: number[], input: BulkEditInput_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<BulkOutcome>("edit_transactions", { transactionIds, input }, options),
 	/**  Catégories avec leurs utilisations, pour l'écran de gestion. */
 	categoriesAdmin: (options?: InvokeOptions) => __TAURI_INVOKE<CategoryAdmin_Serialize[]>("categories_admin", undefined, options),
 	/**  Crée une catégorie (`kind` : `expense` ou `income`), ou une sous-catégorie. */
@@ -354,6 +363,45 @@ export type BankImportPreview_Serialize = {
 	statements: StatementPreview_Serialize[],
 	/**  Pour un CSV : la correspondance des colonnes utilisée. */
 	csv: CsvSetup_Serialize | null,
+};
+
+/**  Modification de plusieurs opérations : seuls les champs marqués changent. */
+export type BulkEditInput = BulkEditInput_Serialize | BulkEditInput_Deserialize;
+
+/**  Modification de plusieurs opérations : seuls les champs marqués changent. */
+export type BulkEditInput_Deserialize = {
+	setPayee: boolean,
+	/**  Nom du tiers ; vide : retirer le tiers. */
+	payee?: string | null,
+	setCategory: boolean,
+	/**  `None` : retirer la catégorie. */
+	categoryId?: number | null,
+	/**  Moyen de paiement ; `None` : inchangé. */
+	payment?: string | null,
+	setMemo: boolean,
+	memo?: string | null,
+};
+
+/**  Modification de plusieurs opérations : seuls les champs marqués changent. */
+export type BulkEditInput_Serialize = {
+	setPayee: boolean,
+	/**  Nom du tiers ; vide : retirer le tiers. */
+	payee: string | null,
+	setCategory: boolean,
+	/**  `None` : retirer la catégorie. */
+	categoryId: number | null,
+	/**  Moyen de paiement ; `None` : inchangé. */
+	payment: string | null,
+	setMemo: boolean,
+	memo: string | null,
+};
+
+/**  Résultat d'une modification multiple. */
+export type BulkOutcome = {
+	/**  Opérations modifiées. */
+	changed: number,
+	/**  Opérations ventilées ou virements, qui n'ont pas pris la catégorie. */
+	keptCategory: number,
 };
 
 /**  Une catégorie dans l'écran de gestion. */
@@ -1067,6 +1115,63 @@ export type ScheduleRow_Serialize = {
 	upcomingCount: number,
 };
 
+/**  Résultat d'une recherche. */
+export type SearchResult = SearchResult_Serialize | SearchResult_Deserialize;
+
+/**  Résultat d'une recherche. */
+export type SearchResult_Deserialize = {
+	/**  Les plus récentes d'abord, au plus `SEARCH_LIMIT`. */
+	rows: TransactionRow_Deserialize[],
+	/**  Nombre total d'opérations trouvées. */
+	total: number,
+};
+
+/**  Résultat d'une recherche. */
+export type SearchResult_Serialize = {
+	/**  Les plus récentes d'abord, au plus `SEARCH_LIMIT`. */
+	rows: TransactionRow_Serialize[],
+	/**  Nombre total d'opérations trouvées. */
+	total: number,
+};
+
+/**  Ligne de ventilation saisie. */
+export type SplitInput = SplitInput_Serialize | SplitInput_Deserialize;
+
+/**  Ligne de ventilation saisie. */
+export type SplitInput_Deserialize = {
+	categoryId?: number | null,
+	/**  Montant signé, en centimes. */
+	amount: number | null,
+	memo?: string | null,
+};
+
+/**  Ligne de ventilation saisie. */
+export type SplitInput_Serialize = {
+	categoryId: number | null,
+	/**  Montant signé, en centimes. */
+	amount: number | null,
+	memo: string | null,
+};
+
+/**  Une ligne de ventilation. */
+export type SplitLine = SplitLine_Serialize | SplitLine_Deserialize;
+
+/**  Une ligne de ventilation. */
+export type SplitLine_Deserialize = {
+	categoryId?: number | null,
+	category?: string | null,
+	amount: number,
+	memo?: string | null,
+};
+
+/**  Une ligne de ventilation. */
+export type SplitLine_Serialize = {
+	categoryId: number | null,
+	category: string | null,
+	amount: number,
+	memo: string | null,
+};
+
 /**  Choix de l'utilisateur pour un relevé du fichier. */
 export type StatementPlanInput = {
 	/**  Position du relevé dans le fichier. */
@@ -1132,6 +1237,47 @@ export type TagAdmin = {
 	usage: number,
 };
 
+/**  Tout ce qu'il faut pour modifier une opération. */
+export type TransactionDetail = TransactionDetail_Serialize | TransactionDetail_Deserialize;
+
+/**  Tout ce qu'il faut pour modifier une opération. */
+export type TransactionDetail_Deserialize = {
+	id: number,
+	accountId: number,
+	date: string,
+	amount: number,
+	payee?: string | null,
+	categoryId?: number | null,
+	memo?: string | null,
+	number?: string | null,
+	status: string,
+	payment: string,
+	splits: SplitLine_Deserialize[],
+	/**  Compte de l'autre moitié, pour un virement. */
+	transferAccountId?: number | null,
+	/**  L'autre moitié du virement est rapprochée : le virement ne se modifie plus. */
+	transferReconciled: boolean,
+};
+
+/**  Tout ce qu'il faut pour modifier une opération. */
+export type TransactionDetail_Serialize = {
+	id: number,
+	accountId: number,
+	date: string,
+	amount: number,
+	payee: string | null,
+	categoryId: number | null,
+	memo: string | null,
+	number: string | null,
+	status: string,
+	payment: string,
+	splits: SplitLine_Serialize[],
+	/**  Compte de l'autre moitié, pour un virement. */
+	transferAccountId: number | null,
+	/**  L'autre moitié du virement est rapprochée : le virement ne se modifie plus. */
+	transferReconciled: boolean,
+};
+
 /**  Opération saisie dans le formulaire. */
 export type TransactionInput = TransactionInput_Serialize | TransactionInput_Deserialize;
 
@@ -1149,6 +1295,10 @@ export type TransactionInput_Deserialize = {
 	/**  `none` ou `cleared` */
 	status: string,
 	payment: string,
+	/**  Lignes de ventilation ; vide : opération simple. */
+	splits: SplitInput_Deserialize[],
+	/**  Virement vers (ou depuis) ce compte. */
+	transferAccountId?: number | null,
 };
 
 /**  Opération saisie dans le formulaire. */
@@ -1165,6 +1315,10 @@ export type TransactionInput_Serialize = {
 	/**  `none` ou `cleared` */
 	status: string,
 	payment: string,
+	/**  Lignes de ventilation ; vide : opération simple. */
+	splits: SplitInput_Serialize[],
+	/**  Virement vers (ou depuis) ce compte. */
+	transferAccountId: number | null,
 };
 
 /**  Une ligne du registre. */

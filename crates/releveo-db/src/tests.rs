@@ -406,6 +406,8 @@ fn edit(account_id: Id, day: u32, cents: i64, payee: Option<&str>) -> EditTransa
         number: None,
         status: Status::None,
         payment: Payment::DebitCard,
+        splits: Vec::new(),
+        transfer_account_id: None,
     }
 }
 
@@ -457,18 +459,226 @@ fn modifier_une_operation() {
 }
 
 #[test]
-fn proteger_les_operations_rapprochees_ventilees_et_virements() {
+fn proteger_les_operations_rapprochees() {
     let mut f = fixture();
-    let rows = nov_rows(&f);
-    let reconciled = rows.iter().find(|t| t.status == "reconciled").unwrap().id;
-    let split = rows.iter().find(|t| t.split_count == 2).unwrap().id;
-    let transfer = rows.iter().find(|t| t.is_transfer).unwrap().id;
+    let reconciled = nov_rows(&f)
+        .iter()
+        .find(|t| t.status == "reconciled")
+        .unwrap()
+        .id;
     let e = edit(f.courant, 1, -1, None);
-
-    for id in [reconciled, split, transfer] {
-        assert!(f.db.write(|w| w.update_transaction(id, &e)).is_err());
-    }
+    assert!(
+        f.db.write(|w| w.update_transaction(reconciled, &e))
+            .is_err()
+    );
     assert!(f.db.write(|w| w.delete_transaction(reconciled)).is_err());
+}
+
+fn split(category: Option<Id>, cents: i64, memo: &str) -> NewSplit {
+    NewSplit {
+        category_id: category,
+        amount: Money::from_cents(cents),
+        memo: Some(memo.into()),
+    }
+}
+
+#[test]
+fn saisir_et_modifier_une_ventilation() {
+    let mut f = fixture();
+    let courses = category_named(&f, "Alimentation:Courses").id;
+    let logement = category_named(&f, "Logement").id;
+    let mut e = edit(f.courant, 26, -12_000, Some("Hypermarché"));
+    e.category_id = Some(courses);
+    e.splits = vec![
+        split(Some(courses), -9_000, "nourriture"),
+        split(Some(logement), -2_000, "lampe"),
+    ];
+    let err =
+        f.db.write(|w| w.create_transaction(&e))
+            .unwrap_err()
+            .to_string();
+    assert!(err.contains("il reste -10,00 € à répartir"), "{err}");
+
+    e.splits[1].amount = Money::from_cents(-3_000);
+    let id = f.db.write(|w| w.create_transaction(&e)).unwrap();
+    let detail = f.db.transaction_detail(id).unwrap();
+    assert_eq!(
+        detail.category_id, None,
+        "la catégorie est celle des lignes"
+    );
+    assert_eq!(detail.splits.len(), 2);
+    assert_eq!(detail.splits[1].category.as_deref(), Some("Logement"));
+    assert_eq!(detail.splits[1].memo.as_deref(), Some("lampe"));
+    let row = nov_rows(&f).into_iter().find(|t| t.id == id).unwrap();
+    assert_eq!(row.split_count, 2);
+
+    // Une seule ligne n'est pas une ventilation.
+    let mut one = e.clone();
+    one.splits = vec![split(Some(courses), -12_000, "tout")];
+    assert!(f.db.write(|w| w.update_transaction(id, &one)).is_err());
+
+    // Revenir à une opération simple.
+    let mut simple = e.clone();
+    simple.splits = Vec::new();
+    f.db.write(|w| w.update_transaction(id, &simple)).unwrap();
+    let detail = f.db.transaction_detail(id).unwrap();
+    assert!(detail.splits.is_empty());
+    assert_eq!(detail.category_id, Some(courses));
+}
+
+#[test]
+fn saisir_et_modifier_un_virement() {
+    let mut f = fixture();
+    let before = f.db.stats().unwrap().transactions;
+    let mut e = edit(f.courant, 26, -30_000, None);
+    e.memo = Some("Épargne".into());
+    e.transfer_account_id = Some(f.livret);
+    let id = f.db.write(|w| w.create_transaction(&e)).unwrap();
+    assert_eq!(
+        f.db.stats().unwrap().transactions,
+        before + 2,
+        "les deux moitiés"
+    );
+
+    let detail = f.db.transaction_detail(id).unwrap();
+    assert_eq!(detail.transfer_account_id, Some(f.livret));
+    assert_eq!(detail.payment, "internal_transfer");
+    let other = |f: &Fixture| -> (Id, i64, String) {
+        f.db.conn
+            .query_row(
+                "SELECT account_id, amount, date FROM transactions
+                 WHERE transfer_id = ?1",
+                [id],
+                |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
+            )
+            .unwrap()
+    };
+    assert_eq!(other(&f), (f.livret, 30_000, "2026-11-26".into()));
+
+    // Montant et date suivis par l'autre moitié.
+    e.amount = Money::from_cents(-45_000);
+    e.date = d(11, 27);
+    f.db.write(|w| w.update_transaction(id, &e)).unwrap();
+    assert_eq!(other(&f), (f.livret, 45_000, "2026-11-27".into()));
+
+    // L'autre moitié rapprochée : le virement ne bouge plus.
+    let pair = other(&f);
+    let pair_id: Id =
+        f.db.conn
+            .query_row(
+                "SELECT id FROM transactions WHERE transfer_id = ?1",
+                [id],
+                |r| r.get(0),
+            )
+            .unwrap();
+    f.db.write(|w| w.reconcile_transactions(&[pair_id]))
+        .unwrap();
+    assert!(f.db.transaction_detail(id).unwrap().transfer_reconciled);
+    assert!(f.db.write(|w| w.update_transaction(id, &e)).is_err());
+    f.db.write(|w| w.set_status(&[pair_id], Status::Cleared))
+        .unwrap();
+    assert_eq!(pair.1, 45_000);
+
+    // Ce n'était pas un virement : l'autre moitié disparaît.
+    let mut simple = e.clone();
+    simple.transfer_account_id = None;
+    f.db.write(|w| w.update_transaction(id, &simple)).unwrap();
+    assert_eq!(f.db.stats().unwrap().transactions, before + 1);
+    assert_eq!(
+        f.db.transaction_detail(id).unwrap().transfer_account_id,
+        None
+    );
+
+    // Saisies refusées.
+    let mut same = e.clone();
+    same.transfer_account_id = Some(f.courant);
+    assert!(f.db.write(|w| w.create_transaction(&same)).is_err());
+    let mut both = e.clone();
+    both.splits = vec![split(None, -40_000, "a"), split(None, -5_000, "b")];
+    assert!(f.db.write(|w| w.create_transaction(&both)).is_err());
+}
+
+#[test]
+fn modifier_plusieurs_operations() {
+    let mut f = fixture();
+    let courses = category_named(&f, "Alimentation:Courses").id;
+    let a =
+        f.db.write(|w| w.create_transaction(&edit(f.courant, 26, -500, None)))
+            .unwrap();
+    let b =
+        f.db.write(|w| w.create_transaction(&edit(f.courant, 27, -700, Some("X"))))
+            .unwrap();
+    let rows = nov_rows(&f);
+    let split_id = rows.iter().find(|t| t.split_count == 2).unwrap().id;
+
+    let out =
+        f.db.write(|w| {
+            w.edit_transactions(
+                &[a, b, split_id],
+                &BulkEdit {
+                    payee: Some(Some("Marché".into())),
+                    category_id: Some(Some(courses)),
+                    ..BulkEdit::default()
+                },
+            )
+        })
+        .unwrap();
+    assert_eq!((out.changed, out.kept_category), (3, 1));
+    let rows = nov_rows(&f);
+    let row = |id: Id| rows.iter().find(|t| t.id == id).unwrap();
+    assert_eq!(row(a).payee.as_deref(), Some("Marché"));
+    assert_eq!(row(b).category.as_deref(), Some("Alimentation:Courses"));
+    assert_eq!(
+        row(split_id).category,
+        None,
+        "la ventilation garde ses lignes"
+    );
+    assert_eq!(row(split_id).payee.as_deref(), Some("Marché"));
+
+    // Rien à changer : rien n'est compté.
+    let again = f.db.write(|w| {
+        w.edit_transactions(
+            &[a],
+            &BulkEdit {
+                payee: Some(Some("marché".into())),
+                ..BulkEdit::default()
+            },
+        )
+    });
+    assert_eq!(again.unwrap().changed, 0);
+}
+
+#[test]
+fn chercher_dans_toutes_les_operations() {
+    let mut f = fixture();
+    let mut e = edit(f.courant, 26, -3_999, Some("Orange"));
+    e.memo = Some("Box internet".into());
+    f.db.write(|w| w.create_transaction(&e)).unwrap();
+    let mut e = edit(f.courant, 27, -1_599, Some("Orange"));
+    e.memo = Some("Téléphone".into());
+    f.db.write(|w| w.create_transaction(&e)).unwrap();
+
+    assert_eq!(f.db.search("orange").unwrap().total, 2);
+    assert_eq!(
+        f.db.search("ORANGE telephone").unwrap().total,
+        1,
+        "accents et majuscules"
+    );
+    assert_eq!(f.db.search("39,99").unwrap().total, 1, "par montant");
+    assert_eq!(
+        f.db.search("ampoules").unwrap().total,
+        1,
+        "description d'une ventilation"
+    );
+    assert_eq!(
+        f.db.search("logement").unwrap().total,
+        2,
+        "catégorie, et ligne de ventilation"
+    );
+    assert_eq!(f.db.search("livret").unwrap().total, 1, "nom du compte");
+    assert_eq!(f.db.search("   ").unwrap().total, 0);
+    let rows = f.db.search("orange").unwrap().rows;
+    assert_eq!(rows[0].date, "2026-11-27", "les plus récentes d'abord");
 }
 
 #[test]

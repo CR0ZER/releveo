@@ -160,6 +160,20 @@ pub struct TransactionInput {
     /// `none` ou `cleared`
     pub status: String,
     pub payment: String,
+    /// Lignes de ventilation ; vide : opération simple.
+    pub splits: Vec<SplitInput>,
+    /// Virement vers (ou depuis) ce compte.
+    pub transfer_account_id: Option<u32>,
+}
+
+/// Ligne de ventilation saisie.
+#[derive(Debug, serde::Deserialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct SplitInput {
+    pub category_id: Option<u32>,
+    /// Montant signé, en centimes.
+    pub amount: f64,
+    pub memo: Option<String>,
 }
 
 fn clean(text: Option<String>) -> Option<String> {
@@ -183,8 +197,79 @@ impl TryFrom<TransactionInput> for releveo_db::EditTransaction {
             number: clean(i.number),
             status: i.status.parse().map_err(|_| bad("statut"))?,
             payment: i.payment.parse().map_err(|_| bad("moyen de paiement"))?,
+            splits: i
+                .splits
+                .into_iter()
+                .map(|s| {
+                    Ok(releveo_db::NewSplit {
+                        category_id: s.category_id.map(Id::from),
+                        amount: cents(s.amount, "montant d'une ligne")?,
+                        memo: clean(s.memo),
+                    })
+                })
+                .collect::<Result<_, CommandError>>()?,
+            transfer_account_id: i.transfer_account_id.map(Id::from),
         })
     }
+}
+
+/// Tout ce qu'il faut pour modifier une opération (lignes de ventilation,
+/// compte de l'autre moitié d'un virement).
+#[tauri::command]
+#[specta::specta]
+pub fn transaction_detail(
+    state: State<'_, AppState>,
+    transaction_id: u32,
+) -> CommandResult<releveo_db::TransactionDetail> {
+    Ok(db(&state)?.transaction_detail(transaction_id.into())?)
+}
+
+/// Cherche dans toutes les opérations, tous comptes et tous mois.
+#[tauri::command]
+#[specta::specta]
+pub fn search_transactions(
+    state: State<'_, AppState>,
+    query: String,
+) -> CommandResult<releveo_db::SearchResult> {
+    Ok(db(&state)?.search(&query)?)
+}
+
+/// Modification de plusieurs opérations : seuls les champs marqués changent.
+#[derive(Debug, serde::Deserialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct BulkEditInput {
+    pub set_payee: bool,
+    /// Nom du tiers ; vide : retirer le tiers.
+    pub payee: Option<String>,
+    pub set_category: bool,
+    /// `None` : retirer la catégorie.
+    pub category_id: Option<u32>,
+    /// Moyen de paiement ; `None` : inchangé.
+    pub payment: Option<String>,
+    pub set_memo: bool,
+    pub memo: Option<String>,
+}
+
+/// Change plusieurs opérations d'un coup.
+#[tauri::command]
+#[specta::specta]
+pub fn edit_transactions(
+    state: State<'_, AppState>,
+    transaction_ids: Vec<u32>,
+    input: BulkEditInput,
+) -> CommandResult<releveo_db::BulkOutcome> {
+    let edit = releveo_db::BulkEdit {
+        payee: input.set_payee.then(|| clean(input.payee)),
+        category_id: input.set_category.then(|| input.category_id.map(Id::from)),
+        payment: input
+            .payment
+            .map(|p| p.parse())
+            .transpose()
+            .map_err(|_| CommandError::new("moyen de paiement invalide"))?,
+        memo: input.set_memo.then(|| clean(input.memo)),
+    };
+    let ids: Vec<Id> = transaction_ids.into_iter().map(Id::from).collect();
+    Ok(db(&state)?.write(|w| w.edit_transactions(&ids, &edit))?)
 }
 
 /// Ajoute une opération. Renvoie son identifiant.
@@ -199,7 +284,7 @@ pub fn create_transaction(
     u32::try_from(id).map_err(|_| CommandError::new("identifiant hors limites"))
 }
 
-/// Modifie une opération simple (ni rapprochée, ni ventilée, ni virement).
+/// Modifie une opération non rapprochée (ventilation et virement compris).
 #[tauri::command]
 #[specta::specta]
 pub fn update_transaction(

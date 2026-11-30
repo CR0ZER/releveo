@@ -23,6 +23,9 @@ import { chooseBankFile, useBankImportRequests } from "@/features/import-bancair
 import { ImportReportView } from "@/features/import/import-report";
 import { ScheduleDialog } from "@/features/echeances/schedule-dialog";
 import { RuleDialog } from "@/features/regles/rule-dialog";
+import { BulkEditDialog } from "@/features/releves/bulk-edit-dialog";
+import { SearchDialog } from "@/features/releves/search-dialog";
+import { useSearchRequests } from "@/features/releves/search-request";
 import { CategoryBreakdown } from "@/features/releves/category-breakdown";
 import {
   type LedgerFilter,
@@ -141,7 +144,7 @@ type Confirm =
 
 /** Modifiable dans le formulaire : ni rapprochée, ni ventilée, ni virement. */
 function editable(t: TransactionRow) {
-  return t.status !== "reconciled" && t.splitCount === 0 && !t.isTransfer;
+  return t.status !== "reconciled";
 }
 
 const plural = (n: number, one: string, many: string) => `${n} ${n > 1 ? many : one}`;
@@ -176,6 +179,10 @@ function MonthsView() {
   const [confirm, setConfirm] = useState<Confirm | null>(null);
   const [ruleDraft, setRuleDraft] = useState<RuleDraft | null>(null);
   const [scheduleFrom, setScheduleFrom] = useState<TransactionRow | null>(null);
+  const [bulk, setBulk] = useState<TransactionRow[] | null>(null);
+  const [searching, setSearching] = useState<string | null>(null);
+  const [pendingSelect, setPendingSelect] = useState<number | null>(null);
+  useSearchRequests(() => setSearching(""));
   useInsertDueSchedules((inserted) =>
     setNotice(
       `${plural(inserted.count, "échéance ajoutée", "échéances ajoutées")} au registre, à pointer : ${inserted.labels.join(", ")}.`,
@@ -204,6 +211,11 @@ function MonthsView() {
   );
   const order = useMemo(() => visible.map((t) => t.id), [visible]);
   const selection = useSelection(order);
+  // Résultat de recherche choisi : sélectionné une fois son mois affiché.
+  if (pendingSelect !== null && order.includes(pendingSelect)) {
+    setPendingSelect(null);
+    selection.replace([pendingSelect]);
+  }
   const selectedRows = visible.filter((t) => selection.selected.has(t.id));
 
   const reset = () => {
@@ -284,9 +296,13 @@ function MonthsView() {
       ? () => setConfirm({ kind: "unreconcile", rows: reconciledSel })
       : undefined,
     edit:
-      selectedRows.length === 1 && editable(selectedRows[0])
-        ? () => setEntry({ kind: "edit", row: selectedRows[0] })
-        : undefined,
+      selectedRows.length === 1
+        ? editable(selectedRows[0])
+          ? () => setEntry({ kind: "edit", row: selectedRows[0] })
+          : undefined
+        : selectedRows.length > 1
+          ? () => setBulk(selectedRows)
+          : undefined,
     remove:
       selectedRows.length && reconciledSel.length === 0
         ? () => setConfirm({ kind: "delete", rows: selectedRows })
@@ -333,7 +349,13 @@ function MonthsView() {
 
   const renderMenu = () => (
     <>
-      {actions.edit && <ContextMenuItem onSelect={actions.edit}>Modifier…</ContextMenuItem>}
+      {actions.edit && (
+        <ContextMenuItem onSelect={actions.edit}>
+          {selectedRows.length > 1
+            ? `Modifier les ${selectedRows.length} opérations…`
+            : "Modifier…"}
+        </ContextMenuItem>
+      )}
       {actions.point && (
         <ContextMenuItem onSelect={actions.point}>
           Pointer
@@ -640,6 +662,15 @@ function MonthsView() {
                 onQuery={setQuery}
                 counts={{ all: rows.length, uncategorized: toCategorize, unchecked: toCheck }}
               />
+              {query.trim() && (
+                <button
+                  type="button"
+                  onClick={() => setSearching(query.trim())}
+                  className="self-start text-sm text-muted-foreground underline-offset-2 hover:text-foreground hover:underline"
+                >
+                  Chercher « {query.trim()} » dans tous les mois et tous les comptes →
+                </button>
+              )}
               {selectedRows.length > 0 && (
                 <SelectionBar
                   rows={selectedRows}
@@ -682,6 +713,32 @@ function MonthsView() {
                 .filter(Boolean)
                 .join(", ") + (created > 0 ? ". Les nouvelles sont à pointer." : "."),
             );
+          }}
+        />
+      )}
+      {bulk && (
+        <BulkEditDialog
+          rows={bulk}
+          onClose={() => setBulk(null)}
+          onSaved={(message) => {
+            setNotice(message);
+            selection.clear();
+          }}
+        />
+      )}
+      {searching !== null && (
+        <SearchDialog
+          initialQuery={searching}
+          onClose={() => setSearching(null)}
+          onPick={(t) => {
+            setSearching(null);
+            setChosenAccount(accountId === null ? null : t.accountId);
+            setChosenMonth(t.date.slice(0, 7));
+            setFilter("all");
+            setQuery("");
+            setNotice(null);
+            selection.clear();
+            setPendingSelect(t.id);
           }}
         />
       )}

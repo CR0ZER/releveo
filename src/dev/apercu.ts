@@ -364,6 +364,72 @@ export function installApercu() {
       return null;
     },
     apply_rules: (a) => (a?.transactionIds as unknown[] | undefined)?.length ?? 0,
+    transaction_detail: (a) => {
+      const t = allTxns().find((x) => x.id === a?.transactionId) as
+        | (Txn & {
+            status: string;
+            payment: string;
+            number: string | null;
+            accountId: number;
+            isTransfer: boolean;
+            splitCount: number;
+          })
+        | undefined;
+      if (!t) throw { message: "opération introuvable" };
+      const category = data.categories.find((c) => c.fullName === t.category);
+      return {
+        id: t.id,
+        accountId: t.accountId,
+        date: t.date,
+        amount: t.amount,
+        payee: t.payee,
+        categoryId: category?.id ?? null,
+        memo: t.memo,
+        number: t.number,
+        status: t.status,
+        payment: t.payment,
+        splits:
+          t.splitCount > 0
+            ? [
+                {
+                  categoryId: 2,
+                  category: "Alimentation:Courses",
+                  amount: Math.round(t.amount * 0.6),
+                  memo: "nourriture",
+                },
+                {
+                  categoryId: 3,
+                  category: "Logement",
+                  amount: t.amount - Math.round(t.amount * 0.6),
+                  memo: null,
+                },
+              ]
+            : [],
+        transferAccountId: t.isTransfer ? (t.accountId === 1 ? 2 : 1) : null,
+        transferReconciled: false,
+      };
+    },
+    search_transactions: (a) => {
+      const words = String(a?.query ?? "")
+        .toLowerCase()
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "")
+        .split(/\s+/)
+        .filter(Boolean);
+      const rows = allTxns().filter((t) => {
+        const text = [t.payee, t.memo, t.category, t.accountName]
+          .join(" ")
+          .toLowerCase()
+          .normalize("NFD")
+          .replace(/[\u0300-\u036f]/g, "");
+        return words.every((w) => text.includes(w));
+      });
+      return { rows: rows.slice(0, 300), total: rows.length };
+    },
+    edit_transactions: (a) => ({
+      changed: (a?.transactionIds as unknown[] | undefined)?.length ?? 0,
+      keptCategory: 0,
+    }),
     // Les modifications ne sont pas conservées dans l'aperçu.
     set_status: (a) => (a?.transactionIds as unknown[] | undefined)?.length ?? 0,
     set_category: () => null,
