@@ -147,6 +147,11 @@ fn date(d: Option<NaiveDate>) -> Option<String> {
     d.map(|d| d.to_string())
 }
 
+/// `-1234.56` → `-1234,56 €`, pour les messages.
+fn euros(m: Money) -> String {
+    format!("{} €", m.to_string().replace('.', ","))
+}
+
 fn cents(m: Option<Money>) -> Option<i64> {
     m.map(Money::cents)
 }
@@ -580,20 +585,17 @@ impl Writer<'_> {
         }
     }
 
-    /// Statut, ventilation et virement d'une opération : ce qui décide si elle
-    /// peut être modifiée.
-    fn editable(&self, id: Id) -> Result<()> {
-        let row: Option<(String, Option<Id>, i64)> = self
+    /// Une opération rapprochée ne se modifie pas.
+    fn check_not_reconciled(&self, id: Id) -> Result<(Option<Id>, Status)> {
+        let row: Option<(String, Option<Id>)> = self
             .tx
             .query_row(
-                "SELECT status, transfer_id,
-                        (SELECT COUNT(*) FROM splits WHERE transaction_id = t.id)
-                 FROM transactions t WHERE id = ?1",
+                "SELECT status, transfer_id FROM transactions WHERE id = ?1",
                 [id],
-                |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
+                |r| Ok((r.get(0)?, r.get(1)?)),
             )
             .optional()?;
-        let Some((status, transfer, splits)) = row else {
+        let Some((status, transfer)) = row else {
             return Err(crate::DbError::Invalid("opération introuvable".into()));
         };
         if status == "reconciled" {
@@ -601,31 +603,106 @@ impl Writer<'_> {
                 "opération rapprochée : repasse-la en « pointée » pour la modifier".into(),
             ));
         }
-        if transfer.is_some() || splits > 0 {
+        Ok((transfer, status.parse().unwrap_or(Status::None)))
+    }
+
+    /// Vérifie une saisie : virement vers un autre compte ouvert, ventilation
+    /// d'au moins deux lignes dont la somme fait le montant.
+    fn check_edit(&self, e: &EditTransaction) -> Result<()> {
+        let open = |id: Id| -> Result<bool> {
+            Ok(self
+                .tx
+                .query_row("SELECT closed FROM accounts WHERE id = ?1", [id], |r| {
+                    r.get::<_, bool>(0)
+                })
+                .optional()?
+                .is_some_and(|closed| !closed))
+        };
+        if !open(e.account_id)? {
             return Err(crate::DbError::Invalid(
-                "les virements internes et les opérations ventilées ne se modifient pas encore ici"
-                    .into(),
+                "ce compte n'existe plus ou est clôturé".into(),
             ));
+        }
+        if let Some(other) = e.transfer_account_id {
+            if other == e.account_id {
+                return Err(crate::DbError::Invalid(
+                    "un virement va vers un autre compte".into(),
+                ));
+            }
+            if !open(other)? {
+                return Err(crate::DbError::Invalid(
+                    "le compte du virement n'existe plus ou est clôturé".into(),
+                ));
+            }
+            if !e.splits.is_empty() {
+                return Err(crate::DbError::Invalid(
+                    "un virement ne se ventile pas".into(),
+                ));
+            }
+        }
+        if !e.splits.is_empty() {
+            if e.splits.len() < 2 {
+                return Err(crate::DbError::Invalid(
+                    "une ventilation a au moins deux lignes".into(),
+                ));
+            }
+            let total: Money = e.splits.iter().map(|s| s.amount).sum();
+            if total != e.amount {
+                return Err(crate::DbError::Invalid(format!(
+                    "les lignes font {}, le montant est de {} : il reste {} à répartir",
+                    euros(total),
+                    euros(e.amount),
+                    euros(e.amount - total)
+                )));
+            }
         }
         Ok(())
     }
 
-    /// Ajoute une opération saisie à la main.
-    pub fn create_transaction(&self, e: &EditTransaction) -> Result<Id> {
-        let payee_id = match e.payee.as_deref().map(str::trim) {
-            Some(name) if !name.is_empty() => Some(self.payee_by_name(name)?),
-            _ => None,
-        };
-        let id = self.insert_transaction(&NewTransaction {
-            account_id: e.account_id,
+    fn payee_of(&self, e: &EditTransaction) -> Result<Option<Id>> {
+        match e.payee.as_deref().map(str::trim) {
+            Some(name) if !name.is_empty() => Ok(Some(self.payee_by_name(name)?)),
+            _ => Ok(None),
+        }
+    }
+
+    fn replace_splits(&self, id: Id, splits: &[NewSplit]) -> Result<()> {
+        self.tx
+            .execute("DELETE FROM splits WHERE transaction_id = ?1", [id])?;
+        for (position, s) in splits.iter().enumerate() {
+            self.tx.execute(
+                "INSERT INTO splits (transaction_id, position, category_id, amount, memo)
+                 VALUES (?1, ?2, ?3, ?4, ?5)",
+                params![
+                    id,
+                    position as i64,
+                    s.category_id,
+                    s.amount.cents(),
+                    s.memo.as_deref().map(str::trim).filter(|m| !m.is_empty())
+                ],
+            )?;
+        }
+        Ok(())
+    }
+
+    /// L'autre moitié d'un virement : même date, tiers et description, montant opposé.
+    fn insert_counterpart(
+        &self,
+        id: Id,
+        other: Id,
+        e: &EditTransaction,
+        payee: Option<Id>,
+    ) -> Result<Id> {
+        let pair = self.insert_transaction(&NewTransaction {
+            account_id: other,
             date: e.date,
-            amount: e.amount,
-            status: e.status,
+            amount: Money::from_cents(-e.amount.cents()),
+            status: Status::None,
             pending: false,
-            payment: e.payment,
-            number: e.number.clone(),
-            payee_id,
-            category_id: e.category_id,
+            payment: Payment::InternalTransfer,
+            number: None,
+            payee_id: payee,
+            category_id: None,
             memo: e.memo.clone(),
             raw_label: None,
             flag: None,
@@ -634,22 +711,95 @@ impl Writer<'_> {
             splits: Vec::new(),
             tag_ids: Vec::new(),
         })?;
+        self.link_transfer(id, pair)?;
+        Ok(pair)
+    }
+
+    fn refresh_months(&self, months: Vec<(Id, YearMonth)>) -> Result<()> {
+        let mut done = Vec::new();
+        for key in months {
+            if !done.contains(&key) {
+                self.refresh_statement(key.0, key.1)?;
+                done.push(key);
+            }
+        }
+        Ok(())
+    }
+
+    /// Ajoute une opération saisie à la main : simple, ventilée, ou virement
+    /// (les deux moitiés sont créées et reliées).
+    pub fn create_transaction(&self, e: &EditTransaction) -> Result<Id> {
+        self.check_edit(e)?;
+        let payee_id = self.payee_of(e)?;
+        let simple = e.splits.is_empty() && e.transfer_account_id.is_none();
+        let id = self.insert_transaction(&NewTransaction {
+            account_id: e.account_id,
+            date: e.date,
+            amount: e.amount,
+            status: e.status,
+            pending: false,
+            payment: if e.transfer_account_id.is_some() {
+                Payment::InternalTransfer
+            } else {
+                e.payment
+            },
+            number: e.number.clone(),
+            payee_id,
+            category_id: if simple { e.category_id } else { None },
+            memo: e.memo.clone(),
+            raw_label: None,
+            flag: None,
+            bank_ref: None,
+            external_id: None,
+            splits: Vec::new(),
+            tag_ids: Vec::new(),
+        })?;
+        self.replace_splits(id, &e.splits)?;
         // Saisie à la main : la catégorie vient de l'utilisateur.
         self.tx.execute(
             "UPDATE transactions SET category_source = CASE WHEN category_id IS NULL
                  THEN NULL ELSE 'manual' END WHERE id = ?1",
             [id],
         )?;
+        let mut ids = vec![id];
+        if let Some(other) = e.transfer_account_id {
+            ids.push(self.insert_counterpart(id, other, e, payee_id)?);
+        }
+        let months = self.account_months(&ids)?;
+        self.refresh_months(months)?;
         Ok(id)
     }
 
-    /// Modifie une opération simple (ni rapprochée, ni ventilée, ni virement).
+    /// Modifie une opération non rapprochée, y compris ses lignes de
+    /// ventilation et l'autre moitié d'un virement (créée, déplacée ou
+    /// supprimée selon la saisie).
     pub fn update_transaction(&self, id: Id, e: &EditTransaction) -> Result<()> {
-        self.editable(id)?;
-        let payee_id = match e.payee.as_deref().map(str::trim) {
-            Some(name) if !name.is_empty() => Some(self.payee_by_name(name)?),
-            _ => None,
+        let (transfer, _) = self.check_not_reconciled(id)?;
+        self.check_edit(e)?;
+        let counterpart_reconciled = match transfer {
+            Some(other) => self
+                .tx
+                .query_row(
+                    "SELECT status = 'reconciled' FROM transactions WHERE id = ?1",
+                    [other],
+                    |r| r.get::<_, bool>(0),
+                )
+                .optional()?
+                .unwrap_or(false),
+            None => false,
         };
+        if counterpart_reconciled {
+            return Err(crate::DbError::Invalid(
+                "l'autre moitié de ce virement est rapprochée : repasse-la en « pointée » pour le modifier"
+                    .into(),
+            ));
+        }
+        let mut before = vec![id];
+        before.extend(transfer);
+        let mut months = self.account_months(&before)?;
+
+        let payee_id = self.payee_of(e)?;
+        let simple = e.splits.is_empty() && e.transfer_account_id.is_none();
         self.tx.execute(
             "UPDATE transactions SET account_id = ?2, date = ?3, amount = ?4, status = ?5,
                  payment = ?6, number = ?7, payee_id = ?8, memo = ?9,
@@ -665,14 +815,119 @@ impl Writer<'_> {
                 e.date.to_string(),
                 e.amount.cents(),
                 e.status.as_str(),
-                e.payment.as_str(),
+                if e.transfer_account_id.is_some() {
+                    Payment::InternalTransfer
+                } else {
+                    e.payment
+                }
+                .as_str(),
                 e.number,
                 payee_id,
                 e.memo,
-                e.category_id
+                if simple { e.category_id } else { None }
             ],
         )?;
-        Ok(())
+        self.replace_splits(id, &e.splits)?;
+
+        let mut after = vec![id];
+        match (transfer, e.transfer_account_id) {
+            (Some(pair), Some(other)) => {
+                self.tx.execute(
+                    "UPDATE transactions SET account_id = ?2, date = ?3, amount = ?4,
+                         payee_id = ?5, memo = ?6
+                     WHERE id = ?1",
+                    params![
+                        pair,
+                        other,
+                        e.date.to_string(),
+                        -e.amount.cents(),
+                        payee_id,
+                        e.memo
+                    ],
+                )?;
+                after.push(pair);
+            }
+            (Some(pair), None) => {
+                self.tx.execute(
+                    "UPDATE transactions SET transfer_id = NULL WHERE id = ?1",
+                    [id],
+                )?;
+                self.tx
+                    .execute("DELETE FROM transactions WHERE id = ?1", [pair])?;
+            }
+            (None, Some(other)) => {
+                after.push(self.insert_counterpart(id, other, e, payee_id)?);
+            }
+            (None, None) => {}
+        }
+        months.extend(self.account_months(&after)?);
+        self.refresh_months(months)
+    }
+
+    /// Change plusieurs opérations d'un coup. Les champs à `None` ne changent
+    /// pas. Une opération ventilée ou un virement garde sa catégorie (il n'en
+    /// a pas). Renvoie le nombre d'opérations modifiées.
+    pub fn edit_transactions(&self, ids: &[Id], edit: &BulkEdit) -> Result<BulkOutcome> {
+        let payee = match &edit.payee {
+            Some(Some(name)) if !name.trim().is_empty() => Some(Some(self.payee_by_name(name)?)),
+            Some(_) => Some(None),
+            None => None,
+        };
+        let mut out = BulkOutcome::default();
+        for &id in ids {
+            let row: Option<(bool, bool)> = self
+                .tx
+                .query_row(
+                    "SELECT transfer_id IS NOT NULL,
+                            EXISTS (SELECT 1 FROM splits WHERE transaction_id = ?1)
+                     FROM transactions WHERE id = ?1",
+                    [id],
+                    |r| Ok((r.get(0)?, r.get(1)?)),
+                )
+                .optional()?;
+            let Some((is_transfer, has_splits)) = row else {
+                continue;
+            };
+            let mut changed = 0;
+            if let Some(p) = payee {
+                changed += self.tx.execute(
+                    "UPDATE transactions SET payee_id = ?2 WHERE id = ?1 AND payee_id IS NOT ?2",
+                    params![id, p],
+                )?;
+            }
+            if let Some(category) = edit.category_id {
+                if is_transfer || has_splits {
+                    out.kept_category += 1;
+                } else {
+                    changed += self.tx.execute(
+                        "UPDATE transactions SET category_id = ?2,
+                             category_source = CASE WHEN ?2 IS NULL THEN NULL ELSE 'manual' END,
+                             category_confidence = NULL
+                         WHERE id = ?1 AND category_id IS NOT ?2",
+                        params![id, category],
+                    )?;
+                }
+            }
+            if let Some(payment) = edit.payment
+                && !is_transfer
+            {
+                changed += self.tx.execute(
+                    "UPDATE transactions SET payment = ?2 WHERE id = ?1 AND payment <> ?2",
+                    params![id, payment.as_str()],
+                )?;
+            }
+            if let Some(memo) = &edit.memo {
+                let memo = memo.as_deref().map(str::trim).filter(|m| !m.is_empty());
+                changed += self.tx.execute(
+                    "UPDATE transactions SET memo = ?2 WHERE id = ?1 AND memo IS NOT ?2",
+                    params![id, memo],
+                )?;
+            }
+            if changed > 0 {
+                out.changed += 1;
+            }
+        }
+        Ok(out)
     }
 
     /// Supprime une opération non rapprochée (et l'autre moitié d'un virement).
@@ -711,9 +966,36 @@ pub struct EditTransaction {
     pub amount: Money,
     /// Nom du tiers : retrouvé, ou créé s'il n'existe pas.
     pub payee: Option<String>,
+    /// Ignorée pour une opération ventilée ou un virement.
     pub category_id: Option<Id>,
     pub memo: Option<String>,
     pub number: Option<String>,
     pub status: Status,
     pub payment: Payment,
+    /// Lignes de ventilation (au moins deux, dont la somme fait le montant) ;
+    /// vide : opération simple.
+    pub splits: Vec<NewSplit>,
+    /// Virement vers (ou depuis) ce compte : l'autre moitié porte le montant opposé.
+    pub transfer_account_id: Option<Id>,
+}
+
+/// Modification de plusieurs opérations : `None` ne change rien,
+/// `Some(None)` vide le champ.
+#[derive(Debug, Clone, Default)]
+pub struct BulkEdit {
+    /// Nom du tiers : retrouvé, ou créé.
+    pub payee: Option<Option<String>>,
+    pub category_id: Option<Option<Id>>,
+    pub payment: Option<Payment>,
+    pub memo: Option<Option<String>>,
+}
+
+/// Résultat d'une modification multiple.
+#[derive(Debug, Clone, Default, serde::Serialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct BulkOutcome {
+    /// Opérations modifiées.
+    pub changed: u32,
+    /// Opérations ventilées ou virements, qui n'ont pas pris la catégorie.
+    pub kept_category: u32,
 }

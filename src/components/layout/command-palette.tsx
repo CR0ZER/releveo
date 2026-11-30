@@ -1,5 +1,5 @@
 import { useNavigate } from "@tanstack/react-router";
-import { FileDown, Monitor, Moon, Sun } from "lucide-react";
+import { FileDown, Monitor, Moon, Search, Sun } from "lucide-react";
 import {
   CommandDialog,
   CommandEmpty,
@@ -10,6 +10,7 @@ import {
   CommandSeparator,
 } from "@/components/ui/command";
 import { requestBankImport } from "@/features/import-bancaire/request";
+import { requestSearch } from "@/features/releves/search-request";
 import { type Theme, useTheme } from "@/hooks/use-theme";
 import { MAIN_NAV, SETTINGS_NAV } from "@/routes/nav";
 
@@ -68,6 +69,18 @@ export function CommandPalette({
           >
             <FileDown />
             Importer un relevé bancaire…
+          </CommandItem>
+          <CommandItem
+            keywords={["chercher", "recherche", "trouver", "opération"]}
+            onSelect={() =>
+              run(() => {
+                void navigate({ to: "/" });
+                requestSearch();
+              })
+            }
+          >
+            <Search />
+            Rechercher dans les opérations…
           </CommandItem>
         </CommandGroup>
         <CommandSeparator />

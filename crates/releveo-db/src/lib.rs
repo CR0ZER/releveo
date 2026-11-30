@@ -30,15 +30,16 @@ pub use bank_import::{
 };
 pub use read::{
     AVERAGE_MONTHS, AccountSummary, BankCheck, CategoryOption, CategorySpendingRow, MonthDetail,
-    MonthStateDto, MonthSummary, PayeeOption, TransactionRow, WalletStats,
+    MonthStateDto, MonthSummary, PayeeOption, SEARCH_LIMIT, SearchResult, SplitLine,
+    TransactionDetail, TransactionRow, WalletStats,
 };
 pub use rules::{
     RULE_PREVIEW_LINES, RuleAdmin, RuleDraft, RuleEdit, RuleMatch, RulePreview, suggest_pattern,
 };
 pub use schedules::{InsertedSchedules, MAX_CATCH_UP, ScheduleEdit, ScheduleRow, UPCOMING_DAYS};
 pub use write::{
-    EditTransaction, NewAccount, NewCategory, NewCurrency, NewPayee, NewRule, NewSplit,
-    NewTemplate, NewTransaction, Writer,
+    BulkEdit, BulkOutcome, EditTransaction, NewAccount, NewCategory, NewCurrency, NewPayee,
+    NewRule, NewSplit, NewTemplate, NewTransaction, Writer,
 };
 
 /// Liste ordonnée des migrations. Ne jamais modifier une migration publiée :
@@ -231,6 +232,16 @@ impl Database {
         account: Option<Id>,
     ) -> Result<StatementPreview> {
         bank_import::preview(&self.conn, statement, account)
+    }
+
+    /// Tout ce qu'il faut pour modifier une opération.
+    pub fn transaction_detail(&self, id: Id) -> Result<TransactionDetail> {
+        read::transaction_detail(&self.conn, id)
+    }
+
+    /// Cherche dans toutes les opérations.
+    pub fn search(&self, query: &str) -> Result<SearchResult> {
+        read::search(&self.conn, query)
     }
 
     /// Les échéances, la plus proche d'abord.

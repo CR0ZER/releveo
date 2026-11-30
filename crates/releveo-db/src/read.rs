@@ -405,6 +405,203 @@ fn transaction_row(r: &Row<'_>, names: &HashMap<Id, String>) -> rusqlite::Result
     })
 }
 
+/// Une ligne de ventilation.
+#[derive(Debug, Clone, Serialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct SplitLine {
+    #[specta(type = Option<specta_typescript::Number>)]
+    pub category_id: Option<Id>,
+    pub category: Option<String>,
+    #[specta(type = specta_typescript::Number)]
+    pub amount: i64,
+    pub memo: Option<String>,
+}
+
+/// Tout ce qu'il faut pour modifier une opération.
+#[derive(Debug, Clone, Serialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct TransactionDetail {
+    #[specta(type = specta_typescript::Number)]
+    pub id: Id,
+    #[specta(type = specta_typescript::Number)]
+    pub account_id: Id,
+    pub date: String,
+    #[specta(type = specta_typescript::Number)]
+    pub amount: i64,
+    pub payee: Option<String>,
+    #[specta(type = Option<specta_typescript::Number>)]
+    pub category_id: Option<Id>,
+    pub memo: Option<String>,
+    pub number: Option<String>,
+    pub status: String,
+    pub payment: String,
+    pub splits: Vec<SplitLine>,
+    /// Compte de l'autre moitié, pour un virement.
+    #[specta(type = Option<specta_typescript::Number>)]
+    pub transfer_account_id: Option<Id>,
+    /// L'autre moitié du virement est rapprochée : le virement ne se modifie plus.
+    pub transfer_reconciled: bool,
+}
+
+pub(crate) fn transaction_detail(conn: &Connection, id: Id) -> Result<TransactionDetail> {
+    let names = category_names(conn)?;
+    let detail = conn
+        .query_row(
+            "SELECT t.id, t.account_id, t.date, t.amount, p.name, t.category_id, t.memo, t.number,
+                    t.status, t.payment, o.account_id, COALESCE(o.status = 'reconciled', 0)
+             FROM transactions t
+             LEFT JOIN payees p ON p.id = t.payee_id
+             LEFT JOIN transactions o ON o.id = t.transfer_id
+             WHERE t.id = ?1",
+            [id],
+            |r| {
+                Ok(TransactionDetail {
+                    id: r.get(0)?,
+                    account_id: r.get(1)?,
+                    date: r.get(2)?,
+                    amount: r.get(3)?,
+                    payee: r.get(4)?,
+                    category_id: r.get(5)?,
+                    memo: r.get(6)?,
+                    number: r.get(7)?,
+                    status: r.get(8)?,
+                    payment: r.get(9)?,
+                    splits: Vec::new(),
+                    transfer_account_id: r.get(10)?,
+                    transfer_reconciled: r.get(11)?,
+                })
+            },
+        )
+        .optional()?;
+    let Some(mut detail) = detail else {
+        return Err(crate::DbError::Invalid("opération introuvable".into()));
+    };
+    let mut stmt = conn.prepare(
+        "SELECT category_id, amount, memo FROM splits WHERE transaction_id = ?1 ORDER BY position",
+    )?;
+    detail.splits = stmt
+        .query_map([id], |r| {
+            let category_id: Option<Id> = r.get(0)?;
+            Ok(SplitLine {
+                category_id,
+                category: category_id.and_then(|c| names.get(&c).cloned()),
+                amount: r.get(1)?,
+                memo: r.get(2)?,
+            })
+        })?
+        .collect::<std::result::Result<_, _>>()?;
+    Ok(detail)
+}
+
+/// Nombre maximal de résultats d'une recherche.
+pub const SEARCH_LIMIT: usize = 300;
+
+/// Résultat d'une recherche.
+#[derive(Debug, Clone, Serialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct SearchResult {
+    /// Les plus récentes d'abord, au plus `SEARCH_LIMIT`.
+    pub rows: Vec<TransactionRow>,
+    /// Nombre total d'opérations trouvées.
+    pub total: u32,
+}
+
+/// Cherche dans toutes les opérations, tous comptes et tous mois : chaque mot
+/// doit se trouver dans le tiers, la catégorie, la description, le libellé
+/// de la banque, le numéro, le compte ou les lignes de ventilation (sans
+/// tenir compte des majuscules ni des accents). Un mot qui est un montant
+/// (`39,99`) trouve aussi les opérations de ce montant, au signe près.
+pub(crate) fn search(conn: &Connection, query: &str) -> Result<SearchResult> {
+    let words: Vec<String> = query.split_whitespace().map(fold).collect();
+    if words.is_empty() {
+        return Ok(SearchResult {
+            rows: Vec::new(),
+            total: 0,
+        });
+    }
+    let amounts: Vec<Option<i64>> = query
+        .split_whitespace()
+        .map(|w| {
+            w.parse::<releveo_core::Money>()
+                .ok()
+                .filter(|_| w.chars().any(|c| c.is_ascii_digit()))
+                .map(|m| m.cents().abs())
+        })
+        .collect();
+    let names = category_names(conn)?;
+    let mut stmt = conn.prepare(
+        "SELECT t.id, t.account_id, a.name, t.date, t.amount, t.status, t.pending, t.payment,
+                t.number, p.name, t.category_id, t.memo, t.flag, t.transfer_id,
+                (SELECT COUNT(*) FROM splits s WHERE s.transaction_id = t.id),
+                COALESCE(t.raw_label, ''),
+                COALESCE((SELECT GROUP_CONCAT(COALESCE(s.memo, '') || ' ' || COALESCE(s.category_id, ''), ' ')
+                          FROM splits s WHERE s.transaction_id = t.id), '')
+         FROM transactions t
+         JOIN accounts a ON a.id = t.account_id
+         LEFT JOIN payees p ON p.id = t.payee_id
+         ORDER BY t.date DESC, t.id DESC",
+    )?;
+    let mut rows = Vec::new();
+    let mut total = 0u32;
+    let found = stmt.query_map([], |r| {
+        let row = transaction_row(r, &names)?;
+        let raw: String = r.get(15)?;
+        let split_text: String = r.get(16)?;
+        Ok((row, raw, split_text))
+    })?;
+    for item in found {
+        let (row, raw, split_text) = item?;
+        // Les lignes de ventilation donnent leurs catégories par identifiant.
+        let split_categories: String = split_text
+            .split_whitespace()
+            .map(|w| {
+                w.parse::<Id>()
+                    .ok()
+                    .and_then(|id| names.get(&id).cloned())
+                    .unwrap_or_else(|| w.to_owned())
+            })
+            .collect::<Vec<_>>()
+            .join(" ");
+        let haystack = fold(&format!(
+            "{} {} {} {} {} {} {}",
+            row.payee.as_deref().unwrap_or_default(),
+            row.category.as_deref().unwrap_or_default(),
+            row.memo.as_deref().unwrap_or_default(),
+            raw,
+            row.number.as_deref().unwrap_or_default(),
+            row.account_name,
+            split_categories,
+        ));
+        let all = words.iter().zip(&amounts).all(|(w, amount)| {
+            haystack.contains(w.as_str()) || amount.is_some_and(|a| a == row.amount.abs())
+        });
+        if all {
+            total += 1;
+            if rows.len() < SEARCH_LIMIT {
+                rows.push(row);
+            }
+        }
+    }
+    Ok(SearchResult { rows, total })
+}
+
+/// Minuscules sans accents, pour comparer des textes.
+fn fold(text: &str) -> String {
+    text.chars()
+        .map(|c| match c {
+            'à' | 'â' | 'ä' | 'á' | 'À' | 'Â' | 'Ä' | 'Á' => 'a',
+            'é' | 'è' | 'ê' | 'ë' | 'É' | 'È' | 'Ê' | 'Ë' => 'e',
+            'î' | 'ï' | 'í' | 'Î' | 'Ï' | 'Í' => 'i',
+            'ô' | 'ö' | 'ó' | 'Ô' | 'Ö' | 'Ó' => 'o',
+            'ù' | 'û' | 'ü' | 'ú' | 'Ù' | 'Û' | 'Ü' | 'Ú' => 'u',
+            'ç' | 'Ç' => 'c',
+            'ÿ' | 'Ÿ' => 'y',
+            other => other,
+        })
+        .flat_map(char::to_lowercase)
+        .collect()
+}
+
 /// Le détail d'un mois : résumé, registre (du plus récent au plus ancien) et
 /// dépenses par catégorie comparées à la moyenne des 12 mois précédents.
 pub(crate) fn month_detail(
