@@ -129,7 +129,7 @@ Reporté à l'étape 4 (bloc `feat/saisie-avancee`) : saisie des **ventilations*
 
 ---
 
-## Étape 4 — MVP, le relevé du mois en quelques minutes
+## Étape 4 — MVP, le relevé du mois en quelques minutes ✅ terminée (PR #9 à #13)
 
 **But** : ton rituel mensuel devient « importer l'OFX, vérifier, rapprocher ». Releveo reconnaît les doublons, catégorise tout seul ce qu'il connaît, et attend les échéances prévues.
 
@@ -142,15 +142,15 @@ Dans cet ordre, parce que chaque bloc profite du précédent :
 | `feat/planifiees` | Page **Échéances** : modèles et opérations récurrentes (déjà importés de HomeBank), « dernier vendredi du mois », report du week-end, insertion au démarrage, retards. À l'import, une ligne qui correspond à une échéance attendue la remplace au lieu de s'y ajouter |
 | `feat/saisie-avancee` | Reste de l'étape 3 : saisie des **ventilations** et des **virements**, **édition multiple** (catégorie, tiers, statut sur toute une sélection), **recherche** dans les opérations |
 
-Avancement : **`feat/import-bancaire`, `feat/regles` et `feat/planifiees` terminés**.
+Avancement : **étape 4 terminée**.
 - PR #9, import OFX : aperçu, doublons, opérations reliées, devinettes de tiers et de catégorie, solde de la banque comparé au solde pointé, colonne Description dans le registre.
 - PR #10, import QIF et CSV : QIF des banques, de Quicken et de Microsoft Money (plusieurs comptes, catégorie du fichier reprise) ; CSV avec correspondance des colonnes retenue par banque ; pas de doublon au réimport.
 - PR #11, règles : liste ordonnée dans les réglages, fenêtre avec aperçu en direct des opérations concernées, « Créer une règle… » au clic droit sur une opération, « Appliquer les règles » sur une sélection.
 - PR #12, échéances : création (y compris depuis une opération), « le dernier vendredi du mois », report du week-end, nombre de fois ; ajout au registre à l'ouverture ; à l'import, une ligne remplace l'échéance attendue. Tu n'en as pas dans HomeBank et ne comptes pas t'en servir : la page reste pour d'autres utilisateurs.
+- PR #13, saisie avancée : ventilations et virements entre comptes (saisie et modification, l'autre moitié arrive « à pointer » sur son compte), modification de plusieurs opérations, recherche dans toutes les opérations.
 - Reste pour Money : l'essai sur un vrai export des parents.
 - Idées pour les règles, pas demandées pour l'instant : montant approximatif (« entre 38 € et 42 € »), condition sur le compte, catégorie modifiable dans l'aperçu de l'import.
 
-Reste de l'étape 4 : `feat/saisie-avancee`.
 
 ---
 
