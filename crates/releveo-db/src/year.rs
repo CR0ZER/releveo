@@ -23,7 +23,7 @@ pub struct YearMonthRow {
     pub income: i64,
     #[specta(type = specta_typescript::Number)]
     pub expense: i64,
-    /// Entrées moins sorties (hors virements internes) : ce qui a été épargné.
+    /// Bilan du mois : entrées moins sorties, hors virements internes.
     #[specta(type = specta_typescript::Number)]
     pub net: i64,
     pub count: u32,
@@ -35,7 +35,7 @@ pub struct YearMonthRow {
     pub state: MonthStateDto,
 }
 
-/// Entrées, sorties et épargne d'une année.
+/// Entrées, sorties et bilan d'une année.
 #[derive(Debug, Clone, Copy, Default, Serialize, Type)]
 #[serde(rename_all = "camelCase")]
 pub struct YearTotals {

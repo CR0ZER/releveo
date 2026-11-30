@@ -3,11 +3,7 @@ import { ArrowLeft, ChevronDown, ChevronLeft, ChevronRight } from "lucide-react"
 import { type ReactNode, useState } from "react";
 import { Amount } from "@/components/money/amount";
 import { Button } from "@/components/ui/button";
-import {
-  commands,
-  type YearCategoryRow_Serialize as YearCategoryRow,
-  type YearView_Serialize as YearViewData,
-} from "@/lib/bindings";
+import { commands, type YearView_Serialize as YearViewData } from "@/lib/bindings";
 import { errorMessage } from "@/lib/errors";
 import { cn } from "@/lib/utils";
 
@@ -44,17 +40,45 @@ function useYearView(year: number, accountId: number | null) {
   });
 }
 
-function Cell({ cents, muted, className }: { cents: number; muted?: boolean; className?: string }) {
+/**
+ * Un montant du tableau, sans signe : la couleur dit le sens de l'argent
+ * (`flow` > 0 : il rentre, en vert ; < 0 : il sort, en orange), légère pour
+ * les mois, plus marquée pour le total.
+ */
+function Cell({
+  cents,
+  flow,
+  strong,
+  muted,
+  className,
+}: {
+  cents: number;
+  flow?: number;
+  strong?: boolean;
+  muted?: boolean;
+  className?: string;
+}) {
+  const tone =
+    flow === undefined || flow === 0 || cents === 0
+      ? undefined
+      : flow > 0
+        ? strong
+          ? "text-income"
+          : "text-income/70"
+        : strong
+          ? "text-expense"
+          : "text-expense/70";
   return (
     <td
       className={cn(
         "px-2 py-1.5 text-right whitespace-nowrap tabular",
+        tone,
         cents === 0 && "text-muted-foreground/50",
-        muted && "text-muted-foreground/60",
+        muted && "opacity-60",
         className,
       )}
     >
-      {cents === 0 ? "–" : euros(cents)}
+      {cents === 0 ? "–" : euros(Math.abs(cents))}
     </td>
   );
 }
@@ -97,9 +121,6 @@ function MonthHeader({
     </thead>
   );
 }
-
-/** Sens d'affichage d'une catégorie : les dépenses en positif. */
-const shown = (row: YearCategoryRow, cents: number) => (row.kind === "income" ? cents : -cents);
 
 function CategoryTable({
   data,
@@ -158,7 +179,9 @@ function CategoryTable({
               {rows.map((r) => {
                 if (r.parentId !== null && !open.has(r.parentId)) return null;
                 const expandable = hasChildren(r.categoryId);
-                const pct = change(shown(r, r.total), shown(r, r.previousTotal));
+                // Comparaison dans le sens de la catégorie : les dépenses en positif.
+                const shown = (cents: number) => (r.kind === "income" ? cents : -cents);
+                const pct = change(shown(r.total), shown(r.previousTotal));
                 const worse = pct !== null && (r.kind === "income" ? pct < 0 : pct > 0);
                 return (
                   <tr
@@ -197,9 +220,9 @@ function CategoryTable({
                       )}
                     </th>
                     {r.months.map((cents, i) => (
-                      <Cell key={i} cents={shown(r, cents)} muted={data.months[i].future} />
+                      <Cell key={i} cents={cents} flow={cents} muted={data.months[i].future} />
                     ))}
-                    <Cell cents={shown(r, r.total)} className="px-3 font-medium text-foreground" />
+                    <Cell cents={r.total} flow={r.total} strong className="px-3 font-medium" />
                     {data.previous && (
                       <td
                         className={cn(
@@ -226,8 +249,8 @@ function CategoryTable({
 }
 
 /**
- * Les comptes à l'année : les 12 mois côte à côte (entrées, sorties,
- * épargne), puis les catégories mois par mois, comparées à l'année d'avant.
+ * Les comptes à l'année : les 12 mois côte à côte (entrées, sorties, bilan),
+ * puis les catégories mois par mois, comparées à l'année d'avant.
  */
 export function YearView({
   year,
@@ -257,12 +280,13 @@ export function YearView({
     label: string;
     pick: (m: YearViewData["months"][number]) => number;
     total: number;
-    strong?: boolean;
+    /** Sens de l'argent : 1 il rentre, -1 il sort, 0 selon le signe (bilan). */
+    sense: 1 | -1 | 0;
   }[] = data
     ? [
-        { label: "Entrées", pick: (m) => m.income, total: data.totals.income },
-        { label: "Sorties", pick: (m) => m.expense, total: data.totals.expense },
-        { label: "Épargne", pick: (m) => m.net, total: data.totals.net, strong: true },
+        { label: "Entrées", pick: (m) => m.income, total: data.totals.income, sense: 1 },
+        { label: "Sorties", pick: (m) => m.expense, total: data.totals.expense, sense: -1 },
+        { label: "Bilan", pick: (m) => m.net, total: data.totals.net, sense: 0 },
       ]
     : [];
 
@@ -309,7 +333,7 @@ export function YearView({
                   tone
                   className="font-display text-[22px] font-semibold"
                 />{" "}
-                {data.totals.net >= 0 ? "épargnés" : "dépensés en plus"} sur l'année
+                sur l'année
               </p>
             )}
           </div>
@@ -352,10 +376,10 @@ export function YearView({
                   {rows.map((r) => (
                     <tr
                       key={r.label}
-                      className={cn("border-t border-border/40", r.strong && "font-semibold")}
+                      className={cn("border-t border-border/40", r.sense === 0 && "font-semibold")}
                     >
                       <th scope="row" className="px-3 py-1.5 text-left font-normal">
-                        <span className={cn(r.strong && "font-semibold")}>{r.label}</span>
+                        <span className={cn(r.sense === 0 && "font-semibold")}>{r.label}</span>
                       </th>
                       {data.months.map((m) => {
                         const cents = r.pick(m);
@@ -363,21 +387,17 @@ export function YearView({
                           <Cell
                             key={m.month}
                             cents={cents}
+                            flow={r.sense === 0 ? cents : r.sense}
+                            strong={r.sense === 0}
                             muted={m.future}
-                            className={cn(
-                              r.strong && cents > 0 && "text-income",
-                              r.strong && cents < 0 && "text-expense",
-                            )}
                           />
                         );
                       })}
                       <Cell
                         cents={r.total}
-                        className={cn(
-                          "px-3 font-medium",
-                          r.strong && r.total > 0 && "text-income",
-                          r.strong && r.total < 0 && "text-expense",
-                        )}
+                        flow={r.sense === 0 ? r.total : r.sense}
+                        strong
+                        className="px-3 font-medium"
                       />
                     </tr>
                   ))}
@@ -385,8 +405,8 @@ export function YearView({
               </table>
             </div>
             <p className="text-xs text-muted-foreground">
-              Épargne : entrées moins sorties, sans les virements entre tes comptes. Un clic sur un
-              mois ouvre son relevé.
+              Bilan : entrées moins sorties, sans les virements entre tes comptes. En vert, l'argent
+              qui rentre ; en orange, celui qui sort. Un clic sur un mois ouvre son relevé.
             </p>
           </section>
 

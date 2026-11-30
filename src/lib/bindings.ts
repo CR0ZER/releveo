@@ -1448,7 +1448,7 @@ export type YearMonthRow = {
 	month: string,
 	income: number,
 	expense: number,
-	/**  Entrées moins sorties (hors virements internes) : ce qui a été épargné. */
+	/**  Bilan du mois : entrées moins sorties, hors virements internes. */
 	net: number,
 	count: number,
 	/**  Solde à la fin du mois (virements internes compris). */
@@ -1458,7 +1458,7 @@ export type YearMonthRow = {
 	state: MonthStateDto,
 };
 
-/**  Entrées, sorties et épargne d'une année. */
+/**  Entrées, sorties et bilan d'une année. */
 export type YearTotals = {
 	income: number,
 	expense: number,
