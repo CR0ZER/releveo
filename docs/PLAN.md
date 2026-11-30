@@ -171,7 +171,9 @@ Avancement :
 
 - PR #15, tableau de bord : deuxième onglet (Relevés reste la page d'ouverture). Soldes du jour, mois en cours (bilan, boutons « à catégoriser » et « à pointer » qui ouvrent le relevé filtré, où est parti l'argent), bilan des 12 derniers mois en barres, échéances à venir s'il y en a. Graphique fait maison, sans librairie ; une librairie (Recharts) sera envisagée pour les statistiques et les rapports de la v1.0.
 
-Suite de l'étape 5 : `feat/filtres`.
+- PR #16, filtre avancé : la page Analyse filtre les opérations (période, comptes, catégories, tiers, sens, statut, montant, texte, virements) et donne leurs totaux ; un clic ouvre l'opération dans son mois. Une ventilation ne compte que pour ses lignes de la catégorie filtrée. Pas de filtre par tag pour l'instant.
+
+Suite de l'étape 5 : `feat/statistiques` (graphiques sur la page Analyse, à partir du même filtre).
 
 🎉 **Fin du MVP : tu peux arrêter HomeBank.** Publication de la **v0.1.0**.
 
