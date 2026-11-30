@@ -1,9 +1,11 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useEffect, useRef } from "react";
 import {
   type AccountSummary_Serialize as AccountSummary,
   type CsvMapping_Serialize as CsvMapping,
   commands,
   type ImportReport_Serialize as ImportReport,
+  type InsertedSchedules,
   type MonthDetail_Serialize as MonthDetail,
   type MonthSummary,
   type RuleInput_Deserialize as RuleInput,
@@ -211,4 +213,37 @@ export function useRulePreview(input: RuleInput | null) {
     placeholderData: keepPreviousData,
     retry: false,
   });
+}
+
+// --- Échéances -------------------------------------------------------------------
+
+export function useSchedules() {
+  return useQuery({ queryKey: [...WALLET, "schedules"], queryFn: () => commands.schedules() });
+}
+
+let dueInserted: Promise<InsertedSchedules> | null = null;
+
+/**
+ * Insère les échéances arrivées, une fois par lancement de l'app, et
+ * rafraîchit le portefeuille. Renvoie ce qui a été ajouté.
+ */
+export function useInsertDueSchedules(onInserted: (inserted: InsertedSchedules) => void) {
+  const client = useQueryClient();
+  const callback = useRef(onInserted);
+  useEffect(() => {
+    callback.current = onInserted;
+  });
+  useEffect(() => {
+    if (dueInserted) return;
+    dueInserted = commands.insertDueSchedules();
+    dueInserted
+      .then((inserted) => {
+        if (inserted.count === 0) return;
+        void client.invalidateQueries({ queryKey: WALLET });
+        callback.current(inserted);
+      })
+      .catch(() => {
+        // Réessayé au prochain lancement.
+      });
+  }, [client]);
 }

@@ -10,6 +10,7 @@ mod backups;
 mod bank_import;
 mod read;
 mod rules;
+mod schedules;
 mod write;
 
 use std::path::{Path, PathBuf};
@@ -24,8 +25,8 @@ pub use accounts::{AccountAdmin, AccountEdit};
 pub use admin::{CategoryAdmin, PayeeEdit, TagAdmin};
 pub use backups::{BackupInfo, backup_path, list_backups};
 pub use bank_import::{
-    ExistingOp, GuessSource, ImportLine, ImportOutcome, ImportPlan, LineAction, MATCH_DAYS,
-    StatementPreview,
+    ExistingOp, ExpectedSchedule, GuessSource, ImportLine, ImportOutcome, ImportPlan, LineAction,
+    MATCH_DAYS, StatementPreview,
 };
 pub use read::{
     AVERAGE_MONTHS, AccountSummary, BankCheck, CategoryOption, CategorySpendingRow, MonthDetail,
@@ -34,6 +35,7 @@ pub use read::{
 pub use rules::{
     RULE_PREVIEW_LINES, RuleAdmin, RuleDraft, RuleEdit, RuleMatch, RulePreview, suggest_pattern,
 };
+pub use schedules::{InsertedSchedules, MAX_CATCH_UP, ScheduleEdit, ScheduleRow, UPCOMING_DAYS};
 pub use write::{
     EditTransaction, NewAccount, NewCategory, NewCurrency, NewPayee, NewRule, NewSplit,
     NewTemplate, NewTransaction, Writer,
@@ -229,6 +231,11 @@ impl Database {
         account: Option<Id>,
     ) -> Result<StatementPreview> {
         bank_import::preview(&self.conn, statement, account)
+    }
+
+    /// Les échéances, la plus proche d'abord.
+    pub fn schedules(&self, today: NaiveDate) -> Result<Vec<ScheduleRow>> {
+        schedules::schedules(&self.conn, today)
     }
 
     /// Règles d'affectation, dans leur ordre d'application.

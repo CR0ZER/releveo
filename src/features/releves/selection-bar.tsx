@@ -17,6 +17,8 @@ export type SelectionActions = {
   applyRules?: () => void;
   /** Crée une règle à partir de l'opération sélectionnée. */
   createRule?: () => void;
+  /** Crée une échéance à partir de l'opération sélectionnée. */
+  createSchedule?: () => void;
   /** Explique pourquoi une action est indisponible (affiché au survol). */
   reconcileBlocked?: string;
   removeBlocked?: string;

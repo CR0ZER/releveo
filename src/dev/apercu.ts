@@ -104,6 +104,88 @@ export function installApercu() {
       valid: true,
     };
   };
+  // Échéances d'exemple, modifiables le temps de la session.
+  type Schedule = {
+    id: number;
+    accountId: number | null;
+    accountName: string | null;
+    transferAccountName: string | null;
+    amount: number;
+    payee: string | null;
+    categoryId: number | null;
+    category: string | null;
+    memo: string | null;
+    payment: string;
+    every: number;
+    unit: string;
+    ordinal: number | null;
+    weekday: number | null;
+    weekend: string;
+    nextDate: string | null;
+    nextEffective: string | null;
+    remaining: number | null;
+    splitCount: number;
+    upcomingCount: number;
+  };
+  const schedule = (s: Partial<Schedule> & { id: number; amount: number; nextDate: string }) => ({
+    accountId: 1,
+    accountName: "Compte courant",
+    transferAccountName: null,
+    payee: null,
+    categoryId: null,
+    category: null,
+    memo: null,
+    payment: "direct_debit",
+    every: 1,
+    unit: "month",
+    ordinal: null,
+    weekday: null,
+    weekend: "possible",
+    nextEffective: s.nextDate,
+    remaining: null,
+    splitCount: 0,
+    upcomingCount: 1,
+    ...s,
+  });
+  let schedules: Schedule[] = [
+    schedule({
+      id: 1,
+      amount: -65_000,
+      payee: "Agence du Centre",
+      category: "Logement",
+      memo: "Loyer",
+      nextDate: "2026-12-05",
+      nextEffective: "2026-12-07",
+      weekend: "after",
+    }),
+    schedule({
+      id: 2,
+      amount: -3_999,
+      payee: "Orange",
+      category: "Logement",
+      memo: "Box internet",
+      nextDate: "2026-12-08",
+    }),
+    schedule({
+      id: 3,
+      amount: 245_000,
+      payee: "Employeur",
+      category: "Salaire",
+      payment: "bank_transfer",
+      nextDate: "2026-12-25",
+      ordinal: -1,
+      weekday: 5,
+    }),
+    schedule({
+      id: 4,
+      amount: -12_000,
+      memo: "Assurance auto",
+      every: 3,
+      nextDate: "2027-01-15",
+      upcomingCount: 0,
+      remaining: 4,
+    }),
+  ];
   const fullName = (c: Cat) => {
     const parent = cats.find((p) => p.id === c.parentId);
     return parent ? `${parent.name}:${c.name}` : c.name;
@@ -168,6 +250,43 @@ export function installApercu() {
     reset_wallet: () => "(aperçu)",
     categories: () => data.categories,
     rules: () => rules,
+    schedules: () => schedules,
+    insert_due_schedules: () => ({ count: 0, labels: [] }),
+    save_schedule: (a) => {
+      const i = a?.input as Record<string, unknown>;
+      const fields = {
+        accountId: Number(i.accountId),
+        accountName: accounts.find((x) => x.id === i.accountId)?.name ?? null,
+        amount: Number(i.amount),
+        payee: (i.payee as string) || null,
+        categoryId: (i.categoryId as number | null) ?? null,
+        category: data.categories.find((c) => c.id === i.categoryId)?.fullName ?? null,
+        memo: (i.memo as string) || null,
+        payment: String(i.payment),
+        every: Number(i.every),
+        unit: String(i.unit),
+        ordinal: (i.ordinal as number | null) ?? null,
+        weekday: (i.weekday as number | null) ?? null,
+        weekend: String(i.weekend),
+        nextDate: String(i.nextDate),
+        nextEffective: String(i.nextDate),
+        remaining: (i.remaining as number | null) ?? null,
+      };
+      if (a?.scheduleId != null) {
+        const s = schedules.find((x) => x.id === a.scheduleId);
+        if (s) Object.assign(s, fields);
+      } else {
+        schedules.push(schedule({ id: nextId++, ...fields }));
+      }
+      schedules.sort((x, y) => String(x.nextDate).localeCompare(String(y.nextDate)));
+      return null;
+    },
+    delete_schedule: (a) => {
+      schedules = schedules.filter((s) => s.id !== a?.scheduleId);
+      return null;
+    },
+    skip_schedule: () => null,
+    insert_schedule_now: () => null,
     rule_preview: (a) => {
       const r = ruleFields(a?.input as Record<string, unknown>);
       if (r.isRegex) {

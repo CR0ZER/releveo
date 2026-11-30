@@ -1,7 +1,8 @@
 import { createRootRoute, createRoute, createRouter } from "@tanstack/react-router";
-import { CalendarClock, ChartColumn, PiggyBank } from "lucide-react";
+import { ChartColumn, PiggyBank } from "lucide-react";
 import { AppShell } from "@/components/layout/app-shell";
 import { ComingSoon } from "@/components/layout/coming-soon";
+import { EcheancesPage } from "@/features/echeances/echeances-page";
 import { ReglagesPage } from "@/features/reglages/reglages-page";
 import { RelevesPage } from "@/features/releves/releves-page";
 
@@ -33,18 +34,7 @@ const routes = [
       />
     ),
   }),
-  createRoute({
-    getParentRoute: () => rootRoute,
-    path: "/echeances",
-    component: () => (
-      <ComingSoon
-        icon={CalendarClock}
-        title="Échéances"
-        description="Loyer, abonnements, salaire : ce qui revient chaque mois, reconnu automatiquement à l'import."
-        step="Étape 4"
-      />
-    ),
-  }),
+  createRoute({ getParentRoute: () => rootRoute, path: "/echeances", component: EcheancesPage }),
   createRoute({ getParentRoute: () => rootRoute, path: "/reglages", component: ReglagesPage }),
 ];
 

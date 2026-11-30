@@ -9,7 +9,10 @@
 //!      reprise de HomeBank) ; on la relie au lieu de la dupliquer. Une
 //!      opération déjà rapprochée ne correspond qu'à une ligne du même jour :
 //!      elle a déjà été vérifiée sur un relevé précédent ;
-//!    - *nouvelle* : avec le tiers et la catégorie devinés (règles
+//!    - *nouvelle* : si elle correspond à une échéance pas encore insérée
+//!      (même montant, à quelques jours près), l'échéance passe à sa date
+//!      suivante au lieu d'être insérée plus tard en double ;
+//!      avec le tiers et la catégorie devinés (règles
 //!      d'affectation, historique des libellés, tiers reconnu dans le libellé),
 //!      ou la catégorie donnée par le fichier si elle existe dans Releveo
 //!      (export de Money ou de Quicken) ;
@@ -74,6 +77,18 @@ pub struct ExistingOp {
     pub status: String,
 }
 
+/// L'échéance attendue qu'une nouvelle ligne remplace.
+#[derive(Debug, Clone, Serialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct ExpectedSchedule {
+    #[specta(type = specta_typescript::Number)]
+    pub id: Id,
+    /// Date à laquelle elle était attendue.
+    pub date: String,
+    /// Tiers ou description de l'échéance.
+    pub label: String,
+}
+
 /// Une ligne du relevé dans l'aperçu.
 #[derive(Debug, Clone, Serialize, Type)]
 #[serde(rename_all = "camelCase")]
@@ -94,6 +109,8 @@ pub struct ImportLine {
     /// « Catégorie » ou « Catégorie:Sous-catégorie ».
     pub category: Option<String>,
     pub guess: Option<GuessSource>,
+    /// Échéance attendue que cette nouvelle ligne remplace.
+    pub expected: Option<ExpectedSchedule>,
 }
 
 /// Aperçu d'un relevé.
@@ -144,6 +161,8 @@ pub struct ImportOutcome {
     pub linked: u32,
     pub duplicates: u32,
     pub skipped: u32,
+    /// Échéances attendues arrivées par ce relevé.
+    pub schedules: u32,
     /// Mois touchés (`AAAA-MM`), du plus ancien au plus récent.
     pub months: Vec<String>,
 }
@@ -549,6 +568,10 @@ pub(crate) fn preview(
         status: c.status.clone(),
     };
 
+    let mut schedules = match account_id {
+        Some(id) => crate::schedules::expected(conn, id)?,
+        None => Vec::new(),
+    };
     let mut used: HashSet<Id> = HashSet::new();
     let mut seen_refs: HashSet<&str> = HashSet::new();
     let mut lines = Vec::with_capacity(st.lines.len());
@@ -600,6 +623,20 @@ pub(crate) fn preview(
             LineAction::New => guesser.guess(line),
             _ => (Assignment::default(), None),
         };
+        let expected = match action {
+            LineAction::New => schedules
+                .iter()
+                .position(|(e, amount)| {
+                    *amount == line.amount && (e.date - line.date).num_days().abs() <= MATCH_DAYS
+                })
+                .map(|i| schedules.remove(i).0)
+                .map(|e| ExpectedSchedule {
+                    id: e.id,
+                    date: e.date.to_string(),
+                    label: e.label,
+                }),
+            _ => None,
+        };
         let payment = assignment.payment.unwrap_or(line.payment);
         lines.push(ImportLine {
             index,
@@ -618,6 +655,7 @@ pub(crate) fn preview(
                 .category_id
                 .and_then(|id| guesser.category_names.get(&id).cloned()),
             guess,
+            expected,
         });
     }
     pool.clear();
@@ -733,6 +771,13 @@ impl Writer<'_> {
                             "UPDATE transactions SET category_source = ?2 WHERE id = ?1",
                             params![id, source.as_str()],
                         )?;
+                    }
+                    // Arrivée par le relevé : l'échéance ne sera pas insérée en double.
+                    if let Some(e) = &p.expected
+                        && action == p.action
+                    {
+                        self.consume_schedule(e.id)?;
+                        outcome.schedules += 1;
                     }
                     outcome.created += 1;
                 }
