@@ -5,11 +5,17 @@ import { ComingSoon } from "@/components/layout/coming-soon";
 import { EcheancesPage } from "@/features/echeances/echeances-page";
 import { ReglagesPage } from "@/features/reglages/reglages-page";
 import { RelevesPage } from "@/features/releves/releves-page";
+import { TableauDeBordPage } from "@/features/tableau-de-bord/tableau-de-bord-page";
 
 const rootRoute = createRootRoute({ component: AppShell });
 
 const routes = [
   createRoute({ getParentRoute: () => rootRoute, path: "/", component: RelevesPage }),
+  createRoute({
+    getParentRoute: () => rootRoute,
+    path: "/tableau-de-bord",
+    component: TableauDeBordPage,
+  }),
   createRoute({
     getParentRoute: () => rootRoute,
     path: "/analyse",

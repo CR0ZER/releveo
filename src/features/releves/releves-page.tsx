@@ -27,6 +27,7 @@ import { BulkEditDialog } from "@/features/releves/bulk-edit-dialog";
 import { YearView } from "@/features/releves/year-view";
 import { SearchDialog } from "@/features/releves/search-dialog";
 import { useSearchRequests } from "@/features/releves/search-request";
+import { useOpenRequests } from "@/features/releves/open-request";
 import { CategoryBreakdown } from "@/features/releves/category-breakdown";
 import {
   type LedgerFilter,
@@ -185,6 +186,15 @@ function MonthsView() {
   const [searching, setSearching] = useState<string | null>(null);
   const [pendingSelect, setPendingSelect] = useState<number | null>(null);
   useSearchRequests(() => setSearching(""));
+  // Demande venue du tableau de bord : un compte, un mois, un filtre.
+  useOpenRequests((r) => {
+    if (r.accountId !== undefined) setChosenAccount(r.accountId);
+    if (r.month) setChosenMonth(r.month);
+    setYearShown(null);
+    setFilter(r.filter ?? "all");
+    setQuery("");
+    setNotice(null);
+  });
   useInsertDueSchedules((inserted) =>
     setNotice(
       `${plural(inserted.count, "échéance ajoutée", "échéances ajoutées")} au registre, à pointer : ${inserted.labels.join(", ")}.`,

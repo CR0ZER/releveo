@@ -1,5 +1,5 @@
 export type NavItem = {
-  to: "/" | "/analyse" | "/budget" | "/echeances" | "/reglages";
+  to: "/" | "/tableau-de-bord" | "/analyse" | "/budget" | "/echeances" | "/reglages";
   label: string;
   /** Mots-clés supplémentaires pour la palette de commandes. */
   keywords?: string[];
@@ -8,6 +8,11 @@ export type NavItem = {
 /** Onglets de la barre du haut. */
 export const MAIN_NAV: NavItem[] = [
   { to: "/", label: "Relevés", keywords: ["mois", "opérations", "registre", "import", "pointer"] },
+  {
+    to: "/tableau-de-bord",
+    label: "Tableau de bord",
+    keywords: ["accueil", "soldes", "résumé", "bilan"],
+  },
   { to: "/analyse", label: "Analyse", keywords: ["statistiques", "rapports", "tendances"] },
   { to: "/budget", label: "Budget" },
   { to: "/echeances", label: "Échéances", keywords: ["planifiées", "récurrentes", "abonnements"] },
