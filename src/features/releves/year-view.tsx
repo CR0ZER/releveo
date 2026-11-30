@@ -33,8 +33,7 @@ const euros = (cents: number) => whole.format(Math.round(cents / 100));
 /** « +12 % » entre deux totaux, `null` si l'année d'avant est vide. */
 function change(now: number, before: number) {
   if (before === 0) return null;
-  const pct = Math.round(((now - before) / Math.abs(before)) * 100);
-  return pct;
+  return Math.round(((now - before) / Math.abs(before)) * 100);
 }
 
 function useYearView(year: number, accountId: number | null) {
@@ -60,6 +59,45 @@ function Cell({ cents, muted, className }: { cents: number; muted?: boolean; cla
   );
 }
 
+/** En-tête des tableaux : les 12 mois (un clic ouvre le relevé), puis le total. */
+function MonthHeader({
+  first,
+  data,
+  onOpenMonth,
+  extra,
+}: {
+  first: string;
+  data: YearViewData;
+  onOpenMonth: (month: string) => void;
+  extra?: ReactNode;
+}) {
+  return (
+    <thead>
+      <tr className="border-b border-border text-xs text-muted-foreground">
+        <th scope="col" className="w-48 px-3 py-2 text-left font-medium">
+          {first}
+        </th>
+        {data.months.map((m, i) => (
+          <th key={m.month} scope="col" className="px-2 py-2 text-right font-medium">
+            <button
+              type="button"
+              onClick={() => onOpenMonth(m.month)}
+              disabled={m.future || m.count === 0}
+              className="hover:text-foreground hover:underline disabled:no-underline disabled:opacity-50"
+            >
+              {MONTHS[i]}
+            </button>
+          </th>
+        ))}
+        <th scope="col" className="px-3 py-2 text-right font-medium text-foreground">
+          Total
+        </th>
+        {extra}
+      </tr>
+    </thead>
+  );
+}
+
 /** Sens d'affichage d'une catégorie : les dépenses en positif. */
 const shown = (row: YearCategoryRow, cents: number) => (row.kind === "income" ? cents : -cents);
 
@@ -71,7 +109,6 @@ function CategoryTable({
   onOpenMonth: (month: string) => void;
 }) {
   const [open, setOpen] = useState<Set<number>>(new Set());
-  const elapsed = Math.max(1, data.monthsElapsed);
   const sections = [
     { kind: "income", title: "Revenus" },
     { kind: "expense", title: "Dépenses" },
@@ -89,57 +126,36 @@ function CategoryTable({
 
   return (
     <div className="overflow-x-auto rounded-xl border border-border bg-card">
-      <table className="w-full min-w-[1080px] border-collapse text-[12.5px]">
-        <thead>
-          <tr className="border-b border-border text-xs text-muted-foreground">
-            <th scope="col" className="w-48 px-3 py-2 text-left font-medium">
-              Catégorie
-            </th>
-            {data.months.map((m, i) => (
-              <th key={m.month} scope="col" className="px-2 py-2 text-right font-medium">
-                <button
-                  type="button"
-                  onClick={() => onOpenMonth(m.month)}
-                  disabled={m.future || m.count === 0}
-                  className="hover:text-foreground hover:underline disabled:no-underline disabled:opacity-50"
-                >
-                  {MONTHS[i]}
-                </button>
+      <table className="w-full min-w-[1000px] border-collapse text-[12.5px]">
+        <MonthHeader
+          first="Catégorie"
+          data={data}
+          onOpenMonth={onOpenMonth}
+          extra={
+            data.previous && (
+              <th scope="col" className="px-3 py-2 text-right font-medium">
+                vs {data.year - 1}
               </th>
-            ))}
-            <th scope="col" className="px-2 py-2 text-right font-medium text-foreground">
-              Total
-            </th>
-            <th scope="col" className="px-2 py-2 text-right font-medium">
-              Moyenne
-            </th>
-            <th scope="col" className="px-3 py-2 text-right font-medium">
-              vs {data.year - 1}
-            </th>
-          </tr>
-        </thead>
+            )
+          }
+        />
         {sections.map((section) => {
           const rows = data.categories.filter((c) => c.kind === section.kind);
           if (rows.length === 0) return null;
-          const tops = rows.filter((r) => r.parentId === null);
-          const sum = (pick: (r: YearCategoryRow) => number) =>
-            tops.reduce((s, r) => s + pick(r), 0);
           return (
             <tbody key={section.kind} className="border-b border-border last:border-0">
-              <tr className="bg-foreground/[0.03] font-semibold">
-                <th scope="rowgroup" className="px-3 py-1.5 text-left">
-                  {section.title}
-                </th>
-                {data.months.map((m, i) => (
-                  <Cell key={m.month} cents={sum((r) => shown(r, r.months[i]))} muted={m.future} />
-                ))}
-                <Cell cents={sum((r) => shown(r, r.total))} />
-                <Cell cents={Math.round(sum((r) => shown(r, r.total)) / elapsed)} />
-                <td />
-              </tr>
+              {section.kind !== "none" && (
+                <tr className="bg-foreground/[0.03]">
+                  <th
+                    scope="rowgroup"
+                    colSpan={14 + (data.previous ? 1 : 0)}
+                    className="px-3 py-1.5 text-left text-xs font-semibold text-muted-foreground"
+                  >
+                    {section.title}
+                  </th>
+                </tr>
+              )}
               {rows.map((r) => {
-                // « Sans catégorie » n'a qu'une ligne : celle de la section suffit.
-                if (section.kind === "none") return null;
                 if (r.parentId !== null && !open.has(r.parentId)) return null;
                 const expandable = hasChildren(r.categoryId);
                 const pct = change(shown(r, r.total), shown(r, r.previousTotal));
@@ -183,20 +199,21 @@ function CategoryTable({
                     {r.months.map((cents, i) => (
                       <Cell key={i} cents={shown(r, cents)} muted={data.months[i].future} />
                     ))}
-                    <Cell cents={shown(r, r.total)} className="font-medium text-foreground" />
-                    <Cell cents={Math.round(shown(r, r.total) / elapsed)} />
-                    <td
-                      className={cn(
-                        "px-3 py-1.5 text-right text-xs whitespace-nowrap tabular",
-                        pct === null
-                          ? "text-muted-foreground/50"
-                          : worse
-                            ? "text-expense"
-                            : "text-income",
-                      )}
-                    >
-                      {pct === null ? "–" : `${pct > 0 ? "+" : ""}${pct} %`}
-                    </td>
+                    <Cell cents={shown(r, r.total)} className="px-3 font-medium text-foreground" />
+                    {data.previous && (
+                      <td
+                        className={cn(
+                          "px-3 py-1.5 text-right text-xs whitespace-nowrap tabular",
+                          pct === null
+                            ? "text-muted-foreground/50"
+                            : worse
+                              ? "text-expense"
+                              : "text-income",
+                        )}
+                      >
+                        {pct === null ? "–" : `${pct > 0 ? "+" : ""}${pct} %`}
+                      </td>
+                    )}
                   </tr>
                 );
               })}
@@ -209,9 +226,8 @@ function CategoryTable({
 }
 
 /**
- * Les comptes à l'année : les 12 mois côte à côte (entrées, sorties, épargne,
- * solde de fin de mois), puis les catégories mois par mois avec le total, la
- * moyenne et la comparaison avec l'année d'avant.
+ * Les comptes à l'année : les 12 mois côte à côte (entrées, sorties,
+ * épargne), puis les catégories mois par mois, comparées à l'année d'avant.
  */
 export function YearView({
   year,
@@ -235,23 +251,18 @@ export function YearView({
   const thisYear = new Date().getFullYear();
   const first = data?.years[0] ?? year;
   const last = Math.max(thisYear, data?.years.at(-1) ?? year);
-  const elapsed = Math.max(1, data?.monthsElapsed ?? 12);
-  const prev = data?.previous;
-  const pct = (now: number, before: number | undefined) =>
-    before === undefined ? null : change(now, before);
   const lastMonth = data?.months.filter((m) => !m.future).at(-1);
 
   const rows: {
     label: string;
     pick: (m: YearViewData["months"][number]) => number;
-    total?: number;
+    total: number;
     strong?: boolean;
   }[] = data
     ? [
         { label: "Entrées", pick: (m) => m.income, total: data.totals.income },
         { label: "Sorties", pick: (m) => m.expense, total: data.totals.expense },
         { label: "Épargne", pick: (m) => m.net, total: data.totals.net, strong: true },
-        { label: "Solde de fin de mois", pick: (m) => m.closingBalance },
       ]
     : [];
 
@@ -290,53 +301,34 @@ export function YearView({
               </Button>
             </div>
             {data && (
-              <p className="flex flex-wrap items-baseline gap-x-6 gap-y-1 text-[15px] text-muted-foreground">
-                <span>
-                  <Amount
-                    cents={data.totals.net}
-                    currency={currency}
-                    signed
-                    tone
-                    className="font-display text-[22px] font-semibold"
-                  />{" "}
-                  {data.totals.net >= 0 ? "épargnés" : "dépensés en plus"} sur l'année
-                </span>
-                <span>
-                  Entrées{" "}
-                  <Amount
-                    cents={data.totals.income}
-                    currency={currency}
-                    className="font-medium text-foreground"
-                  />
-                </span>
-                <span>
-                  Sorties{" "}
-                  <Amount
-                    cents={data.totals.expense}
-                    currency={currency}
-                    className="font-medium text-foreground"
-                  />
-                </span>
+              <p className="text-[15px] text-muted-foreground">
+                <Amount
+                  cents={data.totals.net}
+                  currency={currency}
+                  signed
+                  tone
+                  className="font-display text-[22px] font-semibold"
+                />{" "}
+                {data.totals.net >= 0 ? "épargnés" : "dépensés en plus"} sur l'année
               </p>
             )}
           </div>
           {data && (
-            <dl className="grid grid-cols-[auto_auto] gap-x-4 gap-y-1 text-sm">
-              <dt className="text-muted-foreground">Solde au 1er janvier</dt>
-              <dd className="text-right">
-                <Amount cents={data.openingBalance} currency={currency} className="font-medium" />
-              </dd>
-              <dt className="text-muted-foreground">
-                {data.monthsElapsed >= 12
-                  ? "Solde au 31 décembre"
-                  : lastMonth
-                    ? `Solde fin ${MONTHS[Number(lastMonth.month.slice(5)) - 1]}`
-                    : "Solde"}
-              </dt>
-              <dd className="text-right">
-                <Amount cents={data.closingBalance} currency={currency} className="font-medium" />
-              </dd>
-            </dl>
+            <p className="text-sm text-muted-foreground">
+              Solde{" "}
+              <Amount cents={data.openingBalance} currency={currency} className="text-foreground" />{" "}
+              au 1er janvier →{" "}
+              <Amount
+                cents={data.closingBalance}
+                currency={currency}
+                className="font-medium text-foreground"
+              />{" "}
+              {data.monthsElapsed >= 12
+                ? "au 31 décembre"
+                : lastMonth
+                  ? `fin ${MONTHS[Number(lastMonth.month.slice(5)) - 1]}`
+                  : ""}
+            </p>
           )}
         </header>
       </div>
@@ -351,71 +343,11 @@ export function YearView({
 
       {data && (
         <>
-          {prev && (
-            <p className="-mt-4 flex flex-wrap gap-x-6 gap-y-1 text-sm text-muted-foreground">
-              <span>Par rapport à {year - 1} :</span>
-              {[
-                { label: "entrées", now: data.totals.income, before: prev.income, good: 1 },
-                { label: "sorties", now: data.totals.expense, before: prev.expense, good: -1 },
-              ].map((c) => {
-                const p = pct(c.now, c.before);
-                return (
-                  <span key={c.label}>
-                    {c.label}{" "}
-                    {p === null ? (
-                      "–"
-                    ) : (
-                      <span
-                        className={cn(
-                          "font-medium",
-                          p * c.good >= 0 ? "text-income" : "text-expense",
-                        )}
-                      >
-                        {p > 0 ? "+" : ""}
-                        {p} %
-                      </span>
-                    )}
-                  </span>
-                );
-              })}
-              {data.monthsElapsed < 12 && data.monthsElapsed > 0 && (
-                <span>(année en cours : {data.monthsElapsed} mois sur 12)</span>
-              )}
-            </p>
-          )}
-
           <section aria-label="Mois par mois" className="flex flex-col gap-3">
             <h2 className="text-[15px] font-semibold">Mois par mois</h2>
             <div className="overflow-x-auto rounded-xl border border-border bg-card">
-              <table className="w-full min-w-[1080px] border-collapse text-[12.5px]">
-                <thead>
-                  <tr className="border-b border-border text-xs text-muted-foreground">
-                    <th scope="col" className="w-48 px-3 py-2 text-left font-medium">
-                      En euros
-                    </th>
-                    {data.months.map((m, i) => (
-                      <th key={m.month} scope="col" className="px-2 py-2 text-right font-medium">
-                        <button
-                          type="button"
-                          onClick={() => onOpenMonth(m.month)}
-                          disabled={m.future || m.count === 0}
-                          className="hover:text-foreground hover:underline disabled:no-underline disabled:opacity-50"
-                        >
-                          {MONTHS[i]}
-                        </button>
-                      </th>
-                    ))}
-                    <th scope="col" className="px-2 py-2 text-right font-medium text-foreground">
-                      Total
-                    </th>
-                    <th scope="col" className="px-2 py-2 text-right font-medium">
-                      Moyenne
-                    </th>
-                    <th scope="col" className="px-3 py-2 text-right font-medium">
-                      vs {year - 1}
-                    </th>
-                  </tr>
-                </thead>
+              <table className="w-full min-w-[1000px] border-collapse text-[12.5px]">
+                <MonthHeader first="En euros" data={data} onOpenMonth={onOpenMonth} />
                 <tbody>
                   {rows.map((r) => (
                     <tr
@@ -427,52 +359,34 @@ export function YearView({
                       </th>
                       {data.months.map((m) => {
                         const cents = r.pick(m);
-                        const balance = r.total === undefined;
                         return (
                           <Cell
                             key={m.month}
-                            cents={m.future && balance ? 0 : cents}
+                            cents={cents}
                             muted={m.future}
                             className={cn(
                               r.strong && cents > 0 && "text-income",
                               r.strong && cents < 0 && "text-expense",
-                              balance && cents < 0 && "text-expense",
                             )}
                           />
                         );
                       })}
-                      {r.total === undefined ? (
-                        <>
-                          <td />
-                          <td />
-                          <td />
-                        </>
-                      ) : (
-                        <>
-                          <Cell cents={r.total} className="font-medium" />
-                          <Cell cents={Math.round(r.total / elapsed)} />
-                          <td className="px-3 py-1.5 text-right text-xs text-muted-foreground tabular">
-                            {(() => {
-                              const before =
-                                r.label === "Entrées"
-                                  ? prev?.income
-                                  : r.label === "Sorties"
-                                    ? prev?.expense
-                                    : prev?.net;
-                              const p = pct(r.total, before);
-                              return p === null ? "–" : `${p > 0 ? "+" : ""}${p} %`;
-                            })()}
-                          </td>
-                        </>
-                      )}
+                      <Cell
+                        cents={r.total}
+                        className={cn(
+                          "px-3 font-medium",
+                          r.strong && r.total > 0 && "text-income",
+                          r.strong && r.total < 0 && "text-expense",
+                        )}
+                      />
                     </tr>
                   ))}
                 </tbody>
               </table>
             </div>
             <p className="text-xs text-muted-foreground">
-              L'épargne, c'est les entrées moins les sorties, sans les virements entre tes comptes.
-              Un clic sur un mois ouvre son relevé.
+              Épargne : entrées moins sorties, sans les virements entre tes comptes. Un clic sur un
+              mois ouvre son relevé.
             </p>
           </section>
 
