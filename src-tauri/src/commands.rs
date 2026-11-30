@@ -640,6 +640,75 @@ pub fn apply_rules(state: State<'_, AppState>, transaction_ids: Vec<u32>) -> Com
     Ok(db(&state)?.write(|w| w.apply_rules_to(&ids))?)
 }
 
+// --- Filtre avancé ------------------------------------------------------------------
+
+/// Filtre saisi dans la page Analyse. Une liste vide ne filtre pas.
+#[derive(Debug, serde::Deserialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct TransactionFilterInput {
+    /// `AAAA-MM-JJ`
+    pub from: Option<String>,
+    pub to: Option<String>,
+    pub account_ids: Vec<u32>,
+    pub category_ids: Vec<u32>,
+    /// Retenir les opérations sans catégorie.
+    pub uncategorized: bool,
+    pub payee_ids: Vec<u32>,
+    /// `all`, `expense` ou `income`.
+    pub kind: String,
+    /// `none`, `cleared`, `reconciled`.
+    pub statuses: Vec<String>,
+    /// Montants absolus, en centimes.
+    pub min_amount: Option<f64>,
+    pub max_amount: Option<f64>,
+    pub text: String,
+    pub include_transfers: bool,
+}
+
+/// Les opérations qui répondent au filtre, et leurs totaux.
+#[tauri::command]
+#[specta::specta]
+pub fn filter_transactions(
+    state: State<'_, AppState>,
+    filter: TransactionFilterInput,
+) -> CommandResult<releveo_db::FilterResult> {
+    let bad = |what: &str| CommandError::new(format!("{what} invalide"));
+    let date = |d: Option<String>| -> CommandResult<Option<chrono::NaiveDate>> {
+        clean(d)
+            .map(|d| d.parse().map_err(|_| bad("date")))
+            .transpose()
+    };
+    let f = releveo_db::TransactionFilter {
+        from: date(filter.from)?,
+        to: date(filter.to)?,
+        accounts: filter.account_ids.into_iter().map(Id::from).collect(),
+        categories: filter.category_ids.into_iter().map(Id::from).collect(),
+        uncategorized: filter.uncategorized,
+        payees: filter.payee_ids.into_iter().map(Id::from).collect(),
+        kind: match filter.kind.as_str() {
+            "expense" => releveo_db::FlowKind::Expense,
+            "income" => releveo_db::FlowKind::Income,
+            _ => releveo_db::FlowKind::All,
+        },
+        statuses: filter
+            .statuses
+            .iter()
+            .map(|s| s.parse().map_err(|_| bad("statut")))
+            .collect::<Result<_, _>>()?,
+        min_amount: filter
+            .min_amount
+            .map(|a| cents(a, "montant minimal"))
+            .transpose()?,
+        max_amount: filter
+            .max_amount
+            .map(|a| cents(a, "montant maximal"))
+            .transpose()?,
+        text: filter.text,
+        include_transfers: filter.include_transfers,
+    };
+    Ok(db(&state)?.filter_transactions(&f)?)
+}
+
 // --- Vue annuelle ----------------------------------------------------------------
 
 /// Les 12 mois d'une année, pour un compte ou pour tous les comptes suivis.

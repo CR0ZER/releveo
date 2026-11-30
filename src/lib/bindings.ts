@@ -110,6 +110,8 @@ export const commands = {
 	applyRules: (transactionIds: number[], options?: InvokeOptions) => __TAURI_INVOKE<number>("apply_rules", { transactionIds }, options),
 	/**  Les 12 mois d'une année, pour un compte ou pour tous les comptes suivis. */
 	yearView: (year: number, accountId: number | null, options?: InvokeOptions) => __TAURI_INVOKE<YearView_Serialize>("year_view", { year, accountId }, options),
+	/**  Les opérations qui répondent au filtre, et leurs totaux. */
+	filterTransactions: (filter: TransactionFilterInput_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<FilterResult_Serialize>("filter_transactions", { filter }, options),
 	/**  Les échéances, la plus proche d'abord. */
 	schedules: (options?: InvokeOptions) => __TAURI_INVOKE<ScheduleRow_Serialize[]>("schedules", undefined, options),
 	/**  Crée (`schedule_id` absent) ou modifie une échéance. */
@@ -630,6 +632,31 @@ export type ExpectedSchedule = {
 	date: string,
 	/**  Tiers ou description de l'échéance. */
 	label: string,
+};
+
+/**  Les opérations retenues et leurs totaux. */
+export type FilterResult = FilterResult_Serialize | FilterResult_Deserialize;
+
+/**  Les opérations retenues et leurs totaux. */
+export type FilterResult_Deserialize = {
+	/**  Les plus récentes d'abord, au plus `FILTER_LIMIT`. */
+	rows: TransactionRow_Deserialize[],
+	count: number,
+	/**  Somme des montants positifs retenus. */
+	income: number,
+	/**  Somme des montants négatifs retenus, en positif. */
+	expense: number,
+};
+
+/**  Les opérations retenues et leurs totaux. */
+export type FilterResult_Serialize = {
+	/**  Les plus récentes d'abord, au plus `FILTER_LIMIT`. */
+	rows: TransactionRow_Serialize[],
+	count: number,
+	/**  Somme des montants positifs retenus. */
+	income: number,
+	/**  Somme des montants négatifs retenus, en positif. */
+	expense: number,
 };
 
 /**  D'où vient le tiers ou la catégorie proposés. */
@@ -1278,6 +1305,51 @@ export type TransactionDetail_Serialize = {
 	transferAccountId: number | null,
 	/**  L'autre moitié du virement est rapprochée : le virement ne se modifie plus. */
 	transferReconciled: boolean,
+};
+
+/**  Filtre saisi dans la page Analyse. Une liste vide ne filtre pas. */
+export type TransactionFilterInput = TransactionFilterInput_Serialize | TransactionFilterInput_Deserialize;
+
+/**  Filtre saisi dans la page Analyse. Une liste vide ne filtre pas. */
+export type TransactionFilterInput_Deserialize = {
+	/**  `AAAA-MM-JJ` */
+	from?: string | null,
+	to?: string | null,
+	accountIds: number[],
+	categoryIds: number[],
+	/**  Retenir les opérations sans catégorie. */
+	uncategorized: boolean,
+	payeeIds: number[],
+	/**  `all`, `expense` ou `income`. */
+	kind: string,
+	/**  `none`, `cleared`, `reconciled`. */
+	statuses: string[],
+	/**  Montants absolus, en centimes. */
+	minAmount?: number | null,
+	maxAmount?: number | null,
+	text: string,
+	includeTransfers: boolean,
+};
+
+/**  Filtre saisi dans la page Analyse. Une liste vide ne filtre pas. */
+export type TransactionFilterInput_Serialize = {
+	/**  `AAAA-MM-JJ` */
+	from: string | null,
+	to: string | null,
+	accountIds: number[],
+	categoryIds: number[],
+	/**  Retenir les opérations sans catégorie. */
+	uncategorized: boolean,
+	payeeIds: number[],
+	/**  `all`, `expense` ou `income`. */
+	kind: string,
+	/**  `none`, `cleared`, `reconciled`. */
+	statuses: string[],
+	/**  Montants absolus, en centimes. */
+	minAmount: number | null,
+	maxAmount: number | null,
+	text: string,
+	includeTransfers: boolean,
 };
 
 /**  Opération saisie dans le formulaire. */

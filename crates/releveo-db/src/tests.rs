@@ -1980,3 +1980,102 @@ fn vue_de_l_annee_de_tous_les_comptes() {
     assert!(past.categories.is_empty());
     assert_eq!(past.closing_balance, 600_000);
 }
+
+// --- Filtre avancé ----------------------------------------------------------------
+
+#[test]
+fn filtrer_les_operations() {
+    let f = fixture();
+    let run = |filter: TransactionFilter| f.db.filter_transactions(&filter).unwrap();
+    let all = run(TransactionFilter::default());
+    assert_eq!(
+        (all.count, all.income, all.expense),
+        (4, 245_000, 97_000),
+        "sans virements ni opération annulée"
+    );
+    assert_eq!(all.rows[0].date, "2026-11-04", "les plus récentes d'abord");
+
+    // Une catégorie : ses opérations et ses lignes de ventilation.
+    let logement = category_named(&f, "Logement").id;
+    let r = run(TransactionFilter {
+        categories: vec![logement],
+        ..TransactionFilter::default()
+    });
+    assert_eq!((r.count, r.expense), (2, 82_000));
+    // Une catégorie principale comprend ses sous-catégories.
+    let r = run(TransactionFilter {
+        categories: vec![f.alimentation],
+        ..TransactionFilter::default()
+    });
+    assert_eq!((r.count, r.expense), (2, 15_000));
+
+    let r = run(TransactionFilter {
+        from: Some(d(11, 1)),
+        to: Some(d(11, 30)),
+        kind: FlowKind::Expense,
+        ..TransactionFilter::default()
+    });
+    assert_eq!((r.count, r.income, r.expense), (2, 0, 88_000));
+
+    let supermarche: Id =
+        f.db.conn
+            .query_row(
+                "SELECT id FROM payees WHERE name = 'Supermarché'",
+                [],
+                |r| r.get(0),
+            )
+            .unwrap();
+    let by = |filter: TransactionFilter| run(filter).count;
+    assert_eq!(
+        by(TransactionFilter {
+            payees: vec![supermarche],
+            ..TransactionFilter::default()
+        }),
+        1
+    );
+    assert_eq!(
+        by(TransactionFilter {
+            text: "AMPOULES".into(),
+            ..TransactionFilter::default()
+        }),
+        1,
+        "description d'une ligne de ventilation"
+    );
+    assert_eq!(
+        by(TransactionFilter {
+            min_amount: Some(Money::from_cents(50_000)),
+            ..TransactionFilter::default()
+        }),
+        2
+    );
+    assert_eq!(
+        by(TransactionFilter {
+            include_transfers: true,
+            ..TransactionFilter::default()
+        }),
+        6,
+        "les deux moitiés du virement"
+    );
+    assert_eq!(
+        by(TransactionFilter {
+            statuses: vec![Status::Reconciled],
+            ..TransactionFilter::default()
+        }),
+        2
+    );
+    assert_eq!(
+        by(TransactionFilter {
+            uncategorized: true,
+            ..TransactionFilter::default()
+        }),
+        0
+    );
+    assert_eq!(
+        by(TransactionFilter {
+            accounts: vec![f.livret],
+            ..TransactionFilter::default()
+        }),
+        0,
+        "le livret n'a qu'un virement"
+    );
+}

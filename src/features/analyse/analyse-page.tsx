@@ -1,0 +1,154 @@
+import { useQuery } from "@tanstack/react-query";
+import { useNavigate } from "@tanstack/react-router";
+import { LoaderCircle } from "lucide-react";
+import { useState } from "react";
+import { Amount } from "@/components/money/amount";
+import { FilterBar } from "@/features/analyse/filter-bar";
+import {
+  type FilterState,
+  rememberedFilter,
+  rememberFilter,
+  toInput,
+} from "@/features/analyse/filters";
+import { requestOpen } from "@/features/releves/open-request";
+import { commands } from "@/lib/bindings";
+import { errorMessage } from "@/lib/errors";
+import { parseIsoDate } from "@/lib/format";
+import { cn } from "@/lib/utils";
+
+const DAY = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "short", year: "numeric" });
+
+/**
+ * Analyse : choisir précisément des opérations (période, comptes, catégories,
+ * tiers, sens, texte…) et voir leurs totaux. Un clic sur une opération ouvre
+ * son mois dans les relevés.
+ */
+export function AnalysePage() {
+  const navigate = useNavigate();
+  const [filter, setFilterState] = useState<FilterState>(rememberedFilter);
+  const setFilter = (f: FilterState) => {
+    rememberFilter(f);
+    setFilterState(f);
+  };
+  const input = toInput(filter);
+  const result = useQuery({
+    queryKey: ["wallet", "filter", input],
+    queryFn: () => commands.filterTransactions(input),
+    placeholderData: (previous) => previous,
+  });
+  const r = result.data;
+  const net = r ? r.income - r.expense : 0;
+
+  return (
+    <div className="mx-auto flex w-full max-w-[1240px] flex-col gap-6 px-8 pt-10 pb-12">
+      <h1 className="font-display text-[36px] leading-none font-semibold tracking-[-0.035em]">
+        Analyse
+      </h1>
+
+      <FilterBar value={filter} onChange={setFilter} />
+
+      {result.error ? (
+        <p role="alert" className="text-sm text-expense">
+          {errorMessage(result.error)}
+        </p>
+      ) : (
+        r && (
+          <p
+            className="flex flex-wrap items-baseline gap-x-6 gap-y-1 text-[15px] text-muted-foreground"
+            aria-live="polite"
+          >
+            <span>
+              <span className="font-display text-[22px] font-semibold text-foreground tabular">
+                {r.count}
+              </span>{" "}
+              opération{r.count > 1 ? "s" : ""}
+            </span>
+            {r.income > 0 && (
+              <span>
+                Entrées <Amount cents={r.income} className="font-medium text-foreground" />
+              </span>
+            )}
+            {r.expense > 0 && (
+              <span>
+                Sorties <Amount cents={r.expense} className="font-medium text-foreground" />
+              </span>
+            )}
+            {r.income > 0 && r.expense > 0 && (
+              <span>
+                Bilan <Amount cents={net} signed tone className="font-medium" />
+              </span>
+            )}
+            {result.isFetching && (
+              <LoaderCircle className="size-4 animate-spin self-center" aria-label="Mise à jour" />
+            )}
+          </p>
+        )
+      )}
+
+      {r && r.rows.length > 0 && (
+        <div className="overflow-hidden rounded-xl border border-border bg-card">
+          <div className="grid grid-cols-[7rem_minmax(0,1fr)_minmax(0,14rem)_minmax(0,10rem)_7rem] gap-3 border-b border-border px-4 py-2 text-xs text-muted-foreground">
+            <span>Date</span>
+            <span>Opération</span>
+            <span>Catégorie</span>
+            <span>Compte</span>
+            <span className="text-right">Montant</span>
+          </div>
+          <ul>
+            {r.rows.map((t) => (
+              <li key={t.id}>
+                <button
+                  type="button"
+                  onClick={() => {
+                    requestOpen({
+                      month: t.date.slice(0, 7),
+                      accountId: t.accountId,
+                      transactionId: t.id,
+                    });
+                    void navigate({ to: "/" });
+                  }}
+                  className="grid w-full grid-cols-[7rem_minmax(0,1fr)_minmax(0,14rem)_minmax(0,10rem)_7rem] items-center gap-3 border-b border-border/50 px-4 py-2 text-left text-[13px] hover:bg-foreground/[0.03] focus-visible:bg-foreground/[0.03] focus-visible:outline-none"
+                >
+                  <span className="text-muted-foreground tabular">
+                    {DAY.format(parseIsoDate(t.date))}
+                  </span>
+                  <span className="min-w-0">
+                    <span className="block truncate font-medium">
+                      {t.payee ?? t.memo ?? "Sans tiers"}
+                    </span>
+                    {t.payee && t.memo && (
+                      <span className="block truncate text-xs text-muted-foreground">{t.memo}</span>
+                    )}
+                  </span>
+                  <span
+                    className={cn(
+                      "truncate text-xs",
+                      t.category ? "text-muted-foreground" : "text-muted-foreground/60",
+                    )}
+                  >
+                    {t.isTransfer
+                      ? "Virement"
+                      : t.splitCount > 0
+                        ? `Ventilée en ${t.splitCount}`
+                        : (t.category?.replace(":", " / ") ?? "Sans catégorie")}
+                  </span>
+                  <span className="truncate text-xs text-muted-foreground">{t.accountName}</span>
+                  <Amount cents={t.amount} signed tone className="text-right font-medium" />
+                </button>
+              </li>
+            ))}
+          </ul>
+          {r.count > r.rows.length && (
+            <p className="px-4 py-3 text-xs text-muted-foreground">
+              Les {r.rows.length} plus récentes sont affichées ; les totaux portent sur les{" "}
+              {r.count}.
+            </p>
+          )}
+        </div>
+      )}
+      {r && r.count === 0 && (
+        <p className="text-sm text-muted-foreground">Aucune opération ne correspond.</p>
+      )}
+    </div>
+  );
+}

@@ -374,7 +374,7 @@ pub(crate) fn months(conn: &Connection, account: Option<Id>) -> Result<Vec<Month
     Ok(list.into_iter().map(|m| summary(m, &e)).collect())
 }
 
-fn category_names(conn: &Connection) -> Result<HashMap<Id, String>> {
+pub(crate) fn category_names(conn: &Connection) -> Result<HashMap<Id, String>> {
     let mut stmt = conn.prepare(
         "SELECT c.id, CASE WHEN p.id IS NULL THEN c.name ELSE p.name || ':' || c.name END
          FROM categories c LEFT JOIN categories p ON p.id = c.parent_id",
@@ -383,7 +383,10 @@ fn category_names(conn: &Connection) -> Result<HashMap<Id, String>> {
     Ok(rows.collect::<std::result::Result<_, _>>()?)
 }
 
-fn transaction_row(r: &Row<'_>, names: &HashMap<Id, String>) -> rusqlite::Result<TransactionRow> {
+pub(crate) fn transaction_row(
+    r: &Row<'_>,
+    names: &HashMap<Id, String>,
+) -> rusqlite::Result<TransactionRow> {
     let category_id: Option<Id> = r.get(10)?;
     Ok(TransactionRow {
         id: r.get(0)?,
@@ -586,7 +589,7 @@ pub(crate) fn search(conn: &Connection, query: &str) -> Result<SearchResult> {
 }
 
 /// Minuscules sans accents, pour comparer des textes.
-fn fold(text: &str) -> String {
+pub(crate) fn fold(text: &str) -> String {
     text.chars()
         .map(|c| match c {
             'à' | 'â' | 'ä' | 'á' | 'À' | 'Â' | 'Ä' | 'Á' => 'a',

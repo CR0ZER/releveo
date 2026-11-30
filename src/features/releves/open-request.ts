@@ -8,6 +8,8 @@ export type OpenRequest = {
   accountId?: number | null;
   /** Filtre du registre. */
   filter?: "all" | "uncategorized" | "unchecked";
+  /** Opération à sélectionner une fois le mois affiché. */
+  transactionId?: number;
 };
 
 /** Demande venue d'une autre page (tableau de bord) : la page des relevés

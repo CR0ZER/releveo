@@ -1,7 +1,8 @@
 import { createRootRoute, createRoute, createRouter } from "@tanstack/react-router";
-import { ChartColumn, PiggyBank } from "lucide-react";
+import { PiggyBank } from "lucide-react";
 import { AppShell } from "@/components/layout/app-shell";
 import { ComingSoon } from "@/components/layout/coming-soon";
+import { AnalysePage } from "@/features/analyse/analyse-page";
 import { EcheancesPage } from "@/features/echeances/echeances-page";
 import { ReglagesPage } from "@/features/reglages/reglages-page";
 import { RelevesPage } from "@/features/releves/releves-page";
@@ -16,18 +17,7 @@ const routes = [
     path: "/tableau-de-bord",
     component: TableauDeBordPage,
   }),
-  createRoute({
-    getParentRoute: () => rootRoute,
-    path: "/analyse",
-    component: () => (
-      <ComingSoon
-        icon={ChartColumn}
-        title="Analyse"
-        description="Tes mois comparés entre eux : tendances par catégorie, par tiers, d'une année sur l'autre."
-        step="Étape 5"
-      />
-    ),
-  }),
+  createRoute({ getParentRoute: () => rootRoute, path: "/analyse", component: AnalysePage }),
   createRoute({
     getParentRoute: () => rootRoute,
     path: "/budget",

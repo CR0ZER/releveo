@@ -251,6 +251,34 @@ export function installApercu() {
     categories: () => data.categories,
     rules: () => rules,
     schedules: () => schedules,
+    filter_transactions: (a) => {
+      // Aperçu : période, sens, texte et comptes seulement.
+      const f = a?.filter as {
+        from: string | null;
+        to: string | null;
+        kind: string;
+        text: string;
+        accountIds: number[];
+      };
+      const words = f.text.toLowerCase().split(/\s+/).filter(Boolean);
+      const rows = allTxns().filter((t) => {
+        const tt = t as Txn & { accountId: number; isTransfer: boolean; status: string };
+        if (tt.isTransfer || tt.status === "void") return false;
+        if (f.from && t.date < f.from) return false;
+        if (f.to && t.date > f.to) return false;
+        if (f.kind === "expense" && t.amount >= 0) return false;
+        if (f.kind === "income" && t.amount <= 0) return false;
+        if (f.accountIds.length && !f.accountIds.includes(tt.accountId)) return false;
+        const text = [t.payee, t.memo, t.category].join(" ").toLowerCase();
+        return words.every((w) => text.includes(w));
+      });
+      return {
+        rows: rows.slice(0, 500),
+        count: rows.length,
+        income: rows.filter((t) => t.amount > 0).reduce((n, t) => n + t.amount, 0),
+        expense: -rows.filter((t) => t.amount < 0).reduce((n, t) => n + t.amount, 0),
+      };
+    },
     year_view: (a) => {
       const view = (data.yearView as Record<string, unknown>)[
         `${a?.year}|${a?.accountId ?? "null"}`
