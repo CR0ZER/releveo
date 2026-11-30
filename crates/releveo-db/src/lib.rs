@@ -12,6 +12,7 @@ mod read;
 mod rules;
 mod schedules;
 mod write;
+mod year;
 
 use std::path::{Path, PathBuf};
 use std::sync::LazyLock;
@@ -41,6 +42,7 @@ pub use write::{
     BulkEdit, BulkOutcome, EditTransaction, NewAccount, NewCategory, NewCurrency, NewPayee,
     NewRule, NewSplit, NewTemplate, NewTransaction, Writer,
 };
+pub use year::{YearCategoryRow, YearMonthRow, YearTotals, YearView};
 
 /// Liste ordonnée des migrations. Ne jamais modifier une migration publiée :
 /// toujours en ajouter une nouvelle à la fin.
@@ -242,6 +244,11 @@ impl Database {
     /// Cherche dans toutes les opérations.
     pub fn search(&self, query: &str) -> Result<SearchResult> {
         read::search(&self.conn, query)
+    }
+
+    /// Les 12 mois d'une année, pour un compte ou pour tous les comptes suivis.
+    pub fn year_view(&self, year: i32, account: Option<Id>, today: NaiveDate) -> Result<YearView> {
+        year::year_view(&self.conn, year, account, today)
     }
 
     /// Les échéances, la plus proche d'abord.

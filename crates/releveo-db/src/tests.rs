@@ -1905,3 +1905,78 @@ fn le_releve_remplace_l_echeance_attendue() {
     assert_eq!(p.lines[0].action, LineAction::Matched);
     assert!(p.lines[0].expected.is_none());
 }
+
+// --- Vue annuelle -----------------------------------------------------------------
+
+#[test]
+fn vue_de_l_annee_d_un_compte() {
+    let mut f = fixture();
+    let logement = category_named(&f, "Logement").id;
+    let courant = f.courant;
+    f.db.write(|w| {
+        let mut t = txn(
+            courant,
+            NaiveDate::from_ymd_opt(2025, 12, 15).unwrap(),
+            -5_000,
+            Status::Reconciled,
+        );
+        t.category_id = Some(logement);
+        w.insert_transaction(&t)
+    })
+    .unwrap();
+
+    let y = f.db.year_view(2026, Some(courant), d(11, 30)).unwrap();
+    assert_eq!(y.years, [2025, 2026]);
+    assert_eq!(
+        y.opening_balance, 95_000,
+        "1 000 € initiaux moins décembre 2025"
+    );
+    assert_eq!(y.months.len(), 12);
+    assert_eq!(y.months[9].closing_balance, 86_000, "octobre");
+    let nov = &y.months[10];
+    assert_eq!(
+        (nov.income, nov.expense, nov.net),
+        (245_000, 88_000, 157_000)
+    );
+    // Le virement vers le livret compte dans le solde, pas dans les sorties.
+    assert_eq!(
+        nov.closing_balance,
+        86_000 + 245_000 - 78_000 - 10_000 - 20_000
+    );
+    assert!(y.months[11].future);
+    assert_eq!(
+        y.closing_balance, nov.closing_balance,
+        "décembre pas encore commencé"
+    );
+    assert_eq!(y.months_elapsed, 11);
+    assert_eq!((y.totals.income, y.totals.expense), (245_000, 97_000));
+    assert_eq!(y.previous.unwrap().expense, 5_000);
+
+    let names: Vec<&str> = y.categories.iter().map(|c| c.name.as_str()).collect();
+    assert_eq!(names, ["Salaire", "Logement", "Alimentation", "Courses"]);
+    let row = |name: &str| y.categories.iter().find(|c| c.name == name).unwrap();
+    assert_eq!(row("Salaire").kind, "income");
+    assert_eq!(row("Logement").total, -82_000, "ventilation comprise");
+    assert_eq!(row("Logement").previous_total, -5_000);
+    assert_eq!(row("Alimentation").months[9], -9_000);
+    assert_eq!(row("Alimentation").months[10], -6_000);
+    assert_eq!(row("Courses").parent_id, Some(f.alimentation));
+    assert_eq!(row("Courses").total, -15_000);
+}
+
+#[test]
+fn vue_de_l_annee_de_tous_les_comptes() {
+    let f = fixture();
+    let y = f.db.year_view(2026, None, d(11, 30)).unwrap();
+    assert_eq!(y.opening_balance, 600_000);
+    // Le virement entre les deux comptes s'annule.
+    assert_eq!(
+        y.closing_balance,
+        600_000 - 9_000 + 245_000 - 78_000 - 10_000
+    );
+    assert!(y.previous.is_none());
+    let past = f.db.year_view(2025, None, d(11, 30)).unwrap();
+    assert_eq!(past.months_elapsed, 12);
+    assert!(past.categories.is_empty());
+    assert_eq!(past.closing_balance, 600_000);
+}
