@@ -73,6 +73,7 @@ pub fn specta_builder() -> Builder<tauri::Wry> {
         commands::reorder_rules,
         commands::apply_rules,
         commands::year_view,
+        commands::filter_transactions,
         commands::schedules,
         commands::save_schedule,
         commands::delete_schedule,

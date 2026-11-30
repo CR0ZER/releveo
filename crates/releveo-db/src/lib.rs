@@ -8,6 +8,7 @@ mod accounts;
 mod admin;
 mod backups;
 mod bank_import;
+mod filter;
 mod read;
 mod rules;
 mod schedules;
@@ -29,6 +30,7 @@ pub use bank_import::{
     ExistingOp, ExpectedSchedule, GuessSource, ImportLine, ImportOutcome, ImportPlan, LineAction,
     MATCH_DAYS, StatementPreview,
 };
+pub use filter::{FILTER_LIMIT, FilterResult, FlowKind, TransactionFilter};
 pub use read::{
     AVERAGE_MONTHS, AccountSummary, BankCheck, CategoryOption, CategorySpendingRow, MonthDetail,
     MonthStateDto, MonthSummary, PayeeOption, SEARCH_LIMIT, SearchResult, SplitLine,
@@ -239,6 +241,11 @@ impl Database {
     /// Tout ce qu'il faut pour modifier une opération.
     pub fn transaction_detail(&self, id: Id) -> Result<TransactionDetail> {
         read::transaction_detail(&self.conn, id)
+    }
+
+    /// Les opérations qui répondent au filtre, et leurs totaux.
+    pub fn filter_transactions(&self, filter: &TransactionFilter) -> Result<FilterResult> {
+        filter::filter_transactions(&self.conn, filter)
     }
 
     /// Cherche dans toutes les opérations.

@@ -194,6 +194,7 @@ function MonthsView() {
     setFilter(r.filter ?? "all");
     setQuery("");
     setNotice(null);
+    if (r.transactionId !== undefined) setPendingSelect(r.transactionId);
   });
   useInsertDueSchedules((inserted) =>
     setNotice(
