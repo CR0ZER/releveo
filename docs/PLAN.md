@@ -169,7 +169,9 @@ Avancement : **étape 4 terminée**.
 Avancement :
 - PR #14, vue annuelle : dans Relevés, bouton « Année ». Bilan signé de l'année en tête, soldes au 1er janvier et en fin de période ; mois par mois (entrées, sorties, bilan) ; catégories mois par mois avec sous-catégories à déplier et écart avec l'année d'avant. Montants sans signe, en vert léger pour l'argent qui rentre et en orange léger pour celui qui sort. Version allégée à ta demande (pas de moyennes ni de solde mois par mois).
 
-Suite de l'étape 5 : `feat/tableau-de-bord`.
+- PR #15, tableau de bord : deuxième onglet (Relevés reste la page d'ouverture). Soldes du jour, mois en cours (bilan, boutons « à catégoriser » et « à pointer » qui ouvrent le relevé filtré, où est parti l'argent), bilan des 12 derniers mois en barres, échéances à venir s'il y en a. Graphique fait maison, sans librairie ; une librairie (Recharts) sera envisagée pour les statistiques et les rapports de la v1.0.
+
+Suite de l'étape 5 : `feat/filtres`.
 
 🎉 **Fin du MVP : tu peux arrêter HomeBank.** Publication de la **v0.1.0**.
 
