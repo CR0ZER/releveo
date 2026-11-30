@@ -112,6 +112,23 @@ fn spending_by_month<'a>(
     out
 }
 
+/// Montants nets par catégorie (exacte, ventilations comprises) et par mois,
+/// signés : négatifs pour les dépenses, positifs pour les recettes. Les
+/// virements internes, rappels, annulées et opérations en attente sont exclus ;
+/// `None` regroupe les opérations sans catégorie.
+pub fn category_flows<'a>(
+    entries: impl IntoIterator<Item = &'a Entry>,
+) -> HashMap<(YearMonth, Option<Id>), Money> {
+    let mut out: HashMap<(YearMonth, Option<Id>), Money> = HashMap::new();
+    for e in entries.into_iter().filter(|e| e.counts() && !e.is_transfer) {
+        let month = YearMonth::of(e.date);
+        for (cat, amount) in e.category_amounts() {
+            *out.entry((month, cat)).or_default() += amount;
+        }
+    }
+    out
+}
+
 /// Dépenses du mois par catégorie principale, comparées à la moyenne des
 /// `reference_months` mois précédents (mois vides compris). Triées de la plus
 /// grosse dépense à la plus petite ; les catégories sans dépense ce mois-ci
@@ -260,6 +277,42 @@ mod tests {
         assert_eq!(result[1].category_id, Some(3));
         assert_eq!(result[1].spent.cents(), 4_000);
         assert_eq!(result[1].average.cents(), 0);
+    }
+
+    #[test]
+    fn flux_par_categorie_et_par_mois() {
+        let mut split = entry(1, d(11, 4), -10_000, Status::None);
+        split.splits = vec![
+            Split {
+                category_id: Some(2),
+                amount: Money::from_cents(-6_000),
+                memo: None,
+            },
+            Split {
+                category_id: Some(3),
+                amount: Money::from_cents(-4_000),
+                memo: None,
+            },
+        ];
+        let mut transfer = entry(2, d(11, 5), -20_000, Status::None);
+        transfer.is_transfer = true;
+        let mut salary = entry(3, d(11, 28), 245_000, Status::None);
+        salary.category_id = Some(9);
+        let mut refund = entry(4, d(10, 2), 1_500, Status::None);
+        refund.category_id = Some(2);
+        let e = [
+            split,
+            transfer,
+            salary,
+            refund,
+            entry(5, d(11, 9), -700, Status::Void),
+        ];
+        let flows = category_flows(&e);
+        assert_eq!(flows[&(ym(11), Some(2))].cents(), -6_000);
+        assert_eq!(flows[&(ym(11), Some(3))].cents(), -4_000);
+        assert_eq!(flows[&(ym(11), Some(9))].cents(), 245_000);
+        assert_eq!(flows[&(ym(10), Some(2))].cents(), 1_500);
+        assert_eq!(flows.len(), 4, "ni virement ni opération annulée");
     }
 
     #[test]

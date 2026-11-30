@@ -1,4 +1,4 @@
-import { Check, FileDown, Plus } from "lucide-react";
+import { CalendarRange, Check, FileDown, Plus } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { Amount } from "@/components/money/amount";
 import { Button } from "@/components/ui/button";
@@ -24,6 +24,7 @@ import { ImportReportView } from "@/features/import/import-report";
 import { ScheduleDialog } from "@/features/echeances/schedule-dialog";
 import { RuleDialog } from "@/features/regles/rule-dialog";
 import { BulkEditDialog } from "@/features/releves/bulk-edit-dialog";
+import { YearView } from "@/features/releves/year-view";
 import { SearchDialog } from "@/features/releves/search-dialog";
 import { useSearchRequests } from "@/features/releves/search-request";
 import { CategoryBreakdown } from "@/features/releves/category-breakdown";
@@ -180,6 +181,7 @@ function MonthsView() {
   const [ruleDraft, setRuleDraft] = useState<RuleDraft | null>(null);
   const [scheduleFrom, setScheduleFrom] = useState<TransactionRow | null>(null);
   const [bulk, setBulk] = useState<TransactionRow[] | null>(null);
+  const [yearShown, setYearShown] = useState<number | null>(null);
   const [searching, setSearching] = useState<string | null>(null);
   const [pendingSelect, setPendingSelect] = useState<number | null>(null);
   useSearchRequests(() => setSearching(""));
@@ -267,6 +269,35 @@ function MonthsView() {
   });
 
   if (accounts.isPending || months.isPending) return null;
+
+  const accountsStrip = (
+    <AccountsStrip
+      accounts={open}
+      selected={accountId}
+      onSelect={(id) => {
+        setChosenAccount(id);
+        reset();
+      }}
+    />
+  );
+
+  if (yearShown !== null) {
+    return (
+      <YearView
+        year={yearShown}
+        accountId={accountId}
+        currency={currency}
+        accountsStrip={accountsStrip}
+        onYear={setYearShown}
+        onOpenMonth={(m) => {
+          setYearShown(null);
+          setChosenMonth(m);
+          reset();
+        }}
+        onBack={() => setYearShown(null)}
+      />
+    );
+  }
 
   // --- Actions sur la sélection -------------------------------------------
   const active = selectedRows.filter(isActive);
@@ -563,6 +594,16 @@ function MonthsView() {
             <div className="flex flex-wrap items-center gap-2">
               <Button
                 size="lg"
+                variant="ghost"
+                onClick={() => setYearShown(Number(month.slice(0, 4)))}
+                title="Les 12 mois de l'année côte à côte"
+                className="h-10 rounded-lg px-4"
+              >
+                <CalendarRange />
+                Année {month.slice(0, 4)}
+              </Button>
+              <Button
+                size="lg"
                 variant="outline"
                 onClick={() => void startImport()}
                 title="Importer un relevé bancaire (I)"
@@ -618,14 +659,7 @@ function MonthsView() {
         {d?.bankCheck && accountId !== null && (
           <BankCheckLine check={d.bankCheck} currency={currency} />
         )}
-        <AccountsStrip
-          accounts={open}
-          selected={accountId}
-          onSelect={(id) => {
-            setChosenAccount(id);
-            reset();
-          }}
-        />
+        {accountsStrip}
 
         {d && month && (
           <div className="grid grid-cols-1 gap-10 xl:grid-cols-[minmax(0,1fr)_300px]">

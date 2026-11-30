@@ -6,7 +6,7 @@
 
 use std::collections::BTreeMap;
 
-use chrono::NaiveDate;
+use chrono::{Datelike, NaiveDate};
 use releveo_core::model::YearMonth;
 use releveo_db::Database;
 use releveo_import::import_homebank;
@@ -85,7 +85,22 @@ fn main() {
         },
     });
 
+    // Vue annuelle de chaque compte (et de tous), pour les années qui ont des opérations.
+    let mut years: BTreeMap<String, Value> = BTreeMap::new();
+    let ids = std::iter::once(None).chain(accounts.iter().map(|a| Some(a.id)));
+    for id in ids {
+        let key = id.map_or("null".to_owned(), |i| i.to_string());
+        let found = db.year_view(today.year(), id, today).unwrap().years;
+        for y in found.into_iter().chain([today.year()]) {
+            years.insert(
+                format!("{y}|{key}"),
+                json!(db.year_view(y, id, today).unwrap()),
+            );
+        }
+    }
+
     let out = json!({
+        "yearView": years,
         "walletStats": db.stats().unwrap(),
         "accounts": accounts,
         "months": months,

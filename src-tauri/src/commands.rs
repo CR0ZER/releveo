@@ -640,6 +640,19 @@ pub fn apply_rules(state: State<'_, AppState>, transaction_ids: Vec<u32>) -> Com
     Ok(db(&state)?.write(|w| w.apply_rules_to(&ids))?)
 }
 
+// --- Vue annuelle ----------------------------------------------------------------
+
+/// Les 12 mois d'une année, pour un compte ou pour tous les comptes suivis.
+#[tauri::command]
+#[specta::specta]
+pub fn year_view(
+    state: State<'_, AppState>,
+    year: i32,
+    account_id: Option<u32>,
+) -> CommandResult<releveo_db::YearView> {
+    Ok(db(&state)?.year_view(year, account_id.map(Id::from), today())?)
+}
+
 // --- Échéances --------------------------------------------------------------------
 
 /// Échéance saisie dans la page Échéances.

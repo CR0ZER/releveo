@@ -251,6 +251,13 @@ export function installApercu() {
     categories: () => data.categories,
     rules: () => rules,
     schedules: () => schedules,
+    year_view: (a) => {
+      const view = (data.yearView as Record<string, unknown>)[
+        `${a?.year}|${a?.accountId ?? "null"}`
+      ];
+      if (!view) throw { message: "année absente de l'aperçu" };
+      return view;
+    },
     insert_due_schedules: () => ({ count: 0, labels: [] }),
     save_schedule: (a) => {
       const i = a?.input as Record<string, unknown>;
