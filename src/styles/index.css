@@ -165,6 +165,57 @@
   }
 }
 
+/*
+ * Barres de défilement : une pilule fine qui flotte à 2 px du bord, comme les
+ * cartes arrondies de l'app. Discrète au repos (l'encre, très atténuée), bleu
+ * nuit au survol, et franche quand on la fait glisser. En mode sombre, le bleu
+ * ciel de la charte. Pas de flèches, rail transparent.
+ *
+ * WebView2 (Chromium) : ne pas poser `scrollbar-color` / `scrollbar-width` sur
+ * un élément, sinon ces règles sont ignorées pour lui.
+ */
+:root {
+  --scroll-thumb: color-mix(in oklab, var(--foreground) 18%, transparent);
+  --scroll-thumb-hover: color-mix(in oklab, var(--primary) 55%, transparent);
+  --scroll-thumb-active: var(--primary);
+}
+.dark {
+  --scroll-thumb: color-mix(in oklab, var(--dot-soft) 20%, transparent);
+  --scroll-thumb-hover: color-mix(in oklab, var(--dot-soft) 45%, transparent);
+  --scroll-thumb-active: var(--dot-soft);
+}
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+::-webkit-scrollbar-track,
+::-webkit-scrollbar-corner {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  border: 2px solid transparent;
+  border-radius: 999px;
+  background-clip: padding-box;
+  background-color: var(--scroll-thumb);
+}
+::-webkit-scrollbar-thumb:hover {
+  background-color: var(--scroll-thumb-hover);
+}
+::-webkit-scrollbar-thumb:active {
+  border-width: 1.5px;
+  background-color: var(--scroll-thumb-active);
+}
+::-webkit-scrollbar-button {
+  display: none;
+}
+/* Navigateurs sans ces pseudo-éléments (l'aperçu sous Firefox) : version simple. */
+@supports not selector(::-webkit-scrollbar) {
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--scroll-thumb) transparent;
+  }
+}
+
 /* Chiffres alignés en colonnes pour tous les montants */
 @utility tabular {
   font-variant-numeric: tabular-nums;
