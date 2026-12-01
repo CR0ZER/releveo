@@ -180,7 +180,9 @@ Avancement :
 
 - PR #20, export : HomeBank (.xhb, tout le portefeuille, vérifié par un aller-retour au centime, y compris sur une copie de tes vraies données), QIF par compte, CSV pour Excel (tout depuis les Réglages, ou le filtre en cours depuis Analyse ; point-virgule et virgule décimale, sans choix de format pour rester simple). Dossier des sauvegardes au choix (OneDrive, clé USB), avec repli sur le dossier par défaut si la clé est débranchée. À ta demande, la copie automatique du jour est remplacée à chaque fermeture (elle contient tout le travail de la journée) et 10 jours sont gardés au lieu de 30.
 
-Suite de l'étape 5 : `feat/installeur`.
+- PR #21, installeur et mises à jour : installeur NSIS en français, sans droits administrateur, qui garde les données à la désinstallation. Mises à jour signées (ta clé, rangée hors du dépôt) depuis les releases GitHub : bandeau « nouvelle version », sauvegarde avant installation, recherche et réglage dans À propos. GitHub Actions étant indisponible, la publication se fait en local : `npm run release`, puis `npm run release -- --brouillon` crée la version en brouillon, publiée à la main. Pas de certificat de signature Windows (payant) : avertissement SmartScreen à la première installation seulement.
+
+Reste pour finir l'étape 5 : publier la v0.1.0 (puis réinstaller une fois avec son installeur, celui testé avant la clé ne sait pas se mettre à jour), et vérifier une vraie mise à jour avec une v0.1.1.
 
 🎉 **Fin du MVP : tu peux arrêter HomeBank.** Publication de la **v0.1.0**.
 
