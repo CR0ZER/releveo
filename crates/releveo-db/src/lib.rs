@@ -30,7 +30,7 @@ pub use bank_import::{
     ExistingOp, ExpectedSchedule, GuessSource, ImportLine, ImportOutcome, ImportPlan, LineAction,
     MATCH_DAYS, StatementPreview,
 };
-pub use filter::{FILTER_LIMIT, FilterResult, FlowKind, TransactionFilter};
+pub use filter::{Bucket, FILTER_LIMIT, FilterResult, FlowKind, MonthBucket, TransactionFilter};
 pub use read::{
     AVERAGE_MONTHS, AccountSummary, BankCheck, CategoryOption, CategorySpendingRow, MonthDetail,
     MonthStateDto, MonthSummary, PayeeOption, SEARCH_LIMIT, SearchResult, SplitLine,

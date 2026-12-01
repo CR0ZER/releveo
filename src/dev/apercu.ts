@@ -272,7 +272,38 @@ export function installApercu() {
         const text = [t.payee, t.memo, t.category].join(" ").toLowerCase();
         return words.every((w) => text.includes(w));
       });
+      const sum = (list: Txn[], side: "income" | "expense") =>
+        list.reduce(
+          (n, t) => n + (side === "income" ? Math.max(t.amount, 0) : Math.max(-t.amount, 0)),
+          0,
+        );
+      const group = (key: (t: Txn) => string | null) => {
+        const map = new Map<string | null, Txn[]>();
+        for (const t of rows) map.set(key(t), [...(map.get(key(t)) ?? []), t]);
+        return [...map.entries()].map(([name, list], i) => ({
+          id: name === null ? null : 900 + i,
+          parentId: null,
+          name,
+          income: sum(list, "income"),
+          expense: sum(list, "expense"),
+          count: list.length,
+        }));
+      };
+      const byMonth = new Map<string, Txn[]>();
+      for (const t of rows)
+        byMonth.set(t.date.slice(0, 7), [...(byMonth.get(t.date.slice(0, 7)) ?? []), t]);
       return {
+        categories: group((t) => t.category?.split(":")[0] ?? null).sort(
+          (x, y) => y.expense + y.income - x.expense - x.income,
+        ),
+        payees: group((t) => t.payee).sort((x, y) => y.expense + y.income - x.expense - x.income),
+        months: [...byMonth.entries()]
+          .sort(([x], [y]) => x.localeCompare(y))
+          .map(([month, list]) => ({
+            month,
+            income: sum(list, "income"),
+            expense: sum(list, "expense"),
+          })),
         rows: rows.slice(0, 500),
         count: rows.length,
         income: rows.filter((t) => t.amount > 0).reduce((n, t) => n + t.amount, 0),

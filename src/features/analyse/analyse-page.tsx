@@ -3,10 +3,12 @@ import { useNavigate } from "@tanstack/react-router";
 import { LoaderCircle } from "lucide-react";
 import { useState } from "react";
 import { Amount } from "@/components/money/amount";
+import { Breakdown } from "@/features/analyse/breakdown";
 import { FilterBar } from "@/features/analyse/filter-bar";
 import {
   type FilterState,
   rememberedFilter,
+  periodRange,
   rememberFilter,
   toInput,
 } from "@/features/analyse/filters";
@@ -38,6 +40,10 @@ export function AnalysePage() {
   });
   const r = result.data;
   const net = r ? r.income - r.expense : 0;
+  const lastDay = (month: string) => {
+    const [y, m] = month.split("-").map(Number);
+    return `${month}-${String(new Date(y, m, 0).getDate()).padStart(2, "0")}`;
+  };
 
   return (
     <div className="mx-auto flex w-full max-w-[1240px] flex-col gap-6 px-8 pt-10 pb-12">
@@ -83,6 +89,26 @@ export function AnalysePage() {
             )}
           </p>
         )
+      )}
+
+      {r && r.count > 0 && (
+        <Breakdown
+          key={filter.kind}
+          result={r}
+          range={periodRange(filter)}
+          defaultSide={filter.kind === "income" ? "income" : "expense"}
+          onCategory={(id) =>
+            setFilter(
+              id === null
+                ? { ...filter, categoryIds: [], uncategorized: true }
+                : { ...filter, categoryIds: [id], uncategorized: false },
+            )
+          }
+          onPayee={(id) => id !== null && setFilter({ ...filter, payeeIds: [id] })}
+          onMonth={(month) =>
+            setFilter({ ...filter, period: "custom", from: `${month}-01`, to: lastDay(month) })
+          }
+        />
       )}
 
       {r && r.rows.length > 0 && (
