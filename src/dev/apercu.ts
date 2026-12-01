@@ -310,6 +310,12 @@ export function installApercu() {
         expense: -rows.filter((t) => t.amount < 0).reduce((n, t) => n + t.amount, 0),
       };
     },
+    budget_view: (a) => {
+      const view = a?.month == null ? data.budget.year : data.budget.month;
+      return { ...view, year: a?.year, month: a?.month ?? null };
+    },
+    set_budget: () => null,
+    remove_budget: () => null,
     year_view: (a) => {
       const view = (data.yearView as Record<string, unknown>)[
         `${a?.year}|${a?.accountId ?? "null"}`

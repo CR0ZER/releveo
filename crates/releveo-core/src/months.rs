@@ -89,6 +89,17 @@ fn top_level(categories: &HashMap<Id, &Category>, id: Option<Id>) -> Option<Id> 
     Some(cat.parent_id.unwrap_or(cat.id))
 }
 
+/// Dépenses nettes par catégorie principale, par mois (positives ; un
+/// remboursement les réduit). Les catégories de revenu sont ignorées ; `None`
+/// regroupe les opérations sans catégorie.
+pub fn expenses_by_top_category<'a>(
+    entries: impl IntoIterator<Item = &'a Entry>,
+    categories: &[Category],
+) -> HashMap<(YearMonth, Option<Id>), Money> {
+    let by_id: HashMap<Id, &Category> = categories.iter().map(|c| (c.id, c)).collect();
+    spending_by_month(entries, &by_id)
+}
+
 /// Dépenses nettes par catégorie principale, par mois.
 fn spending_by_month<'a>(
     entries: impl IntoIterator<Item = &'a Entry>,

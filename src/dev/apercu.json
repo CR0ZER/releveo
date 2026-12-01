@@ -1015,6 +1015,126 @@
       }
     }
   },
+  "budget": {
+    "month": {
+      "categories": [
+        {
+          "budgeted": true,
+          "id": 1,
+          "monthlyAverage": 1228,
+          "name": "Alimentation"
+        },
+        {
+          "budgeted": true,
+          "id": 2,
+          "monthlyAverage": 6500,
+          "name": "Logement"
+        },
+        {
+          "budgeted": false,
+          "id": 4,
+          "monthlyAverage": 333,
+          "name": "Loisirs"
+        }
+      ],
+      "lines": [
+        {
+          "budget": 80000,
+          "budgetToDate": 80000,
+          "categoryId": 2,
+          "name": "Logement",
+          "sameEveryMonth": true,
+          "spent": 1000
+        },
+        {
+          "budget": 30000,
+          "budgetToDate": 30000,
+          "categoryId": 1,
+          "name": "Alimentation",
+          "sameEveryMonth": true,
+          "spent": 9599
+        }
+      ],
+      "month": 11,
+      "totalBudget": 110000,
+      "totalSpent": 10599,
+      "unbudgeted": [
+        {
+          "categoryId": 4,
+          "monthlyAverage": 333,
+          "name": "Loisirs",
+          "spent": 3000
+        },
+        {
+          "categoryId": null,
+          "monthlyAverage": 167,
+          "name": null,
+          "spent": 1500
+        }
+      ],
+      "unbudgetedSpent": 4500,
+      "year": 2026
+    },
+    "year": {
+      "categories": [
+        {
+          "budgeted": true,
+          "id": 1,
+          "monthlyAverage": 0,
+          "name": "Alimentation"
+        },
+        {
+          "budgeted": true,
+          "id": 2,
+          "monthlyAverage": 0,
+          "name": "Logement"
+        },
+        {
+          "budgeted": false,
+          "id": 4,
+          "monthlyAverage": 0,
+          "name": "Loisirs"
+        }
+      ],
+      "lines": [
+        {
+          "budget": 960000,
+          "budgetToDate": 880000,
+          "categoryId": 2,
+          "name": "Logement",
+          "sameEveryMonth": true,
+          "spent": 79000
+        },
+        {
+          "budget": 360000,
+          "budgetToDate": 330000,
+          "categoryId": 1,
+          "name": "Alimentation",
+          "sameEveryMonth": true,
+          "spent": 24334
+        }
+      ],
+      "month": null,
+      "totalBudget": 1320000,
+      "totalSpent": 103334,
+      "unbudgeted": [
+        {
+          "categoryId": 4,
+          "monthlyAverage": 0,
+          "name": "Loisirs",
+          "spent": 7000
+        },
+        {
+          "categoryId": null,
+          "monthlyAverage": 0,
+          "name": null,
+          "spent": 3500
+        }
+      ],
+      "unbudgetedSpent": 10500,
+      "year": 2026
+    }
+  },
   "categories": [
     {
       "fullName": "Alimentation",
@@ -1087,7 +1207,7 @@
       "id": 2,
       "kind": "expense",
       "name": "Logement",
-      "otherUsage": 2,
+      "otherUsage": 13,
       "parentId": null,
       "usage": 2
     },

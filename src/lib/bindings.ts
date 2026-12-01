@@ -110,6 +110,16 @@ export const commands = {
 	applyRules: (transactionIds: number[], options?: InvokeOptions) => __TAURI_INVOKE<number>("apply_rules", { transactionIds }, options),
 	/**  Les 12 mois d'une année, pour un compte ou pour tous les comptes suivis. */
 	yearView: (year: number, accountId: number | null, options?: InvokeOptions) => __TAURI_INVOKE<YearView_Serialize>("year_view", { year, accountId }, options),
+	/**  Le budget d'un mois (`month`, 1 à 12), ou de toute l'année. */
+	budgetView: (year: number, month: number | null, options?: InvokeOptions) => __TAURI_INVOKE<BudgetView_Serialize>("budget_view", { year, month }, options),
+	/**
+	 *  Fixe le budget d'une catégorie, en centimes positifs : par mois (`month` :
+	 *  ce mois seulement, sinon chaque mois de l'année), ou pour l'année
+	 *  (`yearly`, réparti sur les 12 mois).
+	 */
+	setBudget: (categoryId: number, year: number, month: number | null, amount: number | null, yearly: boolean, options?: InvokeOptions) => __TAURI_INVOKE<null>("set_budget", { categoryId, year, month, amount, yearly }, options),
+	/**  Retire le budget d'une catégorie pour l'année. */
+	removeBudget: (categoryId: number, year: number, options?: InvokeOptions) => __TAURI_INVOKE<null>("remove_budget", { categoryId, year }, options),
 	/**  Les opérations qui répondent au filtre, et leurs totaux. */
 	filterTransactions: (filter: TransactionFilterInput_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<FilterResult_Serialize>("filter_transactions", { filter }, options),
 	/**  Les échéances, la plus proche d'abord. */
@@ -394,6 +404,59 @@ export type Bucket_Serialize = {
 	income: number,
 	expense: number,
 	count: number,
+};
+
+/**  Une catégorie principale de dépense. */
+export type BudgetCategory = {
+	id: number,
+	name: string,
+	budgeted: boolean,
+	monthlyAverage: number,
+};
+
+/**  Une catégorie budgétée. */
+export type BudgetLine = {
+	categoryId: number,
+	name: string,
+	/**  Budget de la période, en positif. */
+	budget: number,
+	/**  Dépensé sur la période (remboursements déduits), en positif. */
+	spent: number,
+	/**  Budget des mois déjà commencés (vue de l'année) : où on devrait en être. */
+	budgetToDate: number,
+	/**  Le même budget chaque mois de l'année (sinon, il varie selon les mois). */
+	sameEveryMonth: boolean,
+};
+
+/**  Le budget d'un mois, ou d'une année. */
+export type BudgetView = BudgetView_Serialize | BudgetView_Deserialize;
+
+/**  Le budget d'un mois, ou d'une année. */
+export type BudgetView_Deserialize = {
+	year: number,
+	/**  `None` : toute l'année. */
+	month?: number | null,
+	lines: BudgetLine[],
+	unbudgeted: UnbudgetedLine_Deserialize[],
+	totalBudget: number,
+	totalSpent: number,
+	unbudgetedSpent: number,
+	/**  Catégories principales de dépense, pour en ajouter au budget. */
+	categories: BudgetCategory[],
+};
+
+/**  Le budget d'un mois, ou d'une année. */
+export type BudgetView_Serialize = {
+	year: number,
+	/**  `None` : toute l'année. */
+	month: number | null,
+	lines: BudgetLine[],
+	unbudgeted: UnbudgetedLine_Serialize[],
+	totalBudget: number,
+	totalSpent: number,
+	unbudgetedSpent: number,
+	/**  Catégories principales de dépense, pour en ajouter au budget. */
+	categories: BudgetCategory[],
 };
 
 /**  Modification de plusieurs opérations : seuls les champs marqués changent. */
@@ -1495,6 +1558,29 @@ export type TransactionRow_Serialize = {
 	splitCount: number,
 	/**  Solde du compte après cette opération (dans l'ordre du registre). */
 	runningBalance: number,
+};
+
+/**  Une catégorie dépensée sans budget. */
+export type UnbudgetedLine = UnbudgetedLine_Serialize | UnbudgetedLine_Deserialize;
+
+/**  Une catégorie dépensée sans budget. */
+export type UnbudgetedLine_Deserialize = {
+	/**  `None` : opérations sans catégorie. */
+	categoryId?: number | null,
+	name?: string | null,
+	spent: number,
+	/**  Moyenne mensuelle des 12 mois précédents, pour proposer un budget. */
+	monthlyAverage: number,
+};
+
+/**  Une catégorie dépensée sans budget. */
+export type UnbudgetedLine_Serialize = {
+	/**  `None` : opérations sans catégorie. */
+	categoryId: number | null,
+	name: string | null,
+	spent: number,
+	/**  Moyenne mensuelle des 12 mois précédents, pour proposer un budget. */
+	monthlyAverage: number,
 };
 
 /**  Nombre d'éléments par type, pour le rapport d'import et les réglages. */

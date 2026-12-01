@@ -8,6 +8,7 @@ mod accounts;
 mod admin;
 mod backups;
 mod bank_import;
+mod budget;
 mod filter;
 mod read;
 mod rules;
@@ -30,6 +31,7 @@ pub use bank_import::{
     ExistingOp, ExpectedSchedule, GuessSource, ImportLine, ImportOutcome, ImportPlan, LineAction,
     MATCH_DAYS, StatementPreview,
 };
+pub use budget::{BudgetCategory, BudgetLine, BudgetView, UnbudgetedLine};
 pub use filter::{Bucket, FILTER_LIMIT, FilterResult, FlowKind, MonthBucket, TransactionFilter};
 pub use read::{
     AVERAGE_MONTHS, AccountSummary, BankCheck, CategoryOption, CategorySpendingRow, MonthDetail,
@@ -256,6 +258,16 @@ impl Database {
     /// Les 12 mois d'une année, pour un compte ou pour tous les comptes suivis.
     pub fn year_view(&self, year: i32, account: Option<Id>, today: NaiveDate) -> Result<YearView> {
         year::year_view(&self.conn, year, account, today)
+    }
+
+    /// Le budget d'un mois (`month`), ou de toute l'année.
+    pub fn budget_view(
+        &self,
+        year: i32,
+        month: Option<u32>,
+        today: NaiveDate,
+    ) -> Result<BudgetView> {
+        budget::budget_view(&self.conn, year, month, today)
     }
 
     /// Les échéances, la plus proche d'abord.

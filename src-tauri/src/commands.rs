@@ -709,6 +709,51 @@ pub fn filter_transactions(
     Ok(db(&state)?.filter_transactions(&f)?)
 }
 
+// --- Budget ------------------------------------------------------------------------
+
+/// Le budget d'un mois (`month`, 1 à 12), ou de toute l'année.
+#[tauri::command]
+#[specta::specta]
+pub fn budget_view(
+    state: State<'_, AppState>,
+    year: i32,
+    month: Option<u32>,
+) -> CommandResult<releveo_db::BudgetView> {
+    Ok(db(&state)?.budget_view(year, month, today())?)
+}
+
+/// Fixe le budget d'une catégorie, en centimes positifs : par mois (`month` :
+/// ce mois seulement, sinon chaque mois de l'année), ou pour l'année
+/// (`yearly`, réparti sur les 12 mois).
+#[tauri::command]
+#[specta::specta]
+pub fn set_budget(
+    state: State<'_, AppState>,
+    category_id: u32,
+    year: i32,
+    month: Option<u32>,
+    amount: f64,
+    yearly: bool,
+) -> CommandResult<()> {
+    let amount = cents(amount, "montant")?;
+    db(&state)?.write(|w| {
+        if yearly {
+            w.set_yearly_budget(category_id.into(), year, amount)
+        } else {
+            w.set_category_budget(category_id.into(), year, month, amount)
+        }
+    })?;
+    Ok(())
+}
+
+/// Retire le budget d'une catégorie pour l'année.
+#[tauri::command]
+#[specta::specta]
+pub fn remove_budget(state: State<'_, AppState>, category_id: u32, year: i32) -> CommandResult<()> {
+    db(&state)?.write(|w| w.remove_category_budget(category_id.into(), year))?;
+    Ok(())
+}
+
 // --- Vue annuelle ----------------------------------------------------------------
 
 /// Les 12 mois d'une année, pour un compte ou pour tous les comptes suivis.
