@@ -1090,6 +1090,63 @@ fn sauvegarde_automatique_quotidienne() {
 }
 
 #[test]
+fn sauvegarde_a_la_fermeture() {
+    let mut f = fixture();
+    let dir = tempfile::tempdir().unwrap();
+    let day = |n: u32| NaiveDate::from_ymd_opt(2026, 11, n).unwrap();
+    let saved = |n: u32| {
+        let path = dir.path().join(format!("auto_2026-11-{n:02}.db"));
+        Database::open(&path).unwrap().meta("note").unwrap()
+    };
+
+    // Ouverture : la copie du jour, puis du travail, puis la fermeture.
+    f.db.daily_backup(dir.path(), day(1), 3).unwrap();
+    f.db.write(|w| w.set_meta("note", "matin")).unwrap();
+    f.db.closing_backup(dir.path(), day(1), 3).unwrap();
+    assert_eq!(
+        saved(1).as_deref(),
+        Some("matin"),
+        "le travail est dans la copie"
+    );
+
+    // Réouverture le même jour : la copie de fermeture n'est pas remplacée.
+    f.db.write(|w| w.set_meta("note", "après-midi")).unwrap();
+    assert!(f.db.daily_backup(dir.path(), day(1), 3).unwrap().is_none());
+    assert_eq!(saved(1).as_deref(), Some("matin"));
+    // Une écriture interrompue la veille ne gêne pas.
+    std::fs::write(dir.path().join("auto_2026-11-01.en-cours"), "abîmé").unwrap();
+    f.db.closing_backup(dir.path(), day(1), 3).unwrap();
+    assert_eq!(saved(1).as_deref(), Some("après-midi"));
+
+    // Une seule copie par jour, les plus récentes gardées.
+    for n in 2..=5 {
+        f.db.closing_backup(dir.path(), day(n), 3).unwrap();
+    }
+    let mut names: Vec<String> = list_backups(dir.path())
+        .unwrap()
+        .into_iter()
+        .map(|b| b.file_name)
+        .collect();
+    names.sort_unstable();
+    assert_eq!(
+        names,
+        [
+            "auto_2026-11-03.db",
+            "auto_2026-11-04.db",
+            "auto_2026-11-05.db"
+        ]
+    );
+
+    let empty = Database::open_in_memory().unwrap();
+    assert!(
+        empty
+            .closing_backup(dir.path(), day(6), 3)
+            .unwrap()
+            .is_none()
+    );
+}
+
+#[test]
 fn restaurer_une_sauvegarde() {
     let mut f = fixture();
     let dir = tempfile::tempdir().unwrap();

@@ -555,7 +555,7 @@ export function installApercu() {
       dir: backupsDir ?? "C:\\Users\\(aperçu)\\AppData\\Roaming\\com.releveo.desktop\\sauvegardes",
       chosen: backupsDir,
       chosenMissing: false,
-      kept: 30,
+      kept: 10,
       items: backups,
     }),
     set_backups_dir: (a) => {

@@ -65,7 +65,7 @@ export function BackupsSection() {
     <section className="flex flex-col gap-5" aria-label="Sauvegardes">
       <ManagerHeader
         title="Sauvegardes"
-        description={`Releveo copie ton portefeuille chaque jour, à l'ouverture, et garde les ${backups.data?.kept ?? 30} dernières copies automatiques. Les copies manuelles ne sont jamais effacées.`}
+        description={`Releveo copie ton portefeuille à chaque fermeture : une copie par jour d'utilisation, mise à jour jusqu'à la dernière fermeture. Il garde les ${backups.data?.kept ?? 10} derniers jours ; les copies manuelles ne sont jamais effacées.`}
       >
         <Button size="sm" variant="outline" onClick={() => folder.mutate(undefined)}>
           <FolderOpen />
@@ -113,7 +113,7 @@ export function BackupsSection() {
         ))}
         {items.length === 0 && (
           <li className="px-4 py-8 text-sm text-muted-foreground">
-            Aucune sauvegarde pour l'instant. La première sera faite à la prochaine ouverture, ou
+            Aucune sauvegarde pour l'instant. La première sera faite à la fermeture de Releveo, ou
             maintenant avec le bouton ci-dessus.
           </li>
         )}

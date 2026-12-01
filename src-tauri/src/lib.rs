@@ -18,8 +18,8 @@ use tauri_specta::{Builder, collect_commands};
 /// (`%APPDATA%\com.releveo.desktop\` sous Windows).
 const DB_FILE_NAME: &str = "releveo.db";
 
-/// Nombre de sauvegardes automatiques quotidiennes conservées.
-pub const AUTO_BACKUPS_KEPT: u32 = 30;
+/// Nombre de sauvegardes automatiques conservées : une par jour d'utilisation.
+pub const AUTO_BACKUPS_KEPT: u32 = 10;
 
 /// Fichier qui retient le dossier des sauvegardes choisi. Il est à côté de la
 /// base et non dedans : restaurer une sauvegarde ne doit pas le changer.
@@ -168,8 +168,9 @@ pub fn run() {
 
             let data_dir = app.path().app_data_dir()?;
             let db = Database::open(data_dir.join(DB_FILE_NAME))?;
-            // Sauvegarde du jour, à l'ouverture. Un échec ne doit pas
-            // empêcher d'utiliser l'app.
+            // Sauvegarde du jour à l'ouverture, si elle manque (l'app a pu
+            // s'arrêter sans sauvegarder). Un échec ne doit pas empêcher
+            // d'utiliser l'app.
             let today = chrono::Local::now().date_naive();
             let kept = AUTO_BACKUPS_KEPT as usize;
             if let Err(e) = db.daily_backup(&backups_dir(app.handle())?, today, kept) {
@@ -178,6 +179,28 @@ pub fn run() {
             app.manage(AppState { db: Mutex::new(db) });
             Ok(())
         })
-        .run(tauri::generate_context!())
-        .expect("erreur au lancement de Releveo");
+        .build(tauri::generate_context!())
+        .expect("erreur au lancement de Releveo")
+        .run(|app, event| {
+            if let tauri::RunEvent::Exit = event {
+                closing_backup(app);
+            }
+        });
+}
+
+/// À la fermeture : la copie du jour est remplacée par l'état actuel, pour
+/// qu'elle contienne tout le travail de la journée.
+fn closing_backup(app: &tauri::AppHandle) {
+    let Some(state) = app.try_state::<AppState>() else {
+        return;
+    };
+    let Ok(db) = state.db.lock() else { return };
+    let today = chrono::Local::now().date_naive();
+    let result = backups_dir(app).map_err(|e| e.to_string()).and_then(|dir| {
+        db.closing_backup(&dir, today, AUTO_BACKUPS_KEPT as usize)
+            .map_err(|e| e.to_string())
+    });
+    if let Err(e) = result {
+        eprintln!("sauvegarde de fermeture impossible : {e}");
+    }
 }

@@ -1,5 +1,6 @@
-//! Sauvegardes : une copie automatique par jour, des copies à la demande, et
-//! la restauration d'une copie.
+//! Sauvegardes : une copie automatique par jour (faite à l'ouverture si elle
+//! manque, remplacée à chaque fermeture), des copies à la demande, et la
+//! restauration d'une copie.
 //!
 //! Les sauvegardes sont de simples fichiers SQLite dans un dossier, nommés
 //! d'après leur origine : `auto_AAAA-MM-JJ.db`, `manuelle_…`,
@@ -142,6 +143,33 @@ impl Database {
             return Ok(None);
         }
         self.backup_to(&path)?;
+        prune_auto(dir, keep.max(1))?;
+        Ok(Some(path))
+    }
+
+    /// Sauvegarde de fermeture : remplace la copie automatique du jour par
+    /// l'état actuel, pour qu'elle contienne tout le travail de la journée ;
+    /// puis ne garde que les `keep` plus récentes.
+    ///
+    /// La copie est d'abord écrite à part, puis remplace l'ancienne d'un coup :
+    /// une coupure pendant l'écriture laisse l'ancienne intacte.
+    pub fn closing_backup(
+        &self,
+        dir: &Path,
+        today: NaiveDate,
+        keep: usize,
+    ) -> Result<Option<PathBuf>> {
+        if self.is_empty()? {
+            return Ok(None);
+        }
+        let name = format!("{AUTO_PREFIX}{}", today.format("%Y-%m-%d"));
+        let path = dir.join(format!("{name}.db"));
+        let partial = dir.join(format!("{name}.en-cours"));
+        if partial.exists() {
+            std::fs::remove_file(&partial).map_err(|e| io_error(&partial, e))?;
+        }
+        self.backup_to(&partial)?;
+        std::fs::rename(&partial, &path).map_err(|e| io_error(&path, e))?;
         prune_auto(dir, keep.max(1))?;
         Ok(Some(path))
     }
