@@ -16,6 +16,7 @@ import { CategoriesManager } from "@/features/referentiels/categories-manager";
 import { PayeesManager } from "@/features/referentiels/payees-manager";
 import { RulesManager } from "@/features/regles/rules-manager";
 import { TagsManager } from "@/features/referentiels/tags-manager";
+import { useAutoCheck, useInstallUpdate, useUpdate } from "@/features/mises-a-jour/updates";
 import { BackupsSection } from "@/features/sauvegardes/backups-section";
 import { useResetWallet, useWalletStats } from "@/features/wallet/queries";
 import { commands } from "@/lib/bindings";
@@ -125,6 +126,64 @@ function WalletSection() {
   );
 }
 
+/** Version publiée plus récente : vérifier, installer, vérification au lancement. */
+function UpdatesRow() {
+  const [auto, setAuto] = useAutoCheck();
+  const update = useUpdate(auto);
+  const install = useInstallUpdate();
+  const [asked, setAsked] = useState(false);
+  const found = update.data;
+
+  return (
+    <div className="flex flex-col items-start gap-2">
+      <div className="flex flex-wrap items-center gap-3">
+        <Button
+          size="sm"
+          variant="outline"
+          disabled={update.isFetching || install.isPending}
+          onClick={() => {
+            setAsked(true);
+            void update.refetch();
+          }}
+        >
+          Rechercher une mise à jour
+        </Button>
+        {found && (
+          <Button size="sm" disabled={install.isPending} onClick={() => install.mutate(found)}>
+            Installer la version {found.version}
+          </Button>
+        )}
+      </div>
+      {update.isFetching ? (
+        <p className="text-muted-foreground">Recherche…</p>
+      ) : install.isPending ? (
+        <p className="text-muted-foreground">
+          Sauvegarde puis installation… Releveo va redémarrer.
+        </p>
+      ) : install.error != null ? (
+        <p role="alert" className="text-expense">
+          La mise à jour n'a pas abouti : {errorMessage(install.error)}
+        </p>
+      ) : asked && update.error != null ? (
+        <p role="alert" className="text-expense">
+          Impossible de vérifier (pas de connexion ?) : {errorMessage(update.error)}
+        </p>
+      ) : (
+        asked && update.isSuccess && !found && <p className="text-income">Releveo est à jour.</p>
+      )}
+      <label className="flex items-center gap-2">
+        <input
+          type="checkbox"
+          checked={auto}
+          onChange={(e) => setAuto(e.target.checked)}
+          className="size-4 accent-primary"
+        />
+        Vérifier au lancement
+      </label>
+    </div>
+  );
+}
+
 function AboutSection() {
   const { data, error, isPending } = useAppInfo();
   return (
@@ -142,6 +201,10 @@ function AboutSection() {
         <dl className="grid grid-cols-[max-content_1fr] gap-x-8 gap-y-3 text-sm">
           <dt className="text-muted-foreground">Version</dt>
           <dd className="tabular">{data.version}</dd>
+          <dt className="text-muted-foreground">Mises à jour</dt>
+          <dd>
+            <UpdatesRow />
+          </dd>
           <dt className="text-muted-foreground">Base de données</dt>
           <dd className="font-mono text-xs break-all select-text">{data.dbPath ?? "en mémoire"}</dd>
           <dt className="text-muted-foreground">Version du schéma</dt>

@@ -4,7 +4,7 @@
 //!
 //! Les sauvegardes sont de simples fichiers SQLite dans un dossier, nommés
 //! d'après leur origine : `auto_AAAA-MM-JJ.db`, `manuelle_…`,
-//! `avant-restauration_…`, `avant-reinitialisation_…`.
+//! `avant-restauration_…`, `avant-reinitialisation_…`, `avant-mise-a-jour_…`.
 
 use std::path::{Path, PathBuf};
 use std::time::Duration;
@@ -24,8 +24,8 @@ const AUTO_PREFIX: &str = "auto_";
 #[serde(rename_all = "camelCase")]
 pub struct BackupInfo {
     pub file_name: String,
-    /// `auto`, `manuelle`, `avant-restauration`, `avant-reinitialisation` ou
-    /// `autre`.
+    /// `auto`, `manuelle`, `avant-restauration`, `avant-reinitialisation`,
+    /// `avant-mise-a-jour` ou `autre`.
     pub kind: String,
     /// Date de la copie (ISO 8601, heure locale).
     pub created_at: String,
@@ -43,6 +43,7 @@ fn kind_of(file_name: &str) -> &'static str {
         "manuelle",
         "avant-restauration",
         "avant-reinitialisation",
+        "avant-mise-a-jour",
     ] {
         if file_name.starts_with(&format!("{kind}_")) {
             return kind;

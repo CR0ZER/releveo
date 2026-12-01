@@ -226,6 +226,16 @@ export function installApercu() {
       if (options.includes('"directory":true')) return "D:\\OneDrive\\Releveo";
       return options.includes("ofx") ? bankFile : "exemple.xhb";
     },
+    // Une version plus récente, pour voir le bandeau.
+    "plugin:updater|check": () => ({
+      rid: 1,
+      currentVersion: "0.1.0",
+      version: "0.2.0",
+      date: "2026-12-15T10:00:00Z",
+      body: "Rapports",
+      rawJson: {},
+    }),
+    backup_before_update: () => "avant-mise-a-jour_(aperçu).db",
     "plugin:dialog|save": () => "C:\\Users\\(aperçu)\\Documents\\export",
     bank_import_preview: (a) => {
       const sets = data.bankImport[a?.path as keyof typeof data.bankImport];
