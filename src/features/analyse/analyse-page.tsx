@@ -1,8 +1,9 @@
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import { ChevronDown, LoaderCircle } from "lucide-react";
+import { ChevronDown, Download, LoaderCircle } from "lucide-react";
 import { useState } from "react";
 import { Amount } from "@/components/money/amount";
+import { Button } from "@/components/ui/button";
 import { Breakdown } from "@/features/analyse/breakdown";
 import { FilterBar } from "@/features/analyse/filter-bar";
 import {
@@ -13,6 +14,7 @@ import {
   toInput,
 } from "@/features/analyse/filters";
 import { requestOpen } from "@/features/releves/open-request";
+import { useExportFiltered } from "@/features/sauvegardes/export";
 import { commands } from "@/lib/bindings";
 import { errorMessage } from "@/lib/errors";
 import { parseIsoDate } from "@/lib/format";
@@ -28,9 +30,12 @@ const DAY = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "short", y
 export function AnalysePage() {
   const navigate = useNavigate();
   const [filter, setFilterState] = useState<FilterState>(rememberedFilter);
+  const exporter = useExportFiltered();
+  const [exported, setExported] = useState<string | null>(null);
   const setFilter = (f: FilterState) => {
     rememberFilter(f);
     setFilterState(f);
+    setExported(null);
   };
   const input = toInput(filter);
   const result = useQuery({
@@ -49,9 +54,36 @@ export function AnalysePage() {
 
   return (
     <div className="mx-auto flex w-full max-w-[1240px] flex-col gap-6 px-8 pt-10 pb-12">
-      <h1 className="font-display text-[36px] leading-none font-semibold tracking-[-0.035em]">
-        Analyse
-      </h1>
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <h1 className="font-display text-[36px] leading-none font-semibold tracking-[-0.035em]">
+          Analyse
+        </h1>
+        <div className="flex items-center gap-3">
+          {exporter.error != null ? (
+            <span role="alert" className="text-sm text-expense">
+              {errorMessage(exporter.error)}
+            </span>
+          ) : (
+            exported && (
+              <span role="status" className="text-sm text-income">
+                {exported}
+              </span>
+            )
+          )}
+          <Button
+            size="sm"
+            variant="outline"
+            disabled={!r || r.count === 0 || exporter.isPending}
+            onClick={() => {
+              setExported(null);
+              exporter.mutate(input, { onSuccess: (message) => message && setExported(message) });
+            }}
+          >
+            <Download />
+            Exporter en CSV
+          </Button>
+        </div>
+      </div>
 
       <FilterBar value={filter} onChange={setFilter} />
 

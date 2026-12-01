@@ -1,4 +1,4 @@
-import { FolderOpen, Save } from "lucide-react";
+import { Download, FolderOpen, Save, TriangleAlert } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import {
@@ -11,6 +11,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Feedback, ManagerHeader } from "@/features/referentiels/shared";
+import { chooseFolder, type ExportFormat, useExport } from "@/features/sauvegardes/export";
 import { useBackups, useRestoreBackup, useWalletMutation } from "@/features/wallet/queries";
 import { type BackupInfo, commands } from "@/lib/bindings";
 import { errorMessage } from "@/lib/errors";
@@ -52,7 +53,13 @@ export function BackupsSection() {
   const now = useWalletMutation(() => commands.backupNow());
   const folder = useWalletMutation(() => commands.openBackupsFolder());
   const restore = useRestoreBackup();
+  const choose = useWalletMutation(async () => {
+    const dir = await chooseFolder("Dossier des sauvegardes");
+    return dir ? commands.setBackupsDir(dir) : undefined;
+  });
+  const reset = useWalletMutation(() => commands.setBackupsDir(null));
   const items = backups.data?.items ?? [];
+  const data = backups.data;
 
   return (
     <section className="flex flex-col gap-5" aria-label="Sauvegardes">
@@ -73,7 +80,10 @@ export function BackupsSection() {
           Sauvegarder maintenant
         </Button>
       </ManagerHeader>
-      <Feedback error={now.error ?? folder.error ?? backups.error} notice={notice} />
+      <Feedback
+        error={now.error ?? folder.error ?? choose.error ?? reset.error ?? backups.error}
+        notice={notice}
+      />
 
       <ul className="overflow-hidden rounded-xl border border-border bg-card">
         {items.map((b, i) => (
@@ -109,11 +119,64 @@ export function BackupsSection() {
         )}
       </ul>
 
-      {backups.data && (
-        <p className="text-xs text-muted-foreground">
-          Dossier : <span className="font-mono break-all select-text">{backups.data.dir}</span>
-        </p>
+      {data && (
+        <div className="flex flex-col gap-2">
+          {data.chosenMissing && (
+            <p role="alert" className="flex items-start gap-2 text-sm text-expense">
+              <TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+              <span>
+                Le dossier choisi est introuvable (clé débranchée ?) :{" "}
+                <span className="font-mono text-xs break-all">{data.chosen}</span>. En attendant,
+                les sauvegardes vont dans le dossier par défaut.
+              </span>
+            </p>
+          )}
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
+            <span>
+              Dossier : <span className="font-mono break-all select-text">{data.dir}</span>
+            </span>
+            <Button
+              size="sm"
+              variant="link"
+              className="h-auto p-0 text-xs"
+              disabled={choose.isPending}
+              onClick={() =>
+                choose.mutate(undefined, {
+                  onSuccess: (file) =>
+                    file &&
+                    setNotice(
+                      "Les sauvegardes iront désormais dans ce dossier. Une première copie y est faite.",
+                    ),
+                })
+              }
+            >
+              Changer de dossier…
+            </Button>
+            {data.chosen && (
+              <Button
+                size="sm"
+                variant="link"
+                className="h-auto p-0 text-xs"
+                disabled={reset.isPending}
+                onClick={() =>
+                  reset.mutate(undefined, {
+                    onSuccess: () =>
+                      setNotice("Les sauvegardes vont de nouveau dans le dossier par défaut."),
+                  })
+                }
+              >
+                Revenir au dossier par défaut
+              </Button>
+            )}
+          </div>
+          <p className="text-xs text-muted-foreground">
+            Un dossier OneDrive ou une clé USB garde une copie hors de ce PC. Les sauvegardes déjà
+            faites restent dans l'ancien dossier.
+          </p>
+        </div>
       )}
+
+      <ExportBlock />
 
       {restoring && (
         <Dialog open onOpenChange={(open) => !open && setRestoring(null)}>
@@ -157,6 +220,72 @@ export function BackupsSection() {
           </DialogContent>
         </Dialog>
       )}
+    </section>
+  );
+}
+
+const EXPORTS: { format: ExportFormat; title: string; description: string }[] = [
+  {
+    format: "xhb",
+    title: "HomeBank",
+    description: "Tout le portefeuille, pour le rouvrir dans HomeBank.",
+  },
+  {
+    format: "qif",
+    title: "QIF",
+    description: "Tous les comptes, pour Microsoft Money, Quicken ou GnuCash.",
+  },
+  {
+    format: "csv",
+    title: "CSV pour Excel",
+    description:
+      "Toutes les opérations, une ligne chacune. Pour une partie seulement, exporte depuis la page Analyse.",
+  },
+];
+
+/** Export du portefeuille vers d'autres logiciels. */
+function ExportBlock() {
+  const run = useExport();
+  const [notice, setNotice] = useState<string | null>(null);
+
+  return (
+    <section className="mt-4 flex flex-col gap-4" aria-labelledby="exporter">
+      <div className="flex flex-col gap-1">
+        <h2 id="exporter" className="text-lg font-semibold">
+          Exporter
+        </h2>
+        <p className="max-w-[60ch] text-sm text-muted-foreground">
+          Une copie de tes comptes dans un format que d'autres logiciels savent lire.
+        </p>
+      </div>
+      <Feedback error={run.error} notice={notice} />
+      <ul className="overflow-hidden rounded-xl border border-border bg-card">
+        {EXPORTS.map((e) => (
+          <li
+            key={e.format}
+            className="flex min-h-14 items-center gap-4 border-b border-border/50 px-4 py-2.5 last:border-0"
+          >
+            <div className="flex min-w-0 flex-1 flex-col">
+              <span className="text-[13.5px] font-medium">
+                {e.title} <span className="font-normal text-muted-foreground">(.{e.format})</span>
+              </span>
+              <span className="text-xs text-muted-foreground">{e.description}</span>
+            </div>
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={run.isPending}
+              onClick={() => {
+                setNotice(null);
+                run.mutate(e.format, { onSuccess: (message) => message && setNotice(message) });
+              }}
+            >
+              <Download />
+              Exporter…
+            </Button>
+          </li>
+        ))}
+      </ul>
     </section>
   );
 }

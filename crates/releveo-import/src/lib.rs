@@ -3,9 +3,11 @@
 //! - portefeuille HomeBank (`.xhb`) : module [`homebank`] ;
 //! - relevés bancaires OFX/QFX : module [`ofx`] ;
 //! - relevés et exports QIF (banques, Quicken, Microsoft Money) : module [`qif`] ;
-//! - relevés CSV, avec la correspondance des colonnes : module [`csv`].
+//! - relevés CSV, avec la correspondance des colonnes : module [`csv`] ;
+//! - exports XHB, QIF et CSV : module [`export`].
 
 pub mod csv;
+pub mod export;
 pub mod homebank;
 pub mod ofx;
 pub mod qif;

@@ -121,6 +121,19 @@ pub(crate) fn filter_transactions(
     conn: &Connection,
     f: &TransactionFilter,
 ) -> Result<FilterResult> {
+    run(conn, f, FILTER_LIMIT)
+}
+
+/// Toutes les opérations retenues, sans limite (pour l'export).
+pub(crate) fn filtered_ids(conn: &Connection, f: &TransactionFilter) -> Result<Vec<Id>> {
+    Ok(run(conn, f, usize::MAX)?
+        .rows
+        .into_iter()
+        .map(|r| r.id)
+        .collect())
+}
+
+fn run(conn: &Connection, f: &TransactionFilter, limit: usize) -> Result<FilterResult> {
     let names = category_names(conn)?;
 
     // Catégories retenues : celles choisies et leurs sous-catégories.
@@ -359,7 +372,7 @@ pub(crate) fn filter_transactions(
             m.expense -= amount;
         }
 
-        if out.rows.len() < FILTER_LIMIT {
+        if out.rows.len() < limit {
             out.rows.push(row);
         }
     }

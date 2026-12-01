@@ -1994,6 +1994,8 @@ fn filtrer_les_operations() {
         "sans virements ni opération annulée"
     );
     assert_eq!(all.rows[0].date, "2026-11-04", "les plus récentes d'abord");
+    let ids = f.db.filtered_ids(&TransactionFilter::default()).unwrap();
+    assert_eq!(ids.len(), all.count as usize, "toutes, pour l'export");
 
     // Répartition : la ventilation dans chacune de ses catégories.
     let cat = |name: &str| {

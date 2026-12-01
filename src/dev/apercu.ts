@@ -36,6 +36,7 @@ export function installApercu() {
   let accounts: Account[] = empty ? [] : structuredClone(data.accountsAdmin);
   const sortAccounts = () =>
     accounts.sort((a, b) => Number(a.closed) - Number(b.closed) || a.position - b.position);
+  let backupsDir: string | null = null;
   const backups = [
     {
       fileName: "auto_2026-11-29.db",
@@ -220,8 +221,12 @@ export function installApercu() {
           }
         : detail;
     },
-    "plugin:dialog|open": (a) =>
-      JSON.stringify(a ?? {}).includes("ofx") ? bankFile : "exemple.xhb",
+    "plugin:dialog|open": (a) => {
+      const options = JSON.stringify(a ?? {});
+      if (options.includes('"directory":true')) return "D:\\OneDrive\\Releveo";
+      return options.includes("ofx") ? bankFile : "exemple.xhb";
+    },
+    "plugin:dialog|save": () => "C:\\Users\\(aperçu)\\Documents\\export",
     bank_import_preview: (a) => {
       const sets = data.bankImport[a?.path as keyof typeof data.bankImport];
       const chosen = (a?.accounts as (number | null)[] | undefined)?.some((x) => x != null);
@@ -547,10 +552,19 @@ export function installApercu() {
       return null;
     },
     backups: () => ({
-      dir: "C:\\Users\\(aperçu)\\AppData\\Roaming\\com.releveo.desktop\\sauvegardes",
+      dir: backupsDir ?? "C:\\Users\\(aperçu)\\AppData\\Roaming\\com.releveo.desktop\\sauvegardes",
+      chosen: backupsDir,
+      chosenMissing: false,
       kept: 30,
       items: backups,
     }),
+    set_backups_dir: (a) => {
+      backupsDir = (a?.path as string | null) ?? null;
+      return backupsDir ? "manuelle_(aperçu).db" : null;
+    },
+    export_xhb: () => data.walletStats.transactions,
+    export_qif: () => data.walletStats.transactions,
+    export_csv: (a) => (a?.filter ? 42 : data.walletStats.transactions),
     backup_now: () => {
       const now = new Date();
       const pad = (n: number) => String(n).padStart(2, "0");

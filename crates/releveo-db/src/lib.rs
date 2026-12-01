@@ -13,6 +13,7 @@ mod filter;
 mod read;
 mod rules;
 mod schedules;
+mod snapshot;
 mod write;
 mod year;
 
@@ -42,6 +43,10 @@ pub use rules::{
     RULE_PREVIEW_LINES, RuleAdmin, RuleDraft, RuleEdit, RuleMatch, RulePreview, suggest_pattern,
 };
 pub use schedules::{InsertedSchedules, MAX_CATCH_UP, ScheduleEdit, ScheduleRow, UPCOMING_DAYS};
+pub use snapshot::{
+    SnapAccount, SnapBudget, SnapCategory, SnapCurrency, SnapPayee, SnapRule, SnapSplit,
+    SnapTemplate, SnapTransaction, WalletSnapshot,
+};
 pub use write::{
     BulkEdit, BulkOutcome, EditTransaction, NewAccount, NewCategory, NewCurrency, NewPayee,
     NewRule, NewSplit, NewTemplate, NewTransaction, Writer,
@@ -250,6 +255,11 @@ impl Database {
         filter::filter_transactions(&self.conn, filter)
     }
 
+    /// Toutes les opérations retenues par le filtre, sans limite.
+    pub fn filtered_ids(&self, filter: &TransactionFilter) -> Result<Vec<Id>> {
+        filter::filtered_ids(&self.conn, filter)
+    }
+
     /// Cherche dans toutes les opérations.
     pub fn search(&self, query: &str) -> Result<SearchResult> {
         read::search(&self.conn, query)
@@ -268,6 +278,11 @@ impl Database {
         today: NaiveDate,
     ) -> Result<BudgetView> {
         budget::budget_view(&self.conn, year, month, today)
+    }
+
+    /// Photo complète du portefeuille, pour l'exporter.
+    pub fn snapshot(&self) -> Result<WalletSnapshot> {
+        snapshot::snapshot(&self.conn)
     }
 
     /// Les échéances, la plus proche d'abord.
