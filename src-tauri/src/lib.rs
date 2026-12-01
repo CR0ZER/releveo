@@ -7,6 +7,7 @@
 
 mod commands;
 
+use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
 use releveo_db::Database;
@@ -17,12 +18,49 @@ use tauri_specta::{Builder, collect_commands};
 /// (`%APPDATA%\com.releveo.desktop\` sous Windows).
 const DB_FILE_NAME: &str = "releveo.db";
 
-/// Nombre de sauvegardes automatiques quotidiennes conservées.
-pub const AUTO_BACKUPS_KEPT: u32 = 30;
+/// Nombre de sauvegardes automatiques conservées : une par jour d'utilisation.
+pub const AUTO_BACKUPS_KEPT: u32 = 10;
 
-/// Dossier des sauvegardes, à côté de la base.
-pub fn backups_dir(app: &tauri::AppHandle) -> tauri::Result<std::path::PathBuf> {
+/// Fichier qui retient le dossier des sauvegardes choisi. Il est à côté de la
+/// base et non dedans : restaurer une sauvegarde ne doit pas le changer.
+const BACKUPS_DIR_SETTING: &str = "dossier-sauvegardes.txt";
+
+/// Dossier des sauvegardes par défaut, à côté de la base.
+pub fn default_backups_dir(app: &tauri::AppHandle) -> tauri::Result<PathBuf> {
     Ok(app.path().app_data_dir()?.join("sauvegardes"))
+}
+
+/// Dossier choisi par l'utilisateur (OneDrive, clé USB…), s'il y en a un.
+pub fn chosen_backups_dir(app: &tauri::AppHandle) -> tauri::Result<Option<PathBuf>> {
+    let setting = app.path().app_data_dir()?.join(BACKUPS_DIR_SETTING);
+    Ok(std::fs::read_to_string(setting)
+        .ok()
+        .map(|s| s.trim().to_owned())
+        .filter(|s| !s.is_empty())
+        .map(PathBuf::from))
+}
+
+/// Retient le dossier des sauvegardes, ou revient au dossier par défaut.
+pub fn set_chosen_backups_dir(app: &tauri::AppHandle, dir: Option<&Path>) -> std::io::Result<()> {
+    let data_dir = app.path().app_data_dir().map_err(std::io::Error::other)?;
+    let setting = data_dir.join(BACKUPS_DIR_SETTING);
+    match dir {
+        Some(dir) => {
+            std::fs::create_dir_all(&data_dir)?;
+            std::fs::write(setting, dir.display().to_string())
+        }
+        None if setting.exists() => std::fs::remove_file(setting),
+        None => Ok(()),
+    }
+}
+
+/// Dossier où ranger les sauvegardes : celui choisi s'il est accessible (une
+/// clé USB peut être débranchée), sinon le dossier par défaut.
+pub fn backups_dir(app: &tauri::AppHandle) -> tauri::Result<PathBuf> {
+    match chosen_backups_dir(app)? {
+        Some(dir) if dir.is_dir() => Ok(dir),
+        _ => default_backups_dir(app),
+    }
 }
 
 /// État partagé entre les commandes.
@@ -93,6 +131,10 @@ pub fn specta_builder() -> Builder<tauri::Wry> {
         commands::backup_now,
         commands::restore_backup,
         commands::open_backups_folder,
+        commands::set_backups_dir,
+        commands::export_xhb,
+        commands::export_qif,
+        commands::export_csv,
         commands::bank_import_preview,
         commands::import_bank_file,
     ])
@@ -126,8 +168,9 @@ pub fn run() {
 
             let data_dir = app.path().app_data_dir()?;
             let db = Database::open(data_dir.join(DB_FILE_NAME))?;
-            // Sauvegarde du jour, à l'ouverture. Un échec ne doit pas
-            // empêcher d'utiliser l'app.
+            // Sauvegarde du jour à l'ouverture, si elle manque (l'app a pu
+            // s'arrêter sans sauvegarder). Un échec ne doit pas empêcher
+            // d'utiliser l'app.
             let today = chrono::Local::now().date_naive();
             let kept = AUTO_BACKUPS_KEPT as usize;
             if let Err(e) = db.daily_backup(&backups_dir(app.handle())?, today, kept) {
@@ -136,6 +179,28 @@ pub fn run() {
             app.manage(AppState { db: Mutex::new(db) });
             Ok(())
         })
-        .run(tauri::generate_context!())
-        .expect("erreur au lancement de Releveo");
+        .build(tauri::generate_context!())
+        .expect("erreur au lancement de Releveo")
+        .run(|app, event| {
+            if let tauri::RunEvent::Exit = event {
+                closing_backup(app);
+            }
+        });
+}
+
+/// À la fermeture : la copie du jour est remplacée par l'état actuel, pour
+/// qu'elle contienne tout le travail de la journée.
+fn closing_backup(app: &tauri::AppHandle) {
+    let Some(state) = app.try_state::<AppState>() else {
+        return;
+    };
+    let Ok(db) = state.db.lock() else { return };
+    let today = chrono::Local::now().date_naive();
+    let result = backups_dir(app).map_err(|e| e.to_string()).and_then(|dir| {
+        db.closing_backup(&dir, today, AUTO_BACKUPS_KEPT as usize)
+            .map_err(|e| e.to_string())
+    });
+    if let Err(e) = result {
+        eprintln!("sauvegarde de fermeture impossible : {e}");
+    }
 }

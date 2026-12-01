@@ -672,13 +672,18 @@ pub fn filter_transactions(
     state: State<'_, AppState>,
     filter: TransactionFilterInput,
 ) -> CommandResult<releveo_db::FilterResult> {
+    let f = to_filter(filter)?;
+    Ok(db(&state)?.filter_transactions(&f)?)
+}
+
+fn to_filter(filter: TransactionFilterInput) -> CommandResult<releveo_db::TransactionFilter> {
     let bad = |what: &str| CommandError::new(format!("{what} invalide"));
     let date = |d: Option<String>| -> CommandResult<Option<chrono::NaiveDate>> {
         clean(d)
             .map(|d| d.parse().map_err(|_| bad("date")))
             .transpose()
     };
-    let f = releveo_db::TransactionFilter {
+    Ok(releveo_db::TransactionFilter {
         from: date(filter.from)?,
         to: date(filter.to)?,
         accounts: filter.account_ids.into_iter().map(Id::from).collect(),
@@ -705,8 +710,7 @@ pub fn filter_transactions(
             .transpose()?,
         text: filter.text,
         include_transfers: filter.include_transfers,
-    };
-    Ok(db(&state)?.filter_transactions(&f)?)
+    })
 }
 
 // --- Budget ------------------------------------------------------------------------
@@ -986,6 +990,10 @@ fn backups_dir(app: &tauri::AppHandle) -> CommandResult<std::path::PathBuf> {
     crate::backups_dir(app).map_err(|e| CommandError::new(e.to_string()))
 }
 
+fn io_error(e: impl std::fmt::Display) -> CommandError {
+    CommandError::new(e.to_string())
+}
+
 fn stamped(dir: &std::path::Path, kind: &str) -> std::path::PathBuf {
     let stamp = chrono::Local::now().format("%Y-%m-%d_%Hh%Mm%Ss");
     dir.join(format!("{kind}_{stamp}.db"))
@@ -1001,7 +1009,13 @@ fn file_name(path: &std::path::Path) -> String {
 #[derive(Debug, Serialize, Type)]
 #[serde(rename_all = "camelCase")]
 pub struct BackupsOverview {
+    /// Dossier où vont les sauvegardes.
     pub dir: String,
+    /// Dossier choisi par l'utilisateur, s'il y en a un.
+    pub chosen: Option<String>,
+    /// Le dossier choisi est introuvable (clé USB débranchée…) : les
+    /// sauvegardes vont dans le dossier par défaut en attendant.
+    pub chosen_missing: bool,
     /// Nombre de sauvegardes automatiques conservées.
     pub kept: u32,
     pub items: Vec<releveo_db::BackupInfo>,
@@ -1011,9 +1025,12 @@ pub struct BackupsOverview {
 #[specta::specta]
 pub fn backups(app: tauri::AppHandle) -> CommandResult<BackupsOverview> {
     let dir = backups_dir(&app)?;
+    let chosen = crate::chosen_backups_dir(&app).map_err(io_error)?;
     Ok(BackupsOverview {
         items: releveo_db::list_backups(&dir)?,
         dir: dir.display().to_string(),
+        chosen_missing: chosen.as_ref().is_some_and(|c| !c.is_dir()),
+        chosen: chosen.map(|c| c.display().to_string()),
         kept: crate::AUTO_BACKUPS_KEPT,
     })
 }
@@ -1045,16 +1062,95 @@ pub fn restore_backup(
     Ok(self::file_name(&safety))
 }
 
+/// Range les sauvegardes dans ce dossier (OneDrive, clé USB…), ou de nouveau
+/// à côté de la base (`None`). Fait aussitôt une première sauvegarde dans le
+/// dossier choisi et renvoie son nom.
+#[tauri::command]
+#[specta::specta]
+pub fn set_backups_dir(
+    state: State<'_, AppState>,
+    app: tauri::AppHandle,
+    path: Option<String>,
+) -> CommandResult<Option<String>> {
+    let Some(path) = clean(path) else {
+        crate::set_chosen_backups_dir(&app, None).map_err(io_error)?;
+        return Ok(None);
+    };
+    let dir = std::path::PathBuf::from(path);
+    if !dir.is_dir() {
+        return Err(CommandError::new("ce dossier est introuvable"));
+    }
+    let backup = stamped(&dir, "manuelle");
+    db(&state)?
+        .backup_to(&backup)
+        .map_err(|_| CommandError::new("impossible d'écrire dans ce dossier"))?;
+    crate::set_chosen_backups_dir(&app, Some(&dir)).map_err(io_error)?;
+    Ok(Some(file_name(&backup)))
+}
+
 /// Ouvre le dossier des sauvegardes dans l'Explorateur.
 #[tauri::command]
 #[specta::specta]
 pub fn open_backups_folder(app: tauri::AppHandle) -> CommandResult<()> {
     use tauri_plugin_opener::OpenerExt;
     let dir = backups_dir(&app)?;
-    std::fs::create_dir_all(&dir).map_err(|e| CommandError::new(e.to_string()))?;
+    std::fs::create_dir_all(&dir).map_err(io_error)?;
     app.opener()
         .open_path(dir.display().to_string(), None::<&str>)
-        .map_err(|e| CommandError::new(e.to_string()))
+        .map_err(io_error)
+}
+
+// --- Export -------------------------------------------------------------------------
+
+fn write_export(path: &str, content: &str) -> CommandResult<()> {
+    std::fs::write(path, content)
+        .map_err(|e| CommandError::new(format!("impossible d'écrire le fichier : {e}")))
+}
+
+/// Exporte tout le portefeuille au format HomeBank (`.xhb`), pour revenir à
+/// HomeBank ou garder une copie lisible ailleurs. Renvoie le nombre d'opérations.
+#[tauri::command]
+#[specta::specta]
+pub fn export_xhb(state: State<'_, AppState>, path: String) -> CommandResult<u32> {
+    use releveo_import::export::{budget_year, to_xhb};
+    let snapshot = db(&state)?.snapshot()?;
+    write_export(&path, &to_xhb(&snapshot, budget_year(&snapshot, today())))?;
+    Ok(snapshot.transactions.len() as u32)
+}
+
+/// Exporte tous les comptes au format QIF (Microsoft Money, Quicken, GnuCash…).
+#[tauri::command]
+#[specta::specta]
+pub fn export_qif(state: State<'_, AppState>, path: String) -> CommandResult<u32> {
+    let snapshot = db(&state)?.snapshot()?;
+    write_export(&path, &releveo_import::export::to_qif(&snapshot))?;
+    Ok(snapshot.transactions.len() as u32)
+}
+
+/// Exporte en CSV pour Excel : toutes les opérations, ou celles du filtre.
+/// Renvoie le nombre d'opérations exportées.
+#[tauri::command]
+#[specta::specta]
+pub fn export_csv(
+    state: State<'_, AppState>,
+    path: String,
+    filter: Option<TransactionFilterInput>,
+) -> CommandResult<u32> {
+    let db = db(&state)?;
+    let snapshot = db.snapshot()?;
+    let only = match filter {
+        Some(f) => Some(db.filtered_ids(&to_filter(f)?)?.into_iter().collect()),
+        None => None,
+    };
+    drop(db);
+    let count = only
+        .as_ref()
+        .map_or(snapshot.transactions.len(), std::collections::HashSet::len);
+    write_export(
+        &path,
+        &releveo_import::export::to_csv(&snapshot, only.as_ref()),
+    )?;
+    Ok(count as u32)
 }
 
 // --- Import de relevés bancaires ---------------------------------------------------

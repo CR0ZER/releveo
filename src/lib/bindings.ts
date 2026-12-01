@@ -144,7 +144,7 @@ export const commands = {
 	reorderAccounts: (accountIds: number[], options?: InvokeOptions) => __TAURI_INVOKE<null>("reorder_accounts", { accountIds }, options),
 	/**  Supprime un compte sans opération. */
 	deleteAccount: (accountId: number, options?: InvokeOptions) => __TAURI_INVOKE<null>("delete_account", { accountId }, options),
-	backups: (options?: InvokeOptions) => __TAURI_INVOKE<BackupsOverview>("backups", undefined, options),
+	backups: (options?: InvokeOptions) => __TAURI_INVOKE<BackupsOverview_Serialize>("backups", undefined, options),
 	/**  Sauvegarde le portefeuille maintenant. Renvoie le nom du fichier. */
 	backupNow: (options?: InvokeOptions) => __TAURI_INVOKE<string>("backup_now", undefined, options),
 	/**
@@ -154,6 +154,24 @@ export const commands = {
 	restoreBackup: (fileName: string, options?: InvokeOptions) => __TAURI_INVOKE<string>("restore_backup", { fileName }, options),
 	/**  Ouvre le dossier des sauvegardes dans l'Explorateur. */
 	openBackupsFolder: (options?: InvokeOptions) => __TAURI_INVOKE<null>("open_backups_folder", undefined, options),
+	/**
+	 *  Range les sauvegardes dans ce dossier (OneDrive, clé USB…), ou de nouveau
+	 *  à côté de la base (`None`). Fait aussitôt une première sauvegarde dans le
+	 *  dossier choisi et renvoie son nom.
+	 */
+	setBackupsDir: (path: string | null, options?: InvokeOptions) => __TAURI_INVOKE<string | null>("set_backups_dir", { path }, options),
+	/**
+	 *  Exporte tout le portefeuille au format HomeBank (`.xhb`), pour revenir à
+	 *  HomeBank ou garder une copie lisible ailleurs. Renvoie le nombre d'opérations.
+	 */
+	exportXhb: (path: string, options?: InvokeOptions) => __TAURI_INVOKE<number>("export_xhb", { path }, options),
+	/**  Exporte tous les comptes au format QIF (Microsoft Money, Quicken, GnuCash…). */
+	exportQif: (path: string, options?: InvokeOptions) => __TAURI_INVOKE<number>("export_qif", { path }, options),
+	/**
+	 *  Exporte en CSV pour Excel : toutes les opérations, ou celles du filtre.
+	 *  Renvoie le nombre d'opérations exportées.
+	 */
+	exportCsv: (path: string, filter: TransactionFilterInput_Deserialize | null, options?: InvokeOptions) => __TAURI_INVOKE<number>("export_csv", { path, filter }, options),
 	/**
 	 *  Prépare l'import d'un relevé. `accounts[i]` force le compte du relevé `i`
 	 *  (sinon, compte reconnu ou proposé). `csv` : correspondance des colonnes
@@ -343,8 +361,35 @@ export type BackupInfo = {
 };
 
 /**  Les sauvegardes et le dossier où elles sont rangées. */
-export type BackupsOverview = {
+export type BackupsOverview = BackupsOverview_Serialize | BackupsOverview_Deserialize;
+
+/**  Les sauvegardes et le dossier où elles sont rangées. */
+export type BackupsOverview_Deserialize = {
+	/**  Dossier où vont les sauvegardes. */
 	dir: string,
+	/**  Dossier choisi par l'utilisateur, s'il y en a un. */
+	chosen?: string | null,
+	/**
+	 *  Le dossier choisi est introuvable (clé USB débranchée…) : les
+	 *  sauvegardes vont dans le dossier par défaut en attendant.
+	 */
+	chosenMissing: boolean,
+	/**  Nombre de sauvegardes automatiques conservées. */
+	kept: number,
+	items: BackupInfo[],
+};
+
+/**  Les sauvegardes et le dossier où elles sont rangées. */
+export type BackupsOverview_Serialize = {
+	/**  Dossier où vont les sauvegardes. */
+	dir: string,
+	/**  Dossier choisi par l'utilisateur, s'il y en a un. */
+	chosen: string | null,
+	/**
+	 *  Le dossier choisi est introuvable (clé USB débranchée…) : les
+	 *  sauvegardes vont dans le dossier par défaut en attendant.
+	 */
+	chosenMissing: boolean,
 	/**  Nombre de sauvegardes automatiques conservées. */
 	kept: number,
 	items: BackupInfo[],
