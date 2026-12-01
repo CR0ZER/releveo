@@ -123,7 +123,7 @@ Construite autour de ta façon de travailler : un relevé par mois, pointé lign
 - [x] **Saisie** : ajouter, modifier, supprimer une opération, tiers retrouvé avec sa catégorie et son paiement par défaut
 - [x] **Référentiels** : catégories (2 niveaux), tiers et tags ; créer, renommer, masquer, fusionner, supprimer ce qui ne sert pas
 - [x] **Comptes** : créer, modifier, ranger, clôturer, supprimer un compte vide ; partir de zéro sans HomeBank
-- [x] **Sauvegardes** : copie automatique quotidienne (30 gardées), copie manuelle, restauration après sauvegarde de l'état actuel
+- [x] **Sauvegardes** : copie automatique quotidienne (10 gardées depuis la PR #20, remplacée à chaque fermeture), copie manuelle, restauration après sauvegarde de l'état actuel
 
 Reporté à l'étape 4 (bloc `feat/saisie-avancee`) : saisie des **ventilations** et des **virements**, **édition multiple**, **recherche** dans les opérations.
 
@@ -178,7 +178,9 @@ Avancement :
 
 - PR #19, budget : par catégorie principale de dépense, par mois ou par an (réparti sur 12 mois), vues Mois et Année (trait « où tu devrais en être »), hors budget, montant proposé d'après la moyenne des 12 derniers mois. Tu n'en avais pas dans HomeBank et ne comptes pas forcément t'en servir.
 
-Suite de l'étape 5 : `feat/export`, puis `feat/installeur`.
+- PR #20, export : HomeBank (.xhb, tout le portefeuille, vérifié par un aller-retour au centime, y compris sur une copie de tes vraies données), QIF par compte, CSV pour Excel (tout depuis les Réglages, ou le filtre en cours depuis Analyse ; point-virgule et virgule décimale, sans choix de format pour rester simple). Dossier des sauvegardes au choix (OneDrive, clé USB), avec repli sur le dossier par défaut si la clé est débranchée. À ta demande, la copie automatique du jour est remplacée à chaque fermeture (elle contient tout le travail de la journée) et 10 jours sont gardés au lieu de 30.
+
+Suite de l'étape 5 : `feat/installeur`.
 
 🎉 **Fin du MVP : tu peux arrêter HomeBank.** Publication de la **v0.1.0**.
 
