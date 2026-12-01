@@ -1,8 +1,8 @@
 # Releveo
 
-Application de bureau Windows pour gérer ses comptes personnels : une alternative moderne à HomeBank, avec une IA 100 % locale.
+Application de bureau Windows pour gérer ses comptes personnels : une alternative moderne à HomeBank. Les données restent sur le PC.
 
-> 🚧 En construction. Voir le [plan de travail](docs/PLAN.md).
+> **[Télécharger la dernière version](https://github.com/CR0ZER/releveo/releases/latest)** (Windows 11, 64 bits). Suite prévue : voir le [plan de travail](docs/PLAN.md).
 
 ## Documentation
 
