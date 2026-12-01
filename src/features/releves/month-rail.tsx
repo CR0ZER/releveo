@@ -65,10 +65,7 @@ export function MonthRail({
   }, [selected]);
 
   return (
-    <nav
-      aria-label="Relevés par mois"
-      className="flex [scrollbar-width:thin] items-stretch gap-1 overflow-x-auto pb-1"
-    >
+    <nav aria-label="Relevés par mois" className="flex items-stretch gap-1 overflow-x-auto pb-1">
       {months.map((m, i) => {
         const net = m.income - m.expense;
         const silent = m.state === "awaiting" || m.state === "empty";
