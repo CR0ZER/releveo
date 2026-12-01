@@ -369,6 +369,33 @@ export type BankImportPreview_Serialize = {
 	csv: CsvSetup_Serialize | null,
 };
 
+/**  Les montants retenus d'une catégorie ou d'un tiers. */
+export type Bucket = Bucket_Serialize | Bucket_Deserialize;
+
+/**  Les montants retenus d'une catégorie ou d'un tiers. */
+export type Bucket_Deserialize = {
+	/**  Catégorie ou tiers ; `None` : sans catégorie, ou sans tiers. */
+	id?: number | null,
+	/**  Catégorie principale d'une sous-catégorie. */
+	parentId?: number | null,
+	name?: string | null,
+	income: number,
+	expense: number,
+	count: number,
+};
+
+/**  Les montants retenus d'une catégorie ou d'un tiers. */
+export type Bucket_Serialize = {
+	/**  Catégorie ou tiers ; `None` : sans catégorie, ou sans tiers. */
+	id: number | null,
+	/**  Catégorie principale d'une sous-catégorie. */
+	parentId: number | null,
+	name: string | null,
+	income: number,
+	expense: number,
+	count: number,
+};
+
 /**  Modification de plusieurs opérations : seuls les champs marqués changent. */
 export type BulkEditInput = BulkEditInput_Serialize | BulkEditInput_Deserialize;
 
@@ -646,6 +673,15 @@ export type FilterResult_Deserialize = {
 	income: number,
 	/**  Somme des montants négatifs retenus, en positif. */
 	expense: number,
+	/**
+	 *  Par catégorie principale (sous-catégories comprises), puis ses
+	 *  sous-catégories ; les virements n'y sont pas.
+	 */
+	categories: Bucket_Deserialize[],
+	/**  Par tiers. */
+	payees: Bucket_Deserialize[],
+	/**  Par mois, du plus ancien au plus récent. */
+	months: MonthBucket[],
 };
 
 /**  Les opérations retenues et leurs totaux. */
@@ -657,6 +693,15 @@ export type FilterResult_Serialize = {
 	income: number,
 	/**  Somme des montants négatifs retenus, en positif. */
 	expense: number,
+	/**
+	 *  Par catégorie principale (sous-catégories comprises), puis ses
+	 *  sous-catégories ; les virements n'y sont pas.
+	 */
+	categories: Bucket_Serialize[],
+	/**  Par tiers. */
+	payees: Bucket_Serialize[],
+	/**  Par mois, du plus ancien au plus récent. */
+	months: MonthBucket[],
 };
 
 /**  D'où vient le tiers ou la catégorie proposés. */
@@ -762,6 +807,14 @@ export type LineAction =
 "matched" | 
 /**  Déjà importée : ignorée. */
 "duplicate";
+
+/**  Les montants retenus d'un mois. */
+export type MonthBucket = {
+	/**  `AAAA-MM` */
+	month: string,
+	income: number,
+	expense: number,
+};
 
 /**  Le détail d'un mois. */
 export type MonthDetail = MonthDetail_Serialize | MonthDetail_Deserialize;

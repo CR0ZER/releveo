@@ -1,7 +1,7 @@
 //! Filtre avancé des opérations : période, comptes, catégories, tiers, sens,
 //! statut, montant et texte. Sert à la page Analyse (et plus tard à l'export).
 
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 
 use chrono::NaiveDate;
 use releveo_core::Money;
@@ -62,6 +62,53 @@ pub struct FilterResult {
     /// Somme des montants négatifs retenus, en positif.
     #[specta(type = specta_typescript::Number)]
     pub expense: i64,
+    /// Par catégorie principale (sous-catégories comprises), puis ses
+    /// sous-catégories ; les virements n'y sont pas.
+    pub categories: Vec<Bucket>,
+    /// Par tiers.
+    pub payees: Vec<Bucket>,
+    /// Par mois, du plus ancien au plus récent.
+    pub months: Vec<MonthBucket>,
+}
+
+/// Les montants retenus d'une catégorie ou d'un tiers.
+#[derive(Debug, Clone, Default, Serialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct Bucket {
+    /// Catégorie ou tiers ; `None` : sans catégorie, ou sans tiers.
+    #[specta(type = Option<specta_typescript::Number>)]
+    pub id: Option<Id>,
+    /// Catégorie principale d'une sous-catégorie.
+    #[specta(type = Option<specta_typescript::Number>)]
+    pub parent_id: Option<Id>,
+    pub name: Option<String>,
+    #[specta(type = specta_typescript::Number)]
+    pub income: i64,
+    #[specta(type = specta_typescript::Number)]
+    pub expense: i64,
+    pub count: u32,
+}
+
+/// Les montants retenus d'un mois.
+#[derive(Debug, Clone, Default, Serialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct MonthBucket {
+    /// `AAAA-MM`
+    pub month: String,
+    #[specta(type = specta_typescript::Number)]
+    pub income: i64,
+    #[specta(type = specta_typescript::Number)]
+    pub expense: i64,
+}
+
+impl Bucket {
+    fn add(&mut self, amount: i64) {
+        if amount >= 0 {
+            self.income += amount;
+        } else {
+            self.expense -= amount;
+        }
+    }
 }
 
 struct Line {
@@ -153,11 +200,34 @@ pub(crate) fn filter_transactions(
         },
     )?;
 
+    // Catégories : parent et nom court, pour la répartition.
+    let mut category_info: HashMap<Id, (Option<Id>, String)> = HashMap::new();
+    {
+        let mut stmt = conn.prepare("SELECT id, parent_id, name FROM categories")?;
+        let rows = stmt.query_map([], |r| {
+            Ok((
+                r.get::<_, Id>(0)?,
+                r.get::<_, Option<Id>>(1)?,
+                r.get::<_, String>(2)?,
+            ))
+        })?;
+        for row in rows {
+            let (id, parent, name) = row?;
+            category_info.insert(id, (parent, name));
+        }
+    }
+    let mut by_cat: HashMap<Option<Id>, Bucket> = HashMap::new();
+    let mut by_payee: HashMap<Option<Id>, Bucket> = HashMap::new();
+    let mut by_month: BTreeMap<String, MonthBucket> = BTreeMap::new();
+
     let mut out = FilterResult {
         rows: Vec::new(),
         count: 0,
         income: 0,
         expense: 0,
+        categories: Vec::new(),
+        payees: Vec::new(),
+        months: Vec::new(),
     };
     for item in found {
         let (row, category_id, raw, payee_id) = item?;
@@ -240,9 +310,84 @@ pub(crate) fn filter_transactions(
         } else {
             out.expense -= amount;
         }
+
+        // Répartition : chaque ligne retenue dans sa catégorie (et sa
+        // catégorie principale).
+        if !row.is_transfer {
+            let pieces: Vec<(Option<Id>, i64)> = match lines {
+                Some(ls) => ls
+                    .iter()
+                    .filter(|l| !by_category || category_ok(l.category_id))
+                    .map(|l| (l.category_id, l.amount))
+                    .collect(),
+                None => vec![(category_id, row.amount)],
+            };
+            let mut touched: HashSet<Option<Id>> = HashSet::new();
+            for (cat, piece) in pieces {
+                let parent = cat.and_then(|c| category_info.get(&c)).and_then(|i| i.0);
+                for key in std::iter::once(cat).chain(parent.map(Some)) {
+                    let info = key.and_then(|k| category_info.get(&k));
+                    let b = by_cat.entry(key).or_insert_with(|| Bucket {
+                        id: key,
+                        parent_id: info.and_then(|i| i.0),
+                        name: info.map(|i| i.1.clone()),
+                        ..Bucket::default()
+                    });
+                    b.add(piece);
+                    if touched.insert(key) {
+                        b.count += 1;
+                    }
+                }
+            }
+        }
+        let p = by_payee.entry(payee_id).or_insert_with(|| Bucket {
+            id: payee_id,
+            name: row.payee.clone(),
+            ..Bucket::default()
+        });
+        p.add(amount);
+        p.count += 1;
+        let m = by_month
+            .entry(row.date.get(..7).unwrap_or_default().to_owned())
+            .or_insert_with_key(|k| MonthBucket {
+                month: k.clone(),
+                ..MonthBucket::default()
+            });
+        if amount >= 0 {
+            m.income += amount;
+        } else {
+            m.expense -= amount;
+        }
+
         if out.rows.len() < FILTER_LIMIT {
             out.rows.push(row);
         }
     }
+
+    // Catégories principales par montant, chacune suivie de ses sous-catégories.
+    let size = |b: &Bucket| b.income + b.expense;
+    let mut tops: Vec<Bucket> = by_cat
+        .values()
+        .filter(|b| b.parent_id.is_none())
+        .cloned()
+        .collect();
+    tops.sort_by(|a, b| size(b).cmp(&size(a)).then(a.name.cmp(&b.name)));
+    for top in tops {
+        let id = top.id;
+        out.categories.push(top);
+        if let Some(id) = id {
+            let mut children: Vec<Bucket> = by_cat
+                .values()
+                .filter(|b| b.parent_id == Some(id))
+                .cloned()
+                .collect();
+            children.sort_by(|a, b| size(b).cmp(&size(a)).then(a.name.cmp(&b.name)));
+            out.categories.extend(children);
+        }
+    }
+    out.payees = by_payee.into_values().collect();
+    out.payees
+        .sort_by(|a, b| size(b).cmp(&size(a)).then(a.name.cmp(&b.name)));
+    out.months = by_month.into_values().collect();
     Ok(out)
 }

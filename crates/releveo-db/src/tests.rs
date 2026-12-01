@@ -1995,6 +1995,46 @@ fn filtrer_les_operations() {
     );
     assert_eq!(all.rows[0].date, "2026-11-04", "les plus récentes d'abord");
 
+    // Répartition : la ventilation dans chacune de ses catégories.
+    let cat = |name: &str| {
+        all.categories
+            .iter()
+            .find(|b| b.name.as_deref() == Some(name))
+            .unwrap()
+            .clone()
+    };
+    let names: Vec<Option<&str>> = all.categories.iter().map(|b| b.name.as_deref()).collect();
+    assert_eq!(
+        names,
+        [
+            Some("Salaire"),
+            Some("Logement"),
+            Some("Alimentation"),
+            Some("Courses")
+        ],
+        "par montant, chaque catégorie suivie de ses sous-catégories"
+    );
+    assert_eq!(
+        (cat("Logement").expense, cat("Logement").count),
+        (82_000, 2)
+    );
+    assert_eq!(cat("Alimentation").expense, 15_000);
+    assert_eq!(cat("Courses").parent_id, Some(f.alimentation));
+    assert_eq!(all.payees.len(), 2, "Supermarché et sans tiers");
+    assert_eq!(
+        all.payees[0].name, None,
+        "sans tiers : le salaire, le plus gros"
+    );
+    let months: Vec<(&str, i64, i64)> = all
+        .months
+        .iter()
+        .map(|m| (m.month.as_str(), m.income, m.expense))
+        .collect();
+    assert_eq!(
+        months,
+        [("2026-10", 0, 9_000), ("2026-11", 245_000, 88_000)]
+    );
+
     // Une catégorie : ses opérations et ses lignes de ventilation.
     let logement = category_named(&f, "Logement").id;
     let r = run(TransactionFilter {

@@ -1,12 +1,14 @@
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import { LoaderCircle } from "lucide-react";
+import { ChevronDown, LoaderCircle } from "lucide-react";
 import { useState } from "react";
 import { Amount } from "@/components/money/amount";
+import { Breakdown } from "@/features/analyse/breakdown";
 import { FilterBar } from "@/features/analyse/filter-bar";
 import {
   type FilterState,
   rememberedFilter,
+  periodRange,
   rememberFilter,
   toInput,
 } from "@/features/analyse/filters";
@@ -37,7 +39,13 @@ export function AnalysePage() {
     placeholderData: (previous) => previous,
   });
   const r = result.data;
+  // La liste des opérations est repliée par défaut : la page reste courte.
+  const [showRows, setShowRows] = useState(false);
   const net = r ? r.income - r.expense : 0;
+  const lastDay = (month: string) => {
+    const [y, m] = month.split("-").map(Number);
+    return `${month}-${String(new Date(y, m, 0).getDate()).padStart(2, "0")}`;
+  };
 
   return (
     <div className="mx-auto flex w-full max-w-[1240px] flex-col gap-6 px-8 pt-10 pb-12">
@@ -85,64 +93,112 @@ export function AnalysePage() {
         )
       )}
 
+      {r && r.count > 0 && (
+        <Breakdown
+          key={filter.kind}
+          result={r}
+          range={periodRange(filter)}
+          defaultSide={filter.kind === "income" ? "income" : "expense"}
+          onCategory={(id) =>
+            setFilter(
+              id === null
+                ? { ...filter, categoryIds: [], uncategorized: true }
+                : { ...filter, categoryIds: [id], uncategorized: false },
+            )
+          }
+          onPayee={(id) => id !== null && setFilter({ ...filter, payeeIds: [id] })}
+          onMonth={(month) =>
+            setFilter({ ...filter, period: "custom", from: `${month}-01`, to: lastDay(month) })
+          }
+        />
+      )}
+
       {r && r.rows.length > 0 && (
         <div className="overflow-hidden rounded-xl border border-border bg-card">
-          <div className="grid grid-cols-[7rem_minmax(0,1fr)_minmax(0,14rem)_minmax(0,10rem)_7rem] gap-3 border-b border-border px-4 py-2 text-xs text-muted-foreground">
-            <span>Date</span>
-            <span>Opération</span>
-            <span>Catégorie</span>
-            <span>Compte</span>
-            <span className="text-right">Montant</span>
-          </div>
-          <ul>
-            {r.rows.map((t) => (
-              <li key={t.id}>
-                <button
-                  type="button"
-                  onClick={() => {
-                    requestOpen({
-                      month: t.date.slice(0, 7),
-                      accountId: t.accountId,
-                      transactionId: t.id,
-                    });
-                    void navigate({ to: "/" });
-                  }}
-                  className="grid w-full grid-cols-[7rem_minmax(0,1fr)_minmax(0,14rem)_minmax(0,10rem)_7rem] items-center gap-3 border-b border-border/50 px-4 py-2 text-left text-[13px] hover:bg-foreground/[0.03] focus-visible:bg-foreground/[0.03] focus-visible:outline-none"
-                >
-                  <span className="text-muted-foreground tabular">
-                    {DAY.format(parseIsoDate(t.date))}
-                  </span>
-                  <span className="min-w-0">
-                    <span className="block truncate font-medium">
-                      {t.payee ?? t.memo ?? "Sans tiers"}
-                    </span>
-                    {t.payee && t.memo && (
-                      <span className="block truncate text-xs text-muted-foreground">{t.memo}</span>
-                    )}
-                  </span>
-                  <span
-                    className={cn(
-                      "truncate text-xs",
-                      t.category ? "text-muted-foreground" : "text-muted-foreground/60",
-                    )}
-                  >
-                    {t.isTransfer
-                      ? "Virement"
-                      : t.splitCount > 0
-                        ? `Ventilée en ${t.splitCount}`
-                        : (t.category?.replace(":", " / ") ?? "Sans catégorie")}
-                  </span>
-                  <span className="truncate text-xs text-muted-foreground">{t.accountName}</span>
-                  <Amount cents={t.amount} signed tone className="text-right font-medium" />
-                </button>
-              </li>
-            ))}
-          </ul>
-          {r.count > r.rows.length && (
-            <p className="px-4 py-3 text-xs text-muted-foreground">
-              Les {r.rows.length} plus récentes sont affichées ; les totaux portent sur les{" "}
-              {r.count}.
-            </p>
+          <button
+            type="button"
+            onClick={() => setShowRows((v) => !v)}
+            aria-expanded={showRows}
+            className={cn(
+              "flex w-full items-center justify-between gap-3 px-4 py-3 text-left hover:bg-foreground/[0.02] focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
+              showRows && "border-b border-border",
+            )}
+          >
+            <span className="text-[15px] font-semibold">
+              Opérations <span className="font-normal text-muted-foreground">({r.count})</span>
+            </span>
+            <span className="flex items-center gap-1.5 text-sm text-muted-foreground">
+              {showRows ? "Masquer" : "Afficher"}
+              <ChevronDown
+                className={cn("size-4 transition-transform", showRows && "rotate-180")}
+                aria-hidden="true"
+              />
+            </span>
+          </button>
+          {showRows && (
+            <>
+              <div className="grid grid-cols-[7rem_minmax(0,1fr)_minmax(0,14rem)_minmax(0,10rem)_7rem] gap-3 border-b border-border px-4 py-2 text-xs text-muted-foreground">
+                <span>Date</span>
+                <span>Opération</span>
+                <span>Catégorie</span>
+                <span>Compte</span>
+                <span className="text-right">Montant</span>
+              </div>
+              <ul>
+                {r.rows.map((t) => (
+                  <li key={t.id}>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        requestOpen({
+                          month: t.date.slice(0, 7),
+                          accountId: t.accountId,
+                          transactionId: t.id,
+                        });
+                        void navigate({ to: "/" });
+                      }}
+                      className="grid w-full grid-cols-[7rem_minmax(0,1fr)_minmax(0,14rem)_minmax(0,10rem)_7rem] items-center gap-3 border-b border-border/50 px-4 py-2 text-left text-[13px] hover:bg-foreground/[0.03] focus-visible:bg-foreground/[0.03] focus-visible:outline-none"
+                    >
+                      <span className="text-muted-foreground tabular">
+                        {DAY.format(parseIsoDate(t.date))}
+                      </span>
+                      <span className="min-w-0">
+                        <span className="block truncate font-medium">
+                          {t.payee ?? t.memo ?? "Sans tiers"}
+                        </span>
+                        {t.payee && t.memo && (
+                          <span className="block truncate text-xs text-muted-foreground">
+                            {t.memo}
+                          </span>
+                        )}
+                      </span>
+                      <span
+                        className={cn(
+                          "truncate text-xs",
+                          t.category ? "text-muted-foreground" : "text-muted-foreground/60",
+                        )}
+                      >
+                        {t.isTransfer
+                          ? "Virement"
+                          : t.splitCount > 0
+                            ? `Ventilée en ${t.splitCount}`
+                            : (t.category?.replace(":", " / ") ?? "Sans catégorie")}
+                      </span>
+                      <span className="truncate text-xs text-muted-foreground">
+                        {t.accountName}
+                      </span>
+                      <Amount cents={t.amount} signed tone className="text-right font-medium" />
+                    </button>
+                  </li>
+                ))}
+              </ul>
+              {r.count > r.rows.length && (
+                <p className="px-4 py-3 text-xs text-muted-foreground">
+                  Les {r.rows.length} plus récentes sont affichées ; les totaux portent sur les{" "}
+                  {r.count}.
+                </p>
+              )}
+            </>
           )}
         </div>
       )}
