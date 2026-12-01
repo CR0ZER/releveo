@@ -22,6 +22,7 @@ const KINDS: Record<string, string> = {
   manuelle: "Manuelle",
   "avant-restauration": "Avant une restauration",
   "avant-reinitialisation": "Avant une réinitialisation",
+  "avant-mise-a-jour": "Avant une mise à jour",
   autre: "Autre",
 };
 

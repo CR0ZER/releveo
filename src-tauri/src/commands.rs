@@ -1044,6 +1044,18 @@ pub fn backup_now(state: State<'_, AppState>, app: tauri::AppHandle) -> CommandR
     Ok(file_name(&path))
 }
 
+/// Sauvegarde faite juste avant d'installer une mise à jour de Releveo.
+#[tauri::command]
+#[specta::specta]
+pub fn backup_before_update(
+    state: State<'_, AppState>,
+    app: tauri::AppHandle,
+) -> CommandResult<String> {
+    let path = stamped(&backups_dir(&app)?, "avant-mise-a-jour");
+    db(&state)?.backup_to(&path)?;
+    Ok(file_name(&path))
+}
+
 /// Remplace le portefeuille par une sauvegarde, après avoir sauvegardé l'état
 /// actuel. Renvoie le nom de cette sauvegarde de sécurité.
 #[tauri::command]

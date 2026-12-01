@@ -147,6 +147,8 @@ export const commands = {
 	backups: (options?: InvokeOptions) => __TAURI_INVOKE<BackupsOverview_Serialize>("backups", undefined, options),
 	/**  Sauvegarde le portefeuille maintenant. Renvoie le nom du fichier. */
 	backupNow: (options?: InvokeOptions) => __TAURI_INVOKE<string>("backup_now", undefined, options),
+	/**  Sauvegarde faite juste avant d'installer une mise à jour de Releveo. */
+	backupBeforeUpdate: (options?: InvokeOptions) => __TAURI_INVOKE<string>("backup_before_update", undefined, options),
 	/**
 	 *  Remplace le portefeuille par une sauvegarde, après avoir sauvegardé l'état
 	 *  actuel. Renvoie le nom de cette sauvegarde de sécurité.
@@ -351,8 +353,8 @@ export type AppInfo_Serialize = {
 export type BackupInfo = {
 	fileName: string,
 	/**
-	 *  `auto`, `manuelle`, `avant-restauration`, `avant-reinitialisation` ou
-	 *  `autre`.
+	 *  `auto`, `manuelle`, `avant-restauration`, `avant-reinitialisation`,
+	 *  `avant-mise-a-jour` ou `autre`.
 	 */
 	kind: string,
 	/**  Date de la copie (ISO 8601, heure locale). */

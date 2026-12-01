@@ -40,6 +40,22 @@
     ],
     "publisher": "Releveo",
     "shortDescription": "Gestion de comptes personnels",
-    "category": "Finance"
+    "category": "Finance",
+    "windows": {
+      "nsis": {
+        "installMode": "currentUser",
+        "languages": ["French"],
+        "displayLanguageSelector": false
+      }
+    }
+  },
+  "plugins": {
+    "updater": {
+      "endpoints": ["https://github.com/CR0ZER/releveo/releases/latest/download/latest.json"],
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDZDODUyMzM0NEREQkJDRjIKUldUeXZOdE5OQ09GYkdjNEtoK1NrbUdhN212TlE1cGRPQnJwN2JEYmdEY3ppcmwvTkNla1FMT0UK",
+      "windows": {
+        "installMode": "passive"
+      }
+    }
   }
 }
