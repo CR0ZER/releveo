@@ -211,6 +211,7 @@ Le reste des fonctionnalités **[V1]** de l'inventaire, découpé en branches le
 - virements : recherche de la contrepartie, vérification des virements internes, virements entre devises ;
 - **détecteur de doublons**, vérification du sens des catégories ;
 - **préférences** complètes ; import et export CSV des catégories, tiers et budget.
+- **README complet** pour la sortie de la v1.0 : capture d'écran (données d'exemple), téléchargement et installation (avertissement SmartScreen), fonctionnalités, données locales et sauvegardes, feuille de route (IA présentée comme à venir et optionnelle), section « Publier une version ».
 
 ## Étape 7 — v2.0, le mode IA et l'IA légère
 
