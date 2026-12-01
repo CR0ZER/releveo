@@ -176,7 +176,9 @@ Avancement :
 - PR #17, statistiques : bloc Répartition sur la page Analyse (catégories avec sous-catégories, tiers, mois ; sorties ou entrées ; un clic resserre le filtre). Barres plutôt que donut. Liste des opérations repliée par défaut.
 - PR #18, hors plan : barres de défilement aux couleurs de l'app (clair et sombre).
 
-Suite de l'étape 5 : `feat/budget`.
+- PR #19, budget : par catégorie principale de dépense, par mois ou par an (réparti sur 12 mois), vues Mois et Année (trait « où tu devrais en être »), hors budget, montant proposé d'après la moyenne des 12 derniers mois. Tu n'en avais pas dans HomeBank et ne comptes pas forcément t'en servir.
+
+Suite de l'étape 5 : `feat/export`, puis `feat/installeur`.
 
 🎉 **Fin du MVP : tu peux arrêter HomeBank.** Publication de la **v0.1.0**.
 
