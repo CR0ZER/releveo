@@ -173,7 +173,10 @@ Avancement :
 
 - PR #16, filtre avancé : la page Analyse filtre les opérations (période, comptes, catégories, tiers, sens, statut, montant, texte, virements) et donne leurs totaux ; un clic ouvre l'opération dans son mois. Une ventilation ne compte que pour ses lignes de la catégorie filtrée. Pas de filtre par tag pour l'instant.
 
-Suite de l'étape 5 : `feat/statistiques` (graphiques sur la page Analyse, à partir du même filtre).
+- PR #17, statistiques : bloc Répartition sur la page Analyse (catégories avec sous-catégories, tiers, mois ; sorties ou entrées ; un clic resserre le filtre). Barres plutôt que donut. Liste des opérations repliée par défaut.
+- PR #18, hors plan : barres de défilement aux couleurs de l'app (clair et sombre).
+
+Suite de l'étape 5 : `feat/budget`.
 
 🎉 **Fin du MVP : tu peux arrêter HomeBank.** Publication de la **v0.1.0**.
 
