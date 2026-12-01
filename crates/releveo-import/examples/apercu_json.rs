@@ -99,7 +99,33 @@ fn main() {
         }
     }
 
+    // Budget d'exemple : Alimentation et Logement chaque mois.
+    let budget = {
+        let cats = db.category_options().unwrap();
+        let id = |name: &str| cats.iter().find(|c| c.full_name == name).map(|c| c.id);
+        db.write(|w| {
+            if let Some(alim) = id("Alimentation") {
+                w.set_category_budget(alim, 2026, None, releveo_core::Money::from_cents(30_000))?;
+            }
+            if let Some(logement) = id("Logement") {
+                w.set_category_budget(
+                    logement,
+                    2026,
+                    None,
+                    releveo_core::Money::from_cents(80_000),
+                )?;
+            }
+            Ok(())
+        })
+        .unwrap();
+        json!({
+            "month": db.budget_view(2026, Some(11), today).unwrap(),
+            "year": db.budget_view(2026, None, today).unwrap(),
+        })
+    };
+
     let out = json!({
+        "budget": budget,
         "yearView": years,
         "walletStats": db.stats().unwrap(),
         "accounts": accounts,

@@ -2119,3 +2119,90 @@ fn filtrer_les_operations() {
         "le livret n'a qu'un virement"
     );
 }
+
+// --- Budget -------------------------------------------------------------------------
+
+#[test]
+fn budget_du_mois_et_de_l_annee() {
+    let mut f = fixture();
+    let alim = f.alimentation;
+    let logement = category_named(&f, "Logement").id;
+    let today = d(11, 30);
+    f.db.write(|w| w.set_category_budget(alim, 2026, None, Money::from_cents(10_000)))
+        .unwrap();
+
+    let nov = f.db.budget_view(2026, Some(11), today).unwrap();
+    assert_eq!(nov.lines.len(), 1);
+    let l = &nov.lines[0];
+    assert_eq!(
+        (l.name.as_str(), l.budget, l.spent),
+        ("Alimentation", 10_000, 6_000)
+    );
+    assert!(l.same_every_month);
+    // Hors budget : le logement (ventilation comprise).
+    assert_eq!(nov.unbudgeted.len(), 1);
+    assert_eq!(nov.unbudgeted[0].name.as_deref(), Some("Logement"));
+    assert_eq!(nov.unbudgeted_spent, 82_000);
+    let alim_cat = nov.categories.iter().find(|c| c.id == alim).unwrap();
+    assert!(alim_cat.budgeted);
+    assert_eq!(
+        alim_cat.monthly_average, 750,
+        "9 000 en octobre, sur 12 mois"
+    );
+    assert!(
+        !nov.categories
+            .iter()
+            .any(|c| c.name == "Salaire" || c.name == "Courses"),
+        "catégories principales de dépense seulement"
+    );
+
+    let year = f.db.budget_view(2026, None, today).unwrap();
+    let l = &year.lines[0];
+    assert_eq!(
+        (l.budget, l.spent, l.budget_to_date),
+        (120_000, 15_000, 110_000)
+    );
+
+    // Un mois différent des autres.
+    f.db.write(|w| w.set_category_budget(alim, 2026, Some(11), Money::from_cents(20_000)))
+        .unwrap();
+    let nov = f.db.budget_view(2026, Some(11), today).unwrap();
+    assert_eq!(nov.lines[0].budget, 20_000);
+    assert!(!nov.lines[0].same_every_month);
+
+    // Budget annuel réparti sur 12 mois, au centime.
+    f.db.write(|w| w.set_yearly_budget(logement, 2026, Money::from_cents(120_005)))
+        .unwrap();
+    let year = f.db.budget_view(2026, None, today).unwrap();
+    let l = year
+        .lines
+        .iter()
+        .find(|l| l.category_id == logement)
+        .unwrap();
+    assert_eq!(l.budget, 120_005);
+    assert_eq!(
+        f.db.budget_view(2026, Some(1), today).unwrap().lines[0].budget,
+        10_000
+    );
+
+    // Refus : sous-catégorie, revenu, montant négatif.
+    let courses = category_named(&f, "Alimentation:Courses").id;
+    let salaire = category_named(&f, "Salaire").id;
+    let refuse = |f: &mut Fixture, id: Id, cents: i64| {
+        f.db.write(|w| w.set_category_budget(id, 2026, None, Money::from_cents(cents)))
+            .is_err()
+    };
+    assert!(refuse(&mut f, courses, 100));
+    assert!(refuse(&mut f, salaire, 100));
+    assert!(refuse(&mut f, alim, -100));
+
+    // Zéro pour un mois le retire ; « retirer » vide l'année.
+    f.db.write(|w| w.set_category_budget(alim, 2026, Some(11), Money::ZERO))
+        .unwrap();
+    let nov = f.db.budget_view(2026, Some(11), today).unwrap();
+    assert!(nov.lines.iter().all(|l| l.category_id != alim));
+    f.db.write(|w| w.remove_category_budget(alim, 2026))
+        .unwrap();
+    let year = f.db.budget_view(2026, None, today).unwrap();
+    assert!(year.lines.iter().all(|l| l.category_id != alim));
+}
