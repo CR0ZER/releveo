@@ -226,7 +226,9 @@
                 "label": "CB SUPER U 01/11",
                 "payee": null,
                 "payeeId": null,
-                "payment": "debit_card"
+                "payment": "debit_card",
+                "transferAccount": null,
+                "transferAccountId": null
               },
               {
                 "action": "new",
@@ -241,7 +243,9 @@
                 "label": "VIR SEPA EMPLOYEUR Salaire novembre",
                 "payee": "Employeur",
                 "payeeId": 2,
-                "payment": "bank_transfer"
+                "payment": "bank_transfer",
+                "transferAccount": null,
+                "transferAccountId": null
               },
               {
                 "action": "new",
@@ -256,7 +260,9 @@
                 "label": "PRLV SEPA EDF",
                 "payee": null,
                 "payeeId": null,
-                "payment": "direct_debit"
+                "payment": "direct_debit",
+                "transferAccount": null,
+                "transferAccountId": null
               },
               {
                 "action": "new",
@@ -271,7 +277,9 @@
                 "label": "CB BOULANGERIE",
                 "payee": null,
                 "payeeId": null,
-                "payment": "debit_card"
+                "payment": "debit_card",
+                "transferAccount": null,
+                "transferAccountId": null
               },
               {
                 "action": "new",
@@ -286,7 +294,9 @@
                 "label": "CB BOULANGERIE",
                 "payee": null,
                 "payeeId": null,
-                "payment": "debit_card"
+                "payment": "debit_card",
+                "transferAccount": null,
+                "transferAccountId": null
               }
             ],
             "matchedCount": 0,
@@ -399,7 +409,9 @@
                 "label": "CB SUPER U 01/11",
                 "payee": null,
                 "payeeId": null,
-                "payment": "debit_card"
+                "payment": "debit_card",
+                "transferAccount": null,
+                "transferAccountId": null
               },
               {
                 "action": "new",
@@ -414,7 +426,9 @@
                 "label": "VIR SEPA EMPLOYEUR Salaire novembre",
                 "payee": "Employeur",
                 "payeeId": 2,
-                "payment": "bank_transfer"
+                "payment": "bank_transfer",
+                "transferAccount": null,
+                "transferAccountId": null
               },
               {
                 "action": "new",
@@ -429,7 +443,9 @@
                 "label": "PRLV SEPA EDF",
                 "payee": null,
                 "payeeId": null,
-                "payment": "direct_debit"
+                "payment": "direct_debit",
+                "transferAccount": null,
+                "transferAccountId": null
               },
               {
                 "action": "new",
@@ -444,7 +460,9 @@
                 "label": "CB BOULANGERIE",
                 "payee": null,
                 "payeeId": null,
-                "payment": "debit_card"
+                "payment": "debit_card",
+                "transferAccount": null,
+                "transferAccountId": null
               },
               {
                 "action": "new",
@@ -459,7 +477,9 @@
                 "label": "CB BOULANGERIE",
                 "payee": null,
                 "payeeId": null,
-                "payment": "debit_card"
+                "payment": "debit_card",
+                "transferAccount": null,
+                "transferAccountId": null
               }
             ],
             "matchedCount": 1,
@@ -500,7 +520,9 @@
                 "label": "CB SUPER U 01/11",
                 "payee": null,
                 "payeeId": null,
-                "payment": "debit_card"
+                "payment": "debit_card",
+                "transferAccount": null,
+                "transferAccountId": null
               },
               {
                 "action": "new",
@@ -515,7 +537,9 @@
                 "label": "VIR SEPA EMPLOYEUR SALAIRE",
                 "payee": "Employeur",
                 "payeeId": 2,
-                "payment": "bank_transfer"
+                "payment": "bank_transfer",
+                "transferAccount": null,
+                "transferAccountId": null
               },
               {
                 "action": "new",
@@ -530,7 +554,9 @@
                 "label": "CB CINEMA PATHE 05/11",
                 "payee": null,
                 "payeeId": null,
-                "payment": "debit_card"
+                "payment": "debit_card",
+                "transferAccount": null,
+                "transferAccountId": null
               },
               {
                 "action": "new",
@@ -545,7 +571,9 @@
                 "label": "PRLV SEPA FREE MOBILE",
                 "payee": null,
                 "payeeId": null,
-                "payment": "direct_debit"
+                "payment": "direct_debit",
+                "transferAccount": null,
+                "transferAccountId": null
               },
               {
                 "action": "new",
@@ -560,7 +588,9 @@
                 "label": "CB SUPERMARCHE 13/11",
                 "payee": "Supermarché",
                 "payeeId": 1,
-                "payment": "debit_card"
+                "payment": "debit_card",
+                "transferAccount": null,
+                "transferAccountId": null
               },
               {
                 "action": "new",
@@ -575,7 +605,9 @@
                 "label": "CB BRICO DEPOT 20/11",
                 "payee": null,
                 "payeeId": null,
-                "payment": "debit_card"
+                "payment": "debit_card",
+                "transferAccount": null,
+                "transferAccountId": null
               },
               {
                 "action": "new",
@@ -590,7 +622,9 @@
                 "label": "Frais de tenue de compte – été",
                 "payee": null,
                 "payeeId": null,
-                "payment": "fee"
+                "payment": "fee",
+                "transferAccount": null,
+                "transferAccountId": null
               }
             ],
             "matchedCount": 0,
@@ -636,7 +670,9 @@
                 "label": "CB SUPER U 01/11",
                 "payee": null,
                 "payeeId": null,
-                "payment": "debit_card"
+                "payment": "debit_card",
+                "transferAccount": null,
+                "transferAccountId": null
               },
               {
                 "action": "new",
@@ -651,7 +687,9 @@
                 "label": "VIR SEPA EMPLOYEUR SALAIRE",
                 "payee": "Employeur",
                 "payeeId": 2,
-                "payment": "bank_transfer"
+                "payment": "bank_transfer",
+                "transferAccount": null,
+                "transferAccountId": null
               },
               {
                 "action": "matched",
@@ -673,7 +711,9 @@
                 "label": "CB CINEMA PATHE 05/11",
                 "payee": null,
                 "payeeId": null,
-                "payment": "debit_card"
+                "payment": "debit_card",
+                "transferAccount": null,
+                "transferAccountId": null
               },
               {
                 "action": "new",
@@ -688,7 +728,9 @@
                 "label": "PRLV SEPA FREE MOBILE",
                 "payee": null,
                 "payeeId": null,
-                "payment": "direct_debit"
+                "payment": "direct_debit",
+                "transferAccount": null,
+                "transferAccountId": null
               },
               {
                 "action": "new",
@@ -703,7 +745,9 @@
                 "label": "CB SUPERMARCHE 13/11",
                 "payee": "Supermarché",
                 "payeeId": 1,
-                "payment": "debit_card"
+                "payment": "debit_card",
+                "transferAccount": null,
+                "transferAccountId": null
               },
               {
                 "action": "matched",
@@ -725,7 +769,9 @@
                 "label": "CB BRICO DEPOT 20/11",
                 "payee": null,
                 "payeeId": null,
-                "payment": "debit_card"
+                "payment": "debit_card",
+                "transferAccount": null,
+                "transferAccountId": null
               },
               {
                 "action": "new",
@@ -740,7 +786,9 @@
                 "label": "Frais de tenue de compte – été",
                 "payee": null,
                 "payeeId": null,
-                "payment": "fee"
+                "payment": "fee",
+                "transferAccount": null,
+                "transferAccountId": null
               }
             ],
             "matchedCount": 3,
@@ -781,7 +829,9 @@
                 "label": "Supermarché du Centre Courses de la semaine",
                 "payee": null,
                 "payeeId": null,
-                "payment": "none"
+                "payment": "none",
+                "transferAccount": null,
+                "transferAccountId": null
               },
               {
                 "action": "new",
@@ -796,7 +846,9 @@
                 "label": "Garage Martin",
                 "payee": null,
                 "payeeId": null,
-                "payment": "check"
+                "payment": "check",
+                "transferAccount": null,
+                "transferAccountId": null
               },
               {
                 "action": "new",
@@ -811,7 +863,9 @@
                 "label": "Virement épargne",
                 "payee": null,
                 "payeeId": null,
-                "payment": "none"
+                "payment": "none",
+                "transferAccount": null,
+                "transferAccountId": null
               },
               {
                 "action": "new",
@@ -826,7 +880,9 @@
                 "label": "Hypermarché",
                 "payee": null,
                 "payeeId": null,
-                "payment": "none"
+                "payment": "none",
+                "transferAccount": null,
+                "transferAccountId": null
               },
               {
                 "action": "new",
@@ -841,7 +897,9 @@
                 "label": "Employeur SA",
                 "payee": "Employeur",
                 "payeeId": 2,
-                "payment": "none"
+                "payment": "none",
+                "transferAccount": null,
+                "transferAccountId": null
               }
             ],
             "matchedCount": 0,
@@ -873,7 +931,9 @@
                 "label": "Virement épargne",
                 "payee": null,
                 "payeeId": null,
-                "payment": "none"
+                "payment": "none",
+                "transferAccount": null,
+                "transferAccountId": null
               }
             ],
             "matchedCount": 0,
@@ -912,7 +972,9 @@
                 "label": "Supermarché du Centre Courses de la semaine",
                 "payee": null,
                 "payeeId": null,
-                "payment": "none"
+                "payment": "none",
+                "transferAccount": null,
+                "transferAccountId": null
               },
               {
                 "action": "new",
@@ -927,7 +989,9 @@
                 "label": "Garage Martin",
                 "payee": null,
                 "payeeId": null,
-                "payment": "check"
+                "payment": "check",
+                "transferAccount": null,
+                "transferAccountId": null
               },
               {
                 "action": "new",
@@ -942,7 +1006,9 @@
                 "label": "Virement épargne",
                 "payee": null,
                 "payeeId": null,
-                "payment": "none"
+                "payment": "none",
+                "transferAccount": null,
+                "transferAccountId": null
               },
               {
                 "action": "new",
@@ -957,7 +1023,9 @@
                 "label": "Hypermarché",
                 "payee": null,
                 "payeeId": null,
-                "payment": "none"
+                "payment": "none",
+                "transferAccount": null,
+                "transferAccountId": null
               },
               {
                 "action": "new",
@@ -972,7 +1040,9 @@
                 "label": "Employeur SA",
                 "payee": "Employeur",
                 "payeeId": 2,
-                "payment": "none"
+                "payment": "none",
+                "transferAccount": null,
+                "transferAccountId": null
               }
             ],
             "matchedCount": 0,
@@ -1004,7 +1074,9 @@
                 "label": "Virement épargne",
                 "payee": null,
                 "payeeId": null,
-                "payment": "none"
+                "payment": "none",
+                "transferAccount": null,
+                "transferAccountId": null
               }
             ],
             "matchedCount": 0,
@@ -2179,6 +2251,8 @@
       "payeeMode": "if_empty",
       "payment": null,
       "paymentMode": "off",
+      "transferAccount": null,
+      "transferAccountId": null,
       "valid": true
     },
     {
@@ -2197,6 +2271,8 @@
       "payeeMode": "off",
       "payment": null,
       "paymentMode": "off",
+      "transferAccount": null,
+      "transferAccountId": null,
       "valid": true
     }
   ],

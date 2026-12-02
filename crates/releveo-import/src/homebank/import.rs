@@ -353,6 +353,7 @@ fn write_file(w: &Writer<'_>, file: &XhbFile, today: NaiveDate) -> Result<Vec<An
             category_mode: mode(has(flags::ASG_DO_CATEGORY), has(flags::ASG_OVW_CATEGORY)),
             payment: pay,
             payment_mode: mode(has(flags::ASG_DO_PAYMENT), has(flags::ASG_OVW_PAYMENT)),
+            transfer_account_id: None,
             notes: None,
             external_id: Some(r.key.to_string()),
             tag_ids,

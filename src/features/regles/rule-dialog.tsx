@@ -17,7 +17,12 @@ import { MODES } from "@/features/regles/describe";
 import { PayeePicker } from "@/features/regles/payee-picker";
 import { CategoryPicker } from "@/features/releves/category-picker";
 import { PAYMENTS } from "@/features/releves/payments";
-import { useCategories, useRulePreview, useWalletMutation } from "@/features/wallet/queries";
+import {
+  useAccounts,
+  useCategories,
+  useRulePreview,
+  useWalletMutation,
+} from "@/features/wallet/queries";
 import {
   commands,
   type RuleAdmin_Serialize as RuleAdmin,
@@ -43,6 +48,8 @@ type Form = {
   categoryMode: string;
   payment: string;
   paymentMode: string;
+  /** Virement avec ce compte ; la catégorie et le paiement sont alors ignorés. */
+  transferAccountId: number | null;
   notes: string;
 };
 
@@ -68,6 +75,7 @@ function initialForm(rule?: RuleAdmin, draft?: RuleDraft): Form {
       categoryMode: on(rule.categoryMode),
       payment: rule.paymentMode === "off" ? "" : (rule.payment ?? ""),
       paymentMode: on(rule.paymentMode),
+      transferAccountId: rule.transferAccountId,
       notes: rule.notes ?? "",
     };
   }
@@ -83,6 +91,7 @@ function initialForm(rule?: RuleAdmin, draft?: RuleDraft): Form {
     categoryMode: "if_empty",
     payment: "",
     paymentMode: "if_empty",
+    transferAccountId: draft?.transferAccountId ?? null,
     notes: "",
   };
 }
@@ -144,6 +153,7 @@ export function RuleDialog({
 }) {
   const ids = useId();
   const categories = useCategories();
+  const accounts = useAccounts();
   const [form, setForm] = useState<Form>(() => initialForm(rule, draft));
   const [apply, setApply] = useState(draft !== undefined);
   const set = <K extends keyof Form>(key: K, value: Form[K]) =>
@@ -151,7 +161,11 @@ export function RuleDialog({
 
   const amount = form.amount.trim() ? parseMoneyInput(form.amount) : null;
   const amountError = form.amount.trim() && amount === null;
-  const hasAction = form.payeeId !== null || form.categoryId !== null || form.payment !== "";
+  const transfer = form.transferAccountId !== null;
+  const hasAction =
+    form.payeeId !== null ||
+    transfer ||
+    (!transfer && (form.categoryId !== null || form.payment !== ""));
   const input: RuleInput = useMemo(
     () => ({
       pattern: form.pattern,
@@ -161,13 +175,14 @@ export function RuleDialog({
       amount,
       payeeId: form.payeeId,
       payeeMode: form.payeeId !== null ? form.payeeMode : "off",
-      categoryId: form.categoryId,
-      categoryMode: form.categoryId !== null ? form.categoryMode : "off",
-      payment: form.payment || null,
-      paymentMode: form.payment ? form.paymentMode : "off",
+      categoryId: transfer ? null : form.categoryId,
+      categoryMode: !transfer && form.categoryId !== null ? form.categoryMode : "off",
+      payment: transfer ? null : form.payment || null,
+      paymentMode: !transfer && form.payment ? form.paymentMode : "off",
+      transferAccountId: form.transferAccountId,
       notes: form.notes,
     }),
-    [form, amount],
+    [form, amount, transfer],
   );
   const ready = form.pattern.trim() !== "" && hasAction && !amountError;
   const settled = useSettled(ready ? input : null);
@@ -305,46 +320,79 @@ export function RuleDialog({
                 onChange={(m) => set("payeeMode", m)}
               />
 
-              <Label>Catégorie</Label>
-              <CategoryPicker
-                value={categoryName(form.categoryId)}
-                income={amount !== null && amount > 0}
-                onSelect={(id) => set("categoryId", id)}
-                triggerClassName="h-9 w-full justify-between rounded-md border border-input px-2.5 text-sm"
-              >
-                <span
-                  className={cn("truncate", form.categoryId === null && "text-muted-foreground")}
-                >
-                  {categoryName(form.categoryId)?.replace(":", " / ") ?? "Aucune"}
-                </span>
-              </CategoryPicker>
-              <ModeSelect
-                label="Remplir la catégorie"
-                value={form.categoryMode}
-                disabled={form.categoryId === null}
-                onChange={(m) => set("categoryMode", m)}
-              />
-
-              <Label htmlFor={`${ids}-paiement`}>Paiement</Label>
+              <Label htmlFor={`${ids}-virement`}>Virement</Label>
               <select
-                id={`${ids}-paiement`}
-                value={form.payment}
-                onChange={(e) => set("payment", e.target.value)}
+                id={`${ids}-virement`}
+                value={form.transferAccountId ?? ""}
+                onChange={(e) =>
+                  set("transferAccountId", e.target.value === "" ? null : Number(e.target.value))
+                }
                 className={selectClass}
               >
-                <option value="">Aucun</option>
-                {PAYMENTS.filter((m) => m.value !== "none").map((m) => (
-                  <option key={m.value} value={m.value}>
-                    {m.label}
-                  </option>
-                ))}
+                <option value="">Non</option>
+                {(accounts.data ?? [])
+                  .filter((a) => !a.closed)
+                  .map((a) => (
+                    <option key={a.id} value={a.id}>
+                      Avec le compte {a.name}
+                    </option>
+                  ))}
               </select>
-              <ModeSelect
-                label="Remplir le paiement"
-                value={form.paymentMode}
-                disabled={form.payment === ""}
-                onChange={(m) => set("paymentMode", m)}
-              />
+              <span />
+
+              {transfer ? (
+                <p className="col-span-3 text-xs text-muted-foreground">
+                  L'opération devient un virement entre tes comptes : sans catégorie, et présente
+                  aussi dans l'autre compte. Si l'opération inverse y est déjà (relevé importé), les
+                  deux sont reliées au lieu d'être créées en double.
+                </p>
+              ) : (
+                <>
+                  <Label>Catégorie</Label>
+                  <CategoryPicker
+                    value={categoryName(form.categoryId)}
+                    income={amount !== null && amount > 0}
+                    onSelect={(id) => set("categoryId", id)}
+                    triggerClassName="h-9 w-full justify-between rounded-md border border-input px-2.5 text-sm"
+                  >
+                    <span
+                      className={cn(
+                        "truncate",
+                        form.categoryId === null && "text-muted-foreground",
+                      )}
+                    >
+                      {categoryName(form.categoryId)?.replace(":", " / ") ?? "Aucune"}
+                    </span>
+                  </CategoryPicker>
+                  <ModeSelect
+                    label="Remplir la catégorie"
+                    value={form.categoryMode}
+                    disabled={form.categoryId === null}
+                    onChange={(m) => set("categoryMode", m)}
+                  />
+
+                  <Label htmlFor={`${ids}-paiement`}>Paiement</Label>
+                  <select
+                    id={`${ids}-paiement`}
+                    value={form.payment}
+                    onChange={(e) => set("payment", e.target.value)}
+                    className={selectClass}
+                  >
+                    <option value="">Aucun</option>
+                    {PAYMENTS.filter((m) => m.value !== "none").map((m) => (
+                      <option key={m.value} value={m.value}>
+                        {m.label}
+                      </option>
+                    ))}
+                  </select>
+                  <ModeSelect
+                    label="Remplir le paiement"
+                    value={form.paymentMode}
+                    disabled={form.payment === ""}
+                    onChange={(m) => set("paymentMode", m)}
+                  />
+                </>
+              )}
             </div>
           </fieldset>
 
@@ -361,7 +409,7 @@ export function RuleDialog({
             {!ready ? (
               <p className="text-sm text-muted-foreground">
                 {form.pattern.trim()
-                  ? "Choisis un tiers, une catégorie ou un moyen de paiement à donner."
+                  ? "Choisis un tiers, une catégorie, un moyen de paiement ou un virement."
                   : "Indique le texte à chercher."}
               </p>
             ) : preview.error ? (
@@ -414,7 +462,10 @@ export function RuleDialog({
                               <span className="text-muted-foreground line-through">
                                 {l.category?.replace(":", " / ") ?? "Sans catégorie"}
                               </span>{" "}
-                              → {l.newCategory?.replace(":", " / ") ?? "Sans catégorie"}
+                              →{" "}
+                              {l.newTransfer
+                                ? `Virement avec ${l.newTransfer}`
+                                : (l.newCategory?.replace(":", " / ") ?? "Sans catégorie")}
                               {l.newPayee && l.newPayee !== l.payee && ` · ${l.newPayee}`}
                             </>
                           ) : (

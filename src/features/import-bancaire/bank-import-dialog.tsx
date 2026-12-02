@@ -128,9 +128,14 @@ function LineRow({
         ) : (
           <span className="flex flex-col">
             <span className="truncate">
-              {[line.payee, line.category?.replace(":", " / ")].filter(Boolean).join(" · ") || (
-                <span className="text-muted-foreground">À catégoriser</span>
-              )}
+              {[
+                line.payee,
+                line.transferAccount
+                  ? `Virement avec ${line.transferAccount}`
+                  : line.category?.replace(":", " / "),
+              ]
+                .filter(Boolean)
+                .join(" · ") || <span className="text-muted-foreground">À catégoriser</span>}
             </span>
             {line.guess && <span className="text-muted-foreground">{GUESS[line.guess]}</span>}
             {line.expected && (

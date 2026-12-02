@@ -138,6 +138,8 @@ pub struct NewRule {
     pub category_mode: AssignMode,
     pub payment: Option<Payment>,
     pub payment_mode: AssignMode,
+    /// Virement avec ce compte.
+    pub transfer_account_id: Option<Id>,
     pub notes: Option<String>,
     pub external_id: Option<String>,
     pub tag_ids: Vec<Id>,
@@ -395,8 +397,9 @@ impl Writer<'_> {
         self.tx.execute(
             "INSERT INTO assignment_rules (position, pattern, field, is_regex, case_sensitive, amount,
                                            payee_id, payee_mode, category_id, category_mode,
-                                           payment, payment_mode, notes, external_id)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14)",
+                                           payment, payment_mode, notes, external_id,
+                                           transfer_account_id)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15)",
             params![
                 r.position,
                 r.pattern,
@@ -411,7 +414,8 @@ impl Writer<'_> {
                 r.payment.map(Payment::as_str),
                 r.payment_mode.as_str(),
                 r.notes,
-                r.external_id
+                r.external_id,
+                r.transfer_account_id
             ],
         )?;
         let id = self.last_id();
@@ -713,6 +717,105 @@ impl Writer<'_> {
         })?;
         self.link_transfer(id, pair)?;
         Ok(pair)
+    }
+
+    /// Fait de cette opération un virement avec le compte `other` (règle de
+    /// virement). L'opération inverse déjà présente dans l'autre compte (montant
+    /// opposé, à quelques jours près, pas encore un virement) lui est reliée,
+    /// par exemple quand les relevés des deux comptes sont importés ; sinon elle
+    /// est créée. Renvoie `false` si ce n'est pas possible : même compte, déjà
+    /// un virement, opération ventilée ou annulée, compte clôturé.
+    pub fn make_transfer(&self, id: Id, other: Id) -> Result<bool> {
+        struct Op {
+            account: Id,
+            date: String,
+            amount: i64,
+            payee: Option<Id>,
+            memo: Option<String>,
+            free: bool,
+        }
+        let op = self
+            .tx
+            .query_row(
+                "SELECT account_id, date, amount, payee_id, memo,
+                        transfer_id IS NULL
+                        AND NOT EXISTS (SELECT 1 FROM splits s WHERE s.transaction_id = t.id)
+                 FROM transactions t WHERE id = ?1 AND status <> 'void'",
+                [id],
+                |r| {
+                    Ok(Op {
+                        account: r.get(0)?,
+                        date: r.get(1)?,
+                        amount: r.get(2)?,
+                        payee: r.get(3)?,
+                        memo: r.get(4)?,
+                        free: r.get(5)?,
+                    })
+                },
+            )
+            .optional()?;
+        let Some(op) = op.filter(|o| o.free && o.account != other) else {
+            return Ok(false);
+        };
+        let open: bool = self
+            .tx
+            .query_row(
+                "SELECT closed = 0 FROM accounts WHERE id = ?1",
+                [other],
+                |r| r.get(0),
+            )
+            .optional()?
+            .unwrap_or(false);
+        if !open {
+            return Ok(false);
+        }
+        let existing: Option<Id> = self
+            .tx
+            .query_row(
+                "SELECT id FROM transactions t
+                 WHERE account_id = ?1 AND amount = ?2 AND transfer_id IS NULL
+                   AND status <> 'void'
+                   AND NOT EXISTS (SELECT 1 FROM splits s WHERE s.transaction_id = t.id)
+                   AND abs(julianday(date) - julianday(?3)) <= ?4
+                 ORDER BY abs(julianday(date) - julianday(?3)), id
+                 LIMIT 1",
+                params![other, -op.amount, op.date, crate::bank_import::MATCH_DAYS],
+                |r| r.get(0),
+            )
+            .optional()?;
+        let pair = match existing {
+            Some(pair) => pair,
+            None => self.insert_transaction(&NewTransaction {
+                account_id: other,
+                date: op
+                    .date
+                    .parse()
+                    .map_err(|_| crate::DbError::Invalid("date invalide".into()))?,
+                amount: Money::from_cents(-op.amount),
+                status: Status::None,
+                pending: false,
+                payment: Payment::InternalTransfer,
+                number: None,
+                payee_id: op.payee,
+                category_id: None,
+                memo: op.memo,
+                raw_label: None,
+                flag: None,
+                bank_ref: None,
+                external_id: None,
+                splits: Vec::new(),
+                tag_ids: Vec::new(),
+            })?,
+        };
+        self.tx.execute(
+            "UPDATE transactions SET payment = ?3, category_id = NULL, category_source = NULL
+             WHERE id IN (?1, ?2)",
+            params![id, pair, Payment::InternalTransfer.as_str()],
+        )?;
+        self.link_transfer(id, pair)?;
+        let months = self.account_months(&[id, pair])?;
+        self.refresh_months(months)?;
+        Ok(true)
     }
 
     fn refresh_months(&self, months: Vec<(Id, YearMonth)>) -> Result<()> {

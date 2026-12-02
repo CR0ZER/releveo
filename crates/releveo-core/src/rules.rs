@@ -1,6 +1,7 @@
 //! Règles d'affectation, comme dans HomeBank : si le texte d'une opération
 //! contient un motif (texte ou expression régulière), on lui donne un tiers,
-//! une catégorie et un moyen de paiement.
+//! une catégorie et un moyen de paiement — ou on en fait un virement vers un
+//! autre compte.
 //!
 //! Les règles sont essayées dans l'ordre ; **la première qui correspond est
 //! appliquée**, et elle seule (comportement de HomeBank).
@@ -25,6 +26,9 @@ pub struct Rule {
     pub category_mode: AssignMode,
     pub payment: Option<Payment>,
     pub payment_mode: AssignMode,
+    /// L'opération est un virement avec ce compte : pas de catégorie, et sa
+    /// contrepartie dans l'autre compte.
+    pub transfer_account_id: Option<Id>,
 }
 
 /// Ce qu'on sait d'une opération, avant et après les règles.
@@ -33,6 +37,8 @@ pub struct Assignment {
     pub payee_id: Option<Id>,
     pub category_id: Option<Id>,
     pub payment: Option<Payment>,
+    /// Virement avec ce compte.
+    pub transfer_account_id: Option<Id>,
 }
 
 enum Matcher {
@@ -109,10 +115,21 @@ impl CompiledRule {
             }
         }
         let r = &self.rule;
-        Assignment {
+        let assigned = Assignment {
             payee_id: pick(r.payee_mode, r.payee_id, current.payee_id),
             category_id: pick(r.category_mode, r.category_id, current.category_id),
             payment: pick(r.payment_mode, r.payment, current.payment),
+            transfer_account_id: current.transfer_account_id,
+        };
+        // Un virement n'a pas de catégorie.
+        match (r.transfer_account_id, current.transfer_account_id) {
+            (Some(account), None) => Assignment {
+                category_id: None,
+                payment: Some(Payment::InternalTransfer),
+                transfer_account_id: Some(account),
+                ..assigned
+            },
+            _ => assigned,
         }
     }
 }
@@ -149,6 +166,7 @@ mod tests {
             category_mode: AssignMode::Overwrite,
             payment: Some(Payment::DebitCard),
             payment_mode: AssignMode::Off,
+            transfer_account_id: None,
         }
     }
 
@@ -211,6 +229,7 @@ mod tests {
             payee_id: Some(7),
             category_id: Some(3),
             payment: None,
+            transfer_account_id: None,
         };
         let got = apply_first(&rules, "SHOP", "", M, current).unwrap();
         assert_eq!(got.payee_id, Some(7), "« si vide » ne remplace pas");
@@ -222,5 +241,26 @@ mod tests {
         assert_eq!(got.payment, None, "« non » ne touche à rien");
 
         assert!(apply_first(&rules, "AUTRE", "", M, current).is_none());
+    }
+
+    #[test]
+    fn regle_de_virement() {
+        let mut r = rule("livret");
+        r.transfer_account_id = Some(4);
+        let r = CompiledRule::new(r).unwrap();
+        let got = r.assign(Assignment {
+            category_id: Some(3),
+            ..Assignment::default()
+        });
+        assert_eq!(got.transfer_account_id, Some(4));
+        assert_eq!(got.category_id, None, "un virement n'a pas de catégorie");
+        assert_eq!(got.payment, Some(Payment::InternalTransfer));
+
+        // Déjà un virement : il reste tel quel.
+        let already = Assignment {
+            transfer_account_id: Some(9),
+            ..Assignment::default()
+        };
+        assert_eq!(r.assign(already).transfer_account_id, Some(9));
     }
 }

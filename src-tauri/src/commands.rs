@@ -537,6 +537,8 @@ pub struct RuleInput {
     pub category_mode: String,
     pub payment: Option<String>,
     pub payment_mode: String,
+    /// Virement avec ce compte (la catégorie est alors ignorée).
+    pub transfer_account_id: Option<u32>,
     pub notes: Option<String>,
 }
 
@@ -559,6 +561,7 @@ impl TryFrom<RuleInput> for releveo_db::RuleEdit {
                 .map(|p| p.parse().map_err(|_| bad("moyen de paiement")))
                 .transpose()?,
             payment_mode: mode(&i.payment_mode)?,
+            transfer_account_id: i.transfer_account_id.map(Id::from),
             notes: clean(i.notes),
         })
     }

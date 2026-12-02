@@ -101,6 +101,8 @@ export function installApercu() {
       categoryMode: String(input.categoryMode),
       payment: (input.payment as string | null) ?? null,
       paymentMode: String(input.paymentMode),
+      transferAccountId: (input.transferAccountId as number | null) ?? null,
+      transferAccount: accounts.find((x) => x.id === input.transferAccountId)?.name ?? null,
       notes: (input.notes as string | null) || null,
       valid: true,
     };
@@ -395,7 +397,11 @@ export function installApercu() {
         .map((t) => {
           const pick = (mode: string, value: string | null, current: string | null) =>
             mode === "overwrite" || (mode === "if_empty" && current === null) ? value : current;
-          const newCategory = pick(r.categoryMode, r.category, t.category);
+          const newTransfer =
+            r.transferAccountId !== null && r.transferAccount !== t.accountName
+              ? r.transferAccount
+              : null;
+          const newCategory = newTransfer ? null : pick(r.categoryMode, r.category, t.category);
           const newPayee = pick(r.payeeMode, r.payee, t.payee);
           return {
             id: t.id,
@@ -407,7 +413,8 @@ export function installApercu() {
             category: t.category,
             newPayee,
             newCategory,
-            changes: newCategory !== t.category || newPayee !== t.payee,
+            newTransfer,
+            changes: newTransfer !== null || newCategory !== t.category || newPayee !== t.payee,
           };
         })
         .sort((x, y) => Number(y.changes) - Number(x.changes));
@@ -429,6 +436,7 @@ export function installApercu() {
         payeeId: payees.find((p) => p.name === t?.payee)?.id ?? null,
         categoryId: data.categories.find((c) => c.fullName === t?.category)?.id ?? null,
         payment: null,
+        transferAccountId: null,
       };
     },
     save_rule: (a) => {

@@ -842,6 +842,9 @@ export type ImportLine_Deserialize = {
 	categoryId?: number | null,
 	/**  « Catégorie » ou « Catégorie:Sous-catégorie ». */
 	category?: string | null,
+	/**  La ligne deviendra un virement avec ce compte (règle de virement). */
+	transferAccountId?: number | null,
+	transferAccount?: string | null,
 	guess?: GuessSource | null,
 	/**  Échéance attendue que cette nouvelle ligne remplace. */
 	expected?: ExpectedSchedule | null,
@@ -861,6 +864,9 @@ export type ImportLine_Serialize = {
 	categoryId: number | null,
 	/**  « Catégorie » ou « Catégorie:Sous-catégorie ». */
 	category: string | null,
+	/**  La ligne deviendra un virement avec ce compte (règle de virement). */
+	transferAccountId: number | null,
+	transferAccount: string | null,
 	guess: GuessSource | null,
 	/**  Échéance attendue que cette nouvelle ligne remplace. */
 	expected: ExpectedSchedule | null,
@@ -875,6 +881,8 @@ export type ImportOutcome = {
 	skipped: number,
 	/**  Échéances attendues arrivées par ce relevé. */
 	schedules: number,
+	/**  Lignes devenues des virements (règles de virement). */
+	transfers: number,
 	/**  Mois touchés (`AAAA-MM`), du plus ancien au plus récent. */
 	months: string[],
 };
@@ -1036,6 +1044,9 @@ export type RuleAdmin_Deserialize = {
 	categoryMode: string,
 	payment?: string | null,
 	paymentMode: string,
+	/**  Virement avec ce compte. */
+	transferAccountId?: number | null,
+	transferAccount?: string | null,
 	notes?: string | null,
 	/**  Faux si l'expression régulière est invalide : la règle est ignorée. */
 	valid: boolean,
@@ -1060,6 +1071,9 @@ export type RuleAdmin_Serialize = {
 	categoryMode: string,
 	payment: string | null,
 	paymentMode: string,
+	/**  Virement avec ce compte. */
+	transferAccountId: number | null,
+	transferAccount: string | null,
 	notes: string | null,
 	/**  Faux si l'expression régulière est invalide : la règle est ignorée. */
 	valid: boolean,
@@ -1077,6 +1091,8 @@ export type RuleDraft_Deserialize = {
 	payeeId?: number | null,
 	categoryId?: number | null,
 	payment?: string | null,
+	/**  L'opération est un virement avec ce compte. */
+	transferAccountId?: number | null,
 };
 
 /**  Règle proposée à partir d'une opération. */
@@ -1088,6 +1104,8 @@ export type RuleDraft_Serialize = {
 	payeeId: number | null,
 	categoryId: number | null,
 	payment: string | null,
+	/**  L'opération est un virement avec ce compte. */
+	transferAccountId: number | null,
 };
 
 /**  Règle saisie dans l'écran des règles. */
@@ -1109,6 +1127,8 @@ export type RuleInput_Deserialize = {
 	categoryMode: string,
 	payment?: string | null,
 	paymentMode: string,
+	/**  Virement avec ce compte (la catégorie est alors ignorée). */
+	transferAccountId?: number | null,
 	notes?: string | null,
 };
 
@@ -1128,6 +1148,8 @@ export type RuleInput_Serialize = {
 	categoryMode: string,
 	payment: string | null,
 	paymentMode: string,
+	/**  Virement avec ce compte (la catégorie est alors ignorée). */
+	transferAccountId: number | null,
 	notes: string | null,
 };
 
@@ -1146,6 +1168,8 @@ export type RuleMatch_Deserialize = {
 	category?: string | null,
 	newPayee?: string | null,
 	newCategory?: string | null,
+	/**  Le compte du virement que la règle créerait. */
+	newTransfer?: string | null,
 	/**  La règle changerait quelque chose. */
 	changes: boolean,
 };
@@ -1162,6 +1186,8 @@ export type RuleMatch_Serialize = {
 	category: string | null,
 	newPayee: string | null,
 	newCategory: string | null,
+	/**  Le compte du virement que la règle créerait. */
+	newTransfer: string | null,
 	/**  La règle changerait quelque chose. */
 	changes: boolean,
 };
