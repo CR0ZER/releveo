@@ -40,5 +40,8 @@ export function actionParts(r: RuleAdmin) {
   if (r.paymentMode !== "off" && payment) {
     parts.push({ label: "Paiement", value: payment, mode: mode(r.paymentMode) });
   }
+  if (r.transferAccount) {
+    parts.push({ label: "Virement avec", value: r.transferAccount, mode: "" });
+  }
   return parts;
 }

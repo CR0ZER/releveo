@@ -10,7 +10,8 @@ import { cn } from "@/lib/utils";
 
 /**
  * Règles d'affectation : elles donnent un tiers, une catégorie ou un moyen de
- * paiement aux opérations dont le libellé contient un texte. Elles sont
+ * paiement aux opérations dont le libellé contient un texte, ou en font un
+ * virement vers un autre compte. Elles sont
  * essayées dans l'ordre de la liste ; la première qui correspond s'applique.
  */
 export function RulesManager() {
@@ -40,7 +41,7 @@ export function RulesManager() {
     <section className="flex flex-col gap-5" aria-label="Règles">
       <ManagerHeader
         title="Règles"
-        description="Une règle donne un tiers, une catégorie ou un moyen de paiement aux opérations dont le libellé contient un texte, à l'import des relevés. La première règle de la liste qui correspond s'applique : mets les plus précises en haut."
+        description="Une règle donne un tiers, une catégorie ou un moyen de paiement aux opérations dont le libellé contient un texte, ou en fait un virement vers un autre compte, à l'import des relevés. La première règle de la liste qui correspond s'applique : mets les plus précises en haut."
       >
         <SearchField value={query} onChange={setQuery} placeholder="Chercher une règle" />
         <Button size="sm" onClick={() => setEditing("new")}>
@@ -85,7 +86,7 @@ export function RulesManager() {
                     : parts.map((p) => (
                         <span key={p.label}>
                           {p.label} <span className="text-foreground">{p.value}</span>{" "}
-                          <span>({p.mode})</span>
+                          {p.mode && <span>({p.mode})</span>}
                         </span>
                       ))}
                 </span>

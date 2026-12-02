@@ -158,7 +158,7 @@ fn les_migrations_sont_valides() {
 #[test]
 fn base_en_memoire_a_jour() {
     let db = Database::open_in_memory().unwrap();
-    assert_eq!(db.schema_version().unwrap(), 3);
+    assert_eq!(db.schema_version().unwrap(), 4);
     assert!(db.created_at().unwrap().ends_with('Z'));
     assert!(db.is_empty().unwrap());
 }
@@ -176,7 +176,7 @@ fn cree_le_fichier_et_ses_dossiers_puis_le_rouvre() {
     assert!(path.exists());
 
     let db = Database::open(&path).unwrap();
-    assert_eq!(db.schema_version().unwrap(), 3);
+    assert_eq!(db.schema_version().unwrap(), 4);
     assert_eq!(db.created_at().unwrap(), created_at);
 }
 
@@ -1263,6 +1263,7 @@ fn add_rule(f: &mut Fixture, pattern: &str, category: &str) {
             category_mode: AssignMode::Overwrite,
             payment: None,
             payment_mode: AssignMode::Off,
+            transfer_account_id: None,
             notes: None,
             external_id: None,
             tag_ids: Vec::new(),
@@ -1609,6 +1610,7 @@ fn rule_edit(pattern: &str, category: Option<Id>) -> RuleEdit {
         category_mode: AssignMode::IfEmpty,
         payment: None,
         payment_mode: AssignMode::Off,
+        transfer_account_id: None,
         notes: None,
     }
 }
@@ -2264,4 +2266,150 @@ fn budget_du_mois_et_de_l_annee() {
         .unwrap();
     let year = f.db.budget_view(2026, None, today).unwrap();
     assert!(year.lines.iter().all(|l| l.category_id != alim));
+}
+
+// --- Règles de virement ------------------------------------------------------------
+
+/// Une opération avec son libellé de banque.
+fn labelled(account: Id, date: NaiveDate, cents: i64, label: &str) -> NewTransaction {
+    let mut t = txn(account, date, cents, Status::None);
+    t.memo = Some(label.into());
+    t.raw_label = t.memo.clone();
+    t
+}
+
+fn ops_of(f: &Fixture, account: Id) -> Vec<crate::SnapTransaction> {
+    f.db.snapshot()
+        .unwrap()
+        .transactions
+        .into_iter()
+        .filter(|t| t.account_id == account)
+        .collect()
+}
+
+#[test]
+fn regle_de_virement_appliquee() {
+    let mut f = fixture();
+    let (courant, livret) = (f.courant, f.livret);
+    // Octobre : la contrepartie est déjà dans le livret, deux jours plus tard.
+    let (oct, nov, already) =
+        f.db.write(|w| {
+            let oct = w.insert_transaction(&labelled(
+                courant,
+                d(10, 12),
+                -15_000,
+                "VIR EPARGNE MENSUELLE",
+            ))?;
+            let nov = w.insert_transaction(&labelled(
+                courant,
+                d(11, 12),
+                -15_000,
+                "VIR EPARGNE MENSUELLE",
+            ))?;
+            let already = w.insert_transaction(&labelled(livret, d(10, 14), 15_000, "VIR RECU"))?;
+            Ok((oct, nov, already))
+        })
+        .unwrap();
+    let before = ops_of(&f, livret).len();
+
+    let mut edit = rule_edit("epargne mensuelle", None);
+    edit.transfer_account_id = Some(livret);
+    let preview = f.db.rule_preview(&edit).unwrap();
+    assert_eq!((preview.matched, preview.changed), (2, 2));
+    assert!(
+        preview
+            .lines
+            .iter()
+            .all(|l| l.new_transfer.as_deref() == Some("Livret"))
+    );
+
+    assert_eq!(f.db.write(|w| w.apply_rule(&edit)).unwrap(), 2);
+    let ops = ops_of(&f, livret);
+    assert_eq!(ops.len(), before + 1, "une seule contrepartie créée");
+    let pair = |id: Id| {
+        ops_of(&f, courant)
+            .into_iter()
+            .find(|t| t.id == id)
+            .unwrap()
+    };
+    assert_eq!(
+        pair(oct).transfer_id,
+        Some(already),
+        "relié à l'opération existante"
+    );
+    let created = ops
+        .iter()
+        .find(|t| Some(t.id) == pair(nov).transfer_id)
+        .unwrap();
+    assert_eq!((created.date, created.amount.cents()), (d(11, 12), 15_000));
+    assert_eq!(
+        pair(nov).category_id,
+        None,
+        "un virement n'a pas de catégorie"
+    );
+    assert_eq!(pair(nov).payment, Payment::InternalTransfer);
+
+    // Appliquée une deuxième fois : rien ne change.
+    assert_eq!(f.db.write(|w| w.apply_rule(&edit)).unwrap(), 0);
+    assert_eq!(ops_of(&f, livret).len(), before + 1);
+
+    // Une règle vers le compte de l'opération elle-même ne fait rien.
+    let mut own = rule_edit("epargne mensuelle", None);
+    own.transfer_account_id = Some(courant);
+    let mut t = labelled(courant, d(11, 15), -500, "EPARGNE MENSUELLE BIS");
+    t.category_id = None;
+    f.db.write(|w| w.insert_transaction(&t)).unwrap();
+    assert_eq!(f.db.rule_preview(&own).unwrap().changed, 0);
+}
+
+#[test]
+fn regle_de_virement_a_l_import_des_deux_comptes() {
+    let mut f = fixture();
+    let (courant, livret) = (f.courant, f.livret);
+    let mut edit = rule_edit("vir epargne", None);
+    edit.transfer_account_id = Some(livret);
+    f.db.write(|w| w.create_rule(&edit)).unwrap();
+
+    // Relevé du compte courant : la ligne devient un virement vers le livret.
+    let st = bank_statement(vec![bank_line(12, -15_000, "VIR EPARGNE", "E1")]);
+    let p = f.db.bank_import_preview(&st, Some(courant)).unwrap();
+    assert_eq!(p.lines[0].transfer_account.as_deref(), Some("Livret"));
+    assert_eq!(p.lines[0].category, None);
+    let plan = ImportPlan {
+        account_id: courant,
+        ..ImportPlan::default()
+    };
+    let out = f.db.write(|w| w.import_bank_statement(&st, &plan)).unwrap();
+    assert_eq!((out.created, out.transfers), (1, 1));
+    let counterpart = ops_of(&f, livret)
+        .into_iter()
+        .find(|t| t.date == d(11, 12) && t.amount.cents() == 15_000)
+        .expect("contrepartie créée dans le livret");
+    assert!(counterpart.transfer_id.is_some());
+
+    // Relevé du livret : la ligne reconnaît la contrepartie, pas de doublon.
+    let mut livret_st = bank_statement(vec![bank_line(12, 15_000, "VIR RECU EPARGNE", "L1")]);
+    livret_st.account_ref = "ofx:1:2:000999".into();
+    let p = f.db.bank_import_preview(&livret_st, Some(livret)).unwrap();
+    assert_eq!(p.lines[0].action, LineAction::Matched);
+    assert_eq!(p.lines[0].existing.as_ref().unwrap().id, counterpart.id);
+    let before = ops_of(&f, livret).len();
+    let plan = ImportPlan {
+        account_id: livret,
+        ..ImportPlan::default()
+    };
+    f.db.write(|w| w.import_bank_statement(&livret_st, &plan))
+        .unwrap();
+    assert_eq!(ops_of(&f, livret).len(), before, "aucun doublon");
+}
+
+#[test]
+fn regle_proposee_depuis_un_virement() {
+    let f = fixture();
+    let transfer = ops_of(&f, f.courant)
+        .into_iter()
+        .find(|t| t.transfer_id.is_some())
+        .unwrap();
+    let draft = f.db.rule_draft(transfer.id).unwrap();
+    assert_eq!(draft.transfer_account_id, Some(f.livret));
 }

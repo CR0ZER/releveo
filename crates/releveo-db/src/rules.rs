@@ -47,6 +47,10 @@ pub struct RuleAdmin {
     pub category_mode: String,
     pub payment: Option<String>,
     pub payment_mode: String,
+    /// Virement avec ce compte.
+    #[specta(type = Option<specta_typescript::Number>)]
+    pub transfer_account_id: Option<Id>,
+    pub transfer_account: Option<String>,
     pub notes: Option<String>,
     /// Faux si l'expression régulière est invalide : la règle est ignorée.
     pub valid: bool,
@@ -66,6 +70,8 @@ pub struct RuleEdit {
     pub category_mode: AssignMode,
     pub payment: Option<Payment>,
     pub payment_mode: AssignMode,
+    /// Virement avec ce compte (la catégorie est alors ignorée).
+    pub transfer_account_id: Option<Id>,
     pub notes: Option<String>,
 }
 
@@ -73,6 +79,7 @@ impl RuleEdit {
     fn rule(&self) -> Rule {
         // Un mode sans valeur ne fait rien : on le range à « non ».
         let mode = |m: AssignMode, set: bool| if set { m } else { AssignMode::Off };
+        let transfer = self.transfer_account_id.is_some();
         Rule {
             pattern: self.pattern.trim().to_owned(),
             field: self.field,
@@ -81,10 +88,11 @@ impl RuleEdit {
             amount: self.amount,
             payee_id: self.payee_id,
             payee_mode: mode(self.payee_mode, self.payee_id.is_some()),
-            category_id: self.category_id,
-            category_mode: mode(self.category_mode, self.category_id.is_some()),
-            payment: self.payment,
-            payment_mode: mode(self.payment_mode, self.payment.is_some()),
+            category_id: self.category_id.filter(|_| !transfer),
+            category_mode: mode(self.category_mode, self.category_id.is_some() && !transfer),
+            payment: self.payment.filter(|_| !transfer),
+            payment_mode: mode(self.payment_mode, self.payment.is_some() && !transfer),
+            transfer_account_id: self.transfer_account_id,
         }
     }
 
@@ -104,8 +112,11 @@ impl RuleEdit {
         if rule.payee_mode == AssignMode::Off
             && rule.category_mode == AssignMode::Off
             && rule.payment_mode == AssignMode::Off
+            && rule.transfer_account_id.is_none()
         {
-            return invalid("choisis au moins un tiers, une catégorie ou un moyen de paiement");
+            return invalid(
+                "choisis au moins un tiers, une catégorie, un moyen de paiement ou un virement",
+            );
         }
         CompiledRule::new(rule).ok_or_else(|| DbError::Invalid("règle invalide".into()))
     }
@@ -127,6 +138,8 @@ pub struct RuleMatch {
     pub category: Option<String>,
     pub new_payee: Option<String>,
     pub new_category: Option<String>,
+    /// Le compte du virement que la règle créerait.
+    pub new_transfer: Option<String>,
     /// La règle changerait quelque chose.
     pub changes: bool,
 }
@@ -156,12 +169,16 @@ pub struct RuleDraft {
     #[specta(type = Option<specta_typescript::Number>)]
     pub category_id: Option<Id>,
     pub payment: Option<String>,
+    /// L'opération est un virement avec ce compte.
+    #[specta(type = Option<specta_typescript::Number>)]
+    pub transfer_account_id: Option<Id>,
 }
 
 /// Une opération, telle que les règles la voient.
 struct Op {
     id: Id,
     date: String,
+    account_id: Id,
     account_name: String,
     amount: Money,
     /// Description et libellé de la banque.
@@ -170,8 +187,9 @@ struct Op {
     payee: Option<String>,
     category_id: Option<Id>,
     payment: Option<Payment>,
-    /// Ventilée ou virement : la catégorie ne se change pas.
-    fixed_category: bool,
+    /// Compte de l'autre moitié, si c'est un virement.
+    transfer_account: Option<Id>,
+    has_splits: bool,
 }
 
 impl Op {
@@ -180,6 +198,7 @@ impl Op {
             payee_id: self.payee_id,
             category_id: self.category_id,
             payment: self.payment,
+            transfer_account_id: self.transfer_account,
         }
     }
 
@@ -193,8 +212,19 @@ impl Op {
 
     /// Ce que la règle en ferait.
     fn assigned(&self, rule: &CompiledRule) -> Assignment {
+        let target = rule.rule().transfer_account_id;
+        // Un virement vers son propre compte ou une opération ventilée ne
+        // deviennent pas des virements : seul le reste de la règle s'applique.
+        if target == Some(self.account_id) || (target.is_some() && self.has_splits) {
+            let mut plain = rule.rule().clone();
+            plain.transfer_account_id = None;
+            if let Some(plain) = CompiledRule::new(plain) {
+                return self.assigned(&plain);
+            }
+        }
         let mut a = rule.assign(self.current());
-        if self.fixed_category {
+        // Ventilée ou déjà un virement : la catégorie ne se change pas.
+        if self.has_splits || self.transfer_account.is_some() {
             a.category_id = self.category_id;
         }
         a
@@ -215,8 +245,10 @@ fn label_of(memo: Option<String>, raw: Option<String>) -> String {
 /// Les opérations (non annulées), toutes ou celles-ci.
 fn load_ops(conn: &Connection, ids: Option<&[Id]>) -> Result<Vec<Op>> {
     let sql = "SELECT t.id, t.date, a.name, t.amount, t.memo, t.raw_label, t.payee_id, p.name,
-                      t.category_id, t.payment, t.transfer_id IS NOT NULL
-                      OR EXISTS (SELECT 1 FROM splits s WHERE s.transaction_id = t.id)
+                      t.category_id, t.payment,
+                      EXISTS (SELECT 1 FROM splits s WHERE s.transaction_id = t.id),
+                      t.account_id,
+                      (SELECT x.account_id FROM transactions x WHERE x.id = t.transfer_id)
                FROM transactions t
                JOIN accounts a ON a.id = t.account_id
                LEFT JOIN payees p ON p.id = t.payee_id
@@ -233,7 +265,9 @@ fn load_ops(conn: &Connection, ids: Option<&[Id]>) -> Result<Vec<Op>> {
             payee: r.get(7)?,
             category_id: r.get(8)?,
             payment: payment.parse().ok().filter(|p| *p != Payment::None),
-            fixed_category: r.get(10)?,
+            has_splits: r.get(10)?,
+            account_id: r.get(11)?,
+            transfer_account: r.get(12)?,
         })
     };
     let mut out = Vec::new();
@@ -273,6 +307,7 @@ fn compiled_rules(conn: &Connection) -> Result<Vec<CompiledRule>> {
                 category_mode: mode(&r.category_mode),
                 payment: r.payment.and_then(|p| p.parse().ok()),
                 payment_mode: mode(&r.payment_mode),
+                transfer_account_id: r.transfer_account_id,
             })
         })
         .collect())
@@ -283,8 +318,10 @@ pub(crate) fn rules_admin(conn: &Connection) -> Result<Vec<RuleAdmin>> {
         "SELECT r.id, r.pattern, r.field, r.is_regex, r.case_sensitive, r.amount,
                 r.payee_id, p.name, r.payee_mode, r.category_id,
                 CASE WHEN pc.id IS NULL THEN c.name ELSE pc.name || ':' || c.name END,
-                r.category_mode, r.payment, r.payment_mode, r.notes
+                r.category_mode, r.payment, r.payment_mode, r.notes,
+                r.transfer_account_id, ta.name
          FROM assignment_rules r
+         LEFT JOIN accounts ta ON ta.id = r.transfer_account_id
          LEFT JOIN payees p ON p.id = r.payee_id
          LEFT JOIN categories c ON c.id = r.category_id
          LEFT JOIN categories pc ON pc.id = c.parent_id
@@ -310,6 +347,8 @@ pub(crate) fn rules_admin(conn: &Connection) -> Result<Vec<RuleAdmin>> {
             payment: r.get(12)?,
             payment_mode: r.get(13)?,
             notes: r.get(14)?,
+            transfer_account_id: r.get(15)?,
+            transfer_account: r.get(16)?,
         })
     })?;
     Ok(rows.collect::<std::result::Result<_, _>>()?)
@@ -337,6 +376,10 @@ pub(crate) fn preview_rule(conn: &Connection, edit: &RuleEdit) -> Result<RulePre
             category: op.category_id.and_then(|c| names.category(c)),
             new_payee: after.payee_id.and_then(|p| names.payee(p)),
             new_category: after.category_id.and_then(|c| names.category(c)),
+            new_transfer: after
+                .transfer_account_id
+                .filter(|_| op.transfer_account.is_none())
+                .and_then(|a| names.account(a)),
             changes: after != op.current(),
         });
     }
@@ -412,10 +455,12 @@ pub(crate) fn rule_draft(conn: &Connection, transaction: Id) -> Result<RuleDraft
         payee: Option<String>,
         category_id: Option<Id>,
         payment: String,
+        transfer_account: Option<Id>,
     }
     let row = conn
         .query_row(
-            "SELECT t.memo, t.raw_label, t.payee_id, p.name, t.category_id, t.payment
+            "SELECT t.memo, t.raw_label, t.payee_id, p.name, t.category_id, t.payment,
+                    (SELECT x.account_id FROM transactions x WHERE x.id = t.transfer_id)
              FROM transactions t LEFT JOIN payees p ON p.id = t.payee_id
              WHERE t.id = ?1",
             [transaction],
@@ -427,6 +472,7 @@ pub(crate) fn rule_draft(conn: &Connection, transaction: Id) -> Result<RuleDraft
                     payee: r.get(3)?,
                     category_id: r.get(4)?,
                     payment: r.get(5)?,
+                    transfer_account: r.get(6)?,
                 })
             },
         )
@@ -438,6 +484,7 @@ pub(crate) fn rule_draft(conn: &Connection, transaction: Id) -> Result<RuleDraft
         payee,
         category_id,
         payment,
+        transfer_account,
     }) = row
     else {
         return invalid("opération introuvable");
@@ -453,7 +500,8 @@ pub(crate) fn rule_draft(conn: &Connection, transaction: Id) -> Result<RuleDraft
         label,
         payee_id,
         category_id,
-        payment: Some(payment).filter(|p| p != "none"),
+        payment: Some(payment).filter(|p| p != "none" && transfer_account.is_none()),
+        transfer_account_id: transfer_account,
     })
 }
 
@@ -461,6 +509,7 @@ pub(crate) fn rule_draft(conn: &Connection, transaction: Id) -> Result<RuleDraft
 struct Names {
     payees: std::collections::HashMap<Id, String>,
     categories: std::collections::HashMap<Id, String>,
+    accounts: std::collections::HashMap<Id, String>,
 }
 
 impl Names {
@@ -480,7 +529,21 @@ impl Names {
             let (id, name) = row?;
             categories.insert(id, name);
         }
-        Ok(Names { payees, categories })
+        let mut accounts = std::collections::HashMap::new();
+        let mut stmt = conn.prepare("SELECT id, name FROM accounts")?;
+        for row in stmt.query_map([], |r| Ok((r.get::<_, Id>(0)?, r.get::<_, String>(1)?)))? {
+            let (id, name) = row?;
+            accounts.insert(id, name);
+        }
+        Ok(Names {
+            payees,
+            categories,
+            accounts,
+        })
+    }
+
+    fn account(&self, id: Id) -> Option<String> {
+        self.accounts.get(&id).cloned()
     }
 
     fn payee(&self, id: Id) -> Option<String> {
@@ -506,6 +569,14 @@ impl Writer<'_> {
         {
             return invalid("cette catégorie n'existe plus");
         }
+        if let Some(a) = edit.transfer_account_id
+            && !exists(
+                "SELECT EXISTS (SELECT 1 FROM accounts WHERE id = ?1 AND closed = 0)",
+                a,
+            )?
+        {
+            return invalid("le compte du virement n'existe plus ou est clôturé");
+        }
         Ok(())
     }
 
@@ -530,6 +601,7 @@ impl Writer<'_> {
             category_mode: rule.category_mode,
             payment: rule.payment,
             payment_mode: rule.payment_mode,
+            transfer_account_id: rule.transfer_account_id,
             notes: edit.notes.clone().filter(|n| !n.trim().is_empty()),
             external_id: None,
             tag_ids: Vec::new(),
@@ -544,7 +616,7 @@ impl Writer<'_> {
             "UPDATE assignment_rules SET pattern = ?2, field = ?3, is_regex = ?4,
                  case_sensitive = ?5, amount = ?6, payee_id = ?7, payee_mode = ?8,
                  category_id = ?9, category_mode = ?10, payment = ?11, payment_mode = ?12,
-                 notes = ?13
+                 notes = ?13, transfer_account_id = ?14
              WHERE id = ?1",
             params![
                 id,
@@ -560,6 +632,7 @@ impl Writer<'_> {
                 rule.payment.map(Payment::as_str),
                 rule.payment_mode.as_str(),
                 edit.notes.clone().filter(|n| !n.trim().is_empty()),
+                rule.transfer_account_id,
             ],
         )?;
         if changed == 0 {
@@ -595,6 +668,17 @@ impl Writer<'_> {
     fn write_assignment(&self, op: &Op, after: Assignment) -> Result<bool> {
         if after == op.current() {
             return Ok(false);
+        }
+        if let Some(other) = after.transfer_account_id
+            && op.transfer_account.is_none()
+        {
+            if after.payee_id != op.payee_id {
+                self.tx.execute(
+                    "UPDATE transactions SET payee_id = ?2 WHERE id = ?1",
+                    params![op.id, after.payee_id],
+                )?;
+            }
+            return self.make_transfer(op.id, other);
         }
         let category_changed = after.category_id != op.category_id;
         self.tx.execute(

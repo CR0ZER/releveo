@@ -108,6 +108,10 @@ pub struct ImportLine {
     pub category_id: Option<Id>,
     /// « Catégorie » ou « Catégorie:Sous-catégorie ».
     pub category: Option<String>,
+    /// La ligne deviendra un virement avec ce compte (règle de virement).
+    #[specta(type = Option<specta_typescript::Number>)]
+    pub transfer_account_id: Option<Id>,
+    pub transfer_account: Option<String>,
     pub guess: Option<GuessSource>,
     /// Échéance attendue que cette nouvelle ligne remplace.
     pub expected: Option<ExpectedSchedule>,
@@ -163,6 +167,8 @@ pub struct ImportOutcome {
     pub skipped: u32,
     /// Échéances attendues arrivées par ce relevé.
     pub schedules: u32,
+    /// Lignes devenues des virements (règles de virement).
+    pub transfers: u32,
     /// Mois touchés (`AAAA-MM`), du plus ancien au plus récent.
     pub months: Vec<String>,
 }
@@ -261,6 +267,7 @@ struct Guesser {
     payee_names: HashMap<Id, String>,
     payee_defaults: HashMap<Id, Option<Id>>,
     category_names: HashMap<Id, String>,
+    account_names: HashMap<Id, String>,
     /// Nom complet (« alimentation:courses ») ou nom seul, en minuscules →
     /// catégorie ; `None` si le nom seul est ambigu.
     category_lookup: HashMap<String, Option<Id>>,
@@ -271,7 +278,7 @@ impl Guesser {
         let mut rules = Vec::new();
         let mut stmt = conn.prepare(
             "SELECT pattern, field, is_regex, case_sensitive, amount, payee_id, payee_mode,
-                    category_id, category_mode, payment, payment_mode
+                    category_id, category_mode, payment, payment_mode, transfer_account_id
              FROM assignment_rules ORDER BY position, id",
         )?;
         let rows = stmt.query_map([], |r| {
@@ -287,6 +294,7 @@ impl Guesser {
                 r.get::<_, String>(8)?,
                 r.get::<_, Option<String>>(9)?,
                 r.get::<_, String>(10)?,
+                r.get::<_, Option<Id>>(11)?,
             ))
         })?;
         for row in rows {
@@ -302,6 +310,7 @@ impl Guesser {
                 cm,
                 payment,
                 paym,
+                transfer_account_id,
             ) = row?;
             let mode = |m: &str| m.parse().unwrap_or(AssignMode::Off);
             let rule = Rule {
@@ -316,6 +325,7 @@ impl Guesser {
                 category_mode: mode(&cm),
                 payment: payment.and_then(|p| p.parse().ok()),
                 payment_mode: mode(&paym),
+                transfer_account_id,
             };
             rules.extend(CompiledRule::new(rule));
         }
@@ -401,6 +411,13 @@ impl Guesser {
             category_lookup.entry(name).or_insert(id);
         }
 
+        let mut account_names = HashMap::new();
+        let mut stmt = conn.prepare("SELECT id, name FROM accounts")?;
+        for row in stmt.query_map([], |r| Ok((r.get::<_, Id>(0)?, r.get::<_, String>(1)?)))? {
+            let (id, name) = row?;
+            account_names.insert(id, name);
+        }
+
         Ok(Guesser {
             rules,
             history,
@@ -409,6 +426,7 @@ impl Guesser {
             payee_defaults,
             category_names,
             category_lookup,
+            account_names,
         })
     }
 
@@ -438,7 +456,7 @@ impl Guesser {
         };
         // 1. Règles : le libellé de la banque tient lieu de mémo et de tiers.
         if let Some(a) = apply_first(&self.rules, &text, &text, line.amount, start)
-            && (a.payee_id.is_some() || a.category_id.is_some())
+            && (a.payee_id.is_some() || a.category_id.is_some() || a.transfer_account_id.is_some())
         {
             return (self.with_default(a), Some(GuessSource::Rule));
         }
@@ -468,9 +486,11 @@ impl Guesser {
         (start, None)
     }
 
-    /// Complète la catégorie avec celle du tiers, si elle manque.
+    /// Complète la catégorie avec celle du tiers, si elle manque (sauf pour
+    /// un virement, qui n'en a pas).
     fn with_default(&self, mut a: Assignment) -> Assignment {
         if a.category_id.is_none()
+            && a.transfer_account_id.is_none()
             && let Some(payee) = a.payee_id
         {
             a.category_id = self.payee_defaults.get(&payee).copied().flatten();
@@ -619,10 +639,15 @@ pub(crate) fn preview(
             }
         }
 
-        let (assignment, guess) = match action {
+        let (mut assignment, guess) = match action {
             LineAction::New => guesser.guess(line),
             _ => (Assignment::default(), None),
         };
+        // Un virement va vers un autre compte que celui du relevé.
+        if assignment.transfer_account_id.is_some() && assignment.transfer_account_id == account_id
+        {
+            assignment.transfer_account_id = None;
+        }
         let expected = match action {
             LineAction::New => schedules
                 .iter()
@@ -654,6 +679,10 @@ pub(crate) fn preview(
             category: assignment
                 .category_id
                 .and_then(|id| guesser.category_names.get(&id).cloned()),
+            transfer_account_id: assignment.transfer_account_id,
+            transfer_account: assignment
+                .transfer_account_id
+                .and_then(|id| guesser.account_names.get(&id).cloned()),
             guess,
             expected,
         });
@@ -771,6 +800,12 @@ impl Writer<'_> {
                             "UPDATE transactions SET category_source = ?2 WHERE id = ?1",
                             params![id, source.as_str()],
                         )?;
+                    }
+                    // Règle de virement : l'autre moitié est reliée ou créée.
+                    if let Some(other) = p.transfer_account_id
+                        && self.make_transfer(id, other)?
+                    {
+                        outcome.transfers += 1;
                     }
                     // Arrivée par le relevé : l'échéance ne sera pas insérée en double.
                     if let Some(e) = &p.expected
