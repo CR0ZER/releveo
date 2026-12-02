@@ -182,7 +182,7 @@ Avancement :
 
 - PR #21, installeur et mises à jour : installeur NSIS en français, sans droits administrateur, qui garde les données à la désinstallation. Mises à jour signées (ta clé, rangée hors du dépôt) depuis les releases GitHub : bandeau « nouvelle version », sauvegarde avant installation, recherche et réglage dans À propos. GitHub Actions étant indisponible, la publication se fait en local : `npm run release`, puis `npm run release -- --brouillon` crée la version en brouillon, publiée à la main. Pas de certificat de signature Windows (payant) : avertissement SmartScreen à la première installation seulement.
 
-**v0.1.0 publiée le 1er décembre 2026.** Reste : réinstaller une fois avec son installeur (celui testé avant la clé ne sait pas se mettre à jour), puis vérifier une vraie mise à jour avec une v0.1.1.
+**v0.1.0 publiée le 1er décembre 2026**, puis **v0.1.1** le 2 décembre pour tester la mise à jour automatique : bandeau, sauvegarde, installation et redémarrage fonctionnent. **Étape 5 terminée.**
 
 🎉 **Fin du MVP : tu peux arrêter HomeBank.** Publication de la **v0.1.0**.
 
