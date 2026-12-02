@@ -184,6 +184,12 @@ Avancement :
 
 **v0.1.0 publiée le 1er décembre 2026**, puis **v0.1.1** le 2 décembre pour tester la mise à jour automatique : bandeau, sauvegarde, installation et redémarrage fonctionnent. **Étape 5 terminée.**
 
+### Retours d'usage, après la v0.1
+
+- PR #22, règle de virement : une règle peut faire d'une opération un virement vers un autre compte ; l'opération inverse déjà présente est reliée, sinon créée (pas de doublon à l'import du relevé de l'autre compte). Publiée en **v0.2.0**.
+- À faire : **rapprochement par relevé** (tes relevés vont du 12 au 12). Bouton « Rapprocher » : date et solde de début, date et solde de fin ; Releveo compare les soldes, affiche ses soldes et les totaux des débits et des crédits de la période, propose de rapprocher toutes les opérations entre les deux dates, et en cas d'écart, cherche l'explication (opération oubliée ou en double, saisie dans le mauvais sens, chiffres inversés).
+- À faire : message clair au lancement quand la base vient d'une version plus récente de Releveo (aujourd'hui l'app ne démarre pas).
+
 🎉 **Fin du MVP : tu peux arrêter HomeBank.** Publication de la **v0.1.0**.
 
 ---
