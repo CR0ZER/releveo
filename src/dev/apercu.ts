@@ -75,6 +75,9 @@ export function installApercu() {
     payee: string | null;
     category: string | null;
     accountName: string;
+    accountId: number;
+    status: string;
+    pending: boolean;
   };
   const allTxns = () => {
     const byId = new Map<number, Txn>();
@@ -83,6 +86,62 @@ export function installApercu() {
       for (const t of (detail as { transactions: Txn[] }).transactions) byId.set(t.id, t);
     }
     return [...byId.values()].sort((a, b) => b.date.localeCompare(a.date));
+  };
+  type StatementIn = {
+    accountId: number;
+    startOn: string;
+    startBalance: number;
+    endOn: string;
+    endBalance: number;
+  };
+  const statementCheck = (st: StatementIn) => {
+    const counted = allTxns().filter(
+      (t) => t.accountId === st.accountId && !t.pending && !["void", "remind"].includes(t.status),
+    );
+    const initial = data.accountsAdmin.find((x) => x.id === st.accountId)?.initialBalance ?? 0;
+    const sum = (list: Txn[]) => list.reduce((n, t) => n + t.amount, 0);
+    const startBalance = initial + sum(counted.filter((t) => t.date < st.startOn));
+    const endBalance = initial + sum(counted.filter((t) => t.date <= st.endOn));
+    const inside = counted
+      .filter((t) => t.date >= st.startOn && t.date <= st.endOn)
+      .sort((x, y) => x.date.localeCompare(y.date));
+    const startGap = st.startBalance - startBalance;
+    const endGap = st.endBalance - endBalance;
+    const gap = endGap - startGap;
+    const op = (t: Txn) => ({
+      id: t.id,
+      date: t.date,
+      amount: t.amount,
+      payee: t.payee,
+      memo: t.memo,
+    });
+    const hints = [];
+    if (gap !== 0) {
+      const extra = inside.filter((t) => t.amount === -gap);
+      if (extra.length) hints.push({ kind: "extra", amount: -gap, ops: extra.map(op) });
+      const flipped = gap % 2 === 0 ? inside.filter((t) => t.amount === -gap / 2) : [];
+      if (flipped.length)
+        hints.push({ kind: "wrong_sign", amount: -gap / 2, ops: flipped.map(op) });
+      if (gap % 9 === 0) hints.push({ kind: "digits", amount: gap, ops: [] });
+      hints.push({ kind: "missing", amount: gap, ops: [] });
+      const dupes = inside.filter((t) =>
+        inside.some((u) => u.id !== t.id && u.date === t.date && u.amount === t.amount),
+      );
+      if (dupes.length) hints.push({ kind: "duplicate", amount: 0, ops: dupes.map(op) });
+      hints.sort((x, y) => Number(x.ops.length === 0) - Number(y.ops.length === 0));
+    }
+    return {
+      startBalance,
+      endBalance,
+      credits: sum(inside.filter((t) => t.amount > 0)),
+      debits: -sum(inside.filter((t) => t.amount < 0)),
+      count: inside.length,
+      toReconcile: inside.filter((t) => t.status !== "reconciled").length,
+      startGap,
+      endGap,
+      periodGap: gap,
+      hints,
+    };
   };
   const ruleFields = (input: Record<string, unknown>) => {
     const name = (id: unknown) => data.categories.find((c) => c.id === id)?.fullName ?? null;
@@ -529,6 +588,11 @@ export function installApercu() {
     set_status: (a) => (a?.transactionIds as unknown[] | undefined)?.length ?? 0,
     set_category: () => null,
     reconcile_transactions: (a) => (a?.transactionIds as unknown[] | undefined)?.length ?? 0,
+    // Rapprochement par relevé : calculé sur les opérations de l'aperçu (sans
+    // les pistes « chiffres inversés » et « hors du relevé »).
+    statement_start: () => ({ startOn: "2026-10-12", startBalance: null }),
+    statement_check: (a) => statementCheck(a?.statement as StatementIn),
+    reconcile_statement: (a) => statementCheck(a?.statement as StatementIn).toReconcile,
     payees: () => payees,
     categories_admin: () => cats,
     accounts_admin: () => accounts,

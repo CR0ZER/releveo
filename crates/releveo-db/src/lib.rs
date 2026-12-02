@@ -14,6 +14,7 @@ mod read;
 mod rules;
 mod schedules;
 mod snapshot;
+mod statement;
 mod write;
 mod year;
 
@@ -46,6 +47,9 @@ pub use schedules::{InsertedSchedules, MAX_CATCH_UP, ScheduleEdit, ScheduleRow, 
 pub use snapshot::{
     SnapAccount, SnapBudget, SnapCategory, SnapCurrency, SnapPayee, SnapRule, SnapSplit,
     SnapTemplate, SnapTransaction, WalletSnapshot,
+};
+pub use statement::{
+    GapHint, HintKind, NEAR_DAYS, StatementBalances, StatementCheck, StatementStart, SuspectOp,
 };
 pub use write::{
     BulkEdit, BulkOutcome, EditTransaction, NewAccount, NewCategory, NewCurrency, NewPayee,
@@ -304,6 +308,17 @@ impl Database {
     /// Règle proposée à partir d'une opération.
     pub fn rule_draft(&self, transaction: Id) -> Result<RuleDraft> {
         rules::rule_draft(&self.conn, transaction)
+    }
+
+    /// Les soldes d'un relevé face à ceux de Releveo, et les pistes s'ils
+    /// ne correspondent pas.
+    pub fn statement_check(&self, balances: &StatementBalances) -> Result<StatementCheck> {
+        statement::check(&self.conn, balances)
+    }
+
+    /// Où reprendre le prochain relevé d'un compte.
+    pub fn statement_start(&self, account: Id) -> Result<StatementStart> {
+        statement::start(&self.conn, account)
     }
 
     /// Comptes avec tout ce qui se modifie, pour l'écran de gestion.

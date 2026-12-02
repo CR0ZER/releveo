@@ -1,4 +1,4 @@
-import { CalendarRange, Check, FileDown, Plus } from "lucide-react";
+import { CalendarRange, Check, FileDown, Plus, Scale } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { Amount } from "@/components/money/amount";
 import { Button } from "@/components/ui/button";
@@ -36,6 +36,7 @@ import {
 } from "@/features/releves/month-ledger";
 import { MonthRail, type RailMonth } from "@/features/releves/month-rail";
 import { type SelectionActions, SelectionBar } from "@/features/releves/selection-bar";
+import { StatementDialog } from "@/features/releves/statement-dialog";
 import { type Step, StatementSteps } from "@/features/releves/statement-steps";
 import {
   TransactionDialog,
@@ -182,6 +183,7 @@ function MonthsView() {
   const [ruleDraft, setRuleDraft] = useState<RuleDraft | null>(null);
   const [scheduleFrom, setScheduleFrom] = useState<TransactionRow | null>(null);
   const [bulk, setBulk] = useState<TransactionRow[] | null>(null);
+  const [statementOpen, setStatementOpen] = useState(false);
   const [yearShown, setYearShown] = useState<number | null>(null);
   const [searching, setSearching] = useState<string | null>(null);
   const [pendingSelect, setPendingSelect] = useState<number | null>(null);
@@ -623,6 +625,18 @@ function MonthsView() {
                 <FileDown />
                 Importer un relevé
               </Button>
+              {accountId !== null && (
+                <Button
+                  size="lg"
+                  variant="outline"
+                  onClick={() => setStatementOpen(true)}
+                  title="Comparer les soldes d'un relevé et rapprocher toute sa période"
+                  className="h-10 rounded-lg px-4"
+                >
+                  <Scale />
+                  Rapprocher un relevé
+                </Button>
+              )}
               {toCategorize > 0 ? (
                 <Button
                   size="lg"
@@ -758,6 +772,19 @@ function MonthsView() {
                 .filter(Boolean)
                 .join(", ") + (created > 0 ? ". Les nouvelles sont à pointer." : "."),
             );
+          }}
+        />
+      )}
+      {statementOpen && accountId !== null && month && (
+        <StatementDialog
+          accountId={accountId}
+          accountName={open.find((a) => a.id === accountId)?.name ?? ""}
+          currency={currency}
+          month={month}
+          onClose={() => setStatementOpen(false)}
+          onSaved={(message) => {
+            reset();
+            setNotice(message);
           }}
         />
       )}

@@ -9,6 +9,8 @@ import {
   type MonthDetail_Serialize as MonthDetail,
   type MonthSummary,
   type RuleInput_Deserialize as RuleInput,
+  type StatementCheck_Serialize as StatementCheck,
+  type StatementInput,
   type StatementPlanInput,
   type TransactionInput_Deserialize as TransactionInput,
   type TransactionRow_Serialize as TransactionRow,
@@ -20,6 +22,8 @@ export type {
   ImportReport,
   MonthDetail,
   MonthSummary,
+  StatementCheck,
+  StatementInput,
   TransactionInput,
   TransactionRow,
   WalletStats,
@@ -116,6 +120,33 @@ export function useReconcileTransactions() {
   const client = useQueryClient();
   return useMutation({
     mutationFn: (ids: number[]) => commands.reconcileTransactions(ids),
+    onSuccess: () => client.invalidateQueries({ queryKey: WALLET }),
+  });
+}
+
+/** Les soldes d'un relevé face à ceux de Releveo (`null` : relevé incomplet). */
+export function useStatementCheck(input: StatementInput | null) {
+  return useQuery({
+    queryKey: [...WALLET, "statement-check", input],
+    queryFn: () => commands.statementCheck(input as StatementInput),
+    enabled: input !== null,
+    placeholderData: (previous) => previous,
+    retry: false,
+  });
+}
+
+/** Où reprendre le prochain relevé d'un compte. */
+export function useStatementStart(accountId: number) {
+  return useQuery({
+    queryKey: [...WALLET, "statement-start", accountId],
+    queryFn: () => commands.statementStart(accountId),
+  });
+}
+
+export function useReconcileStatement() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (input: StatementInput) => commands.reconcileStatement(input),
     onSuccess: () => client.invalidateQueries({ queryKey: WALLET }),
   });
 }
