@@ -288,6 +288,19 @@ export function installApercu() {
       return options.includes("ofx") ? bankFile : "exemple.xhb";
     },
     // Une version plus récente, pour voir le bandeau.
+    startup_problem: () =>
+      mode === "base-recente" || mode === "base-illisible"
+        ? {
+            newerDatabase: mode === "base-recente",
+            message:
+              mode === "base-recente"
+                ? "la base vient d'une version plus récente de Releveo (schéma 5, cette version lit jusqu'au schéma 4)"
+                : "erreur SQLite : file is not a database",
+            appVersion: "0.3.1",
+            dbPath: "%APPDATA%/com.releveo.desktop/releveo.db",
+          }
+        : null,
+    open_latest_release: () => null,
     "plugin:updater|check": () => ({
       rid: 1,
       currentVersion: "0.1.0",

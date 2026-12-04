@@ -33,11 +33,14 @@ export function useUpdate(enabled: boolean) {
   });
 }
 
-/** Sauvegarde, téléchargement, installation, redémarrage. */
-export function useInstallUpdate() {
+/**
+ * Sauvegarde, téléchargement, installation, redémarrage. Sans sauvegarde
+ * (`backup: false`) quand la base n'a pas pu être ouverte.
+ */
+export function useInstallUpdate({ backup = true }: { backup?: boolean } = {}) {
   return useMutation({
     mutationFn: async (update: Update) => {
-      await commands.backupBeforeUpdate();
+      if (backup) await commands.backupBeforeUpdate();
       await update.downloadAndInstall();
       await relaunch();
     },
