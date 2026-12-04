@@ -10,7 +10,7 @@ mod commands;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
-use releveo_db::Database;
+use releveo_db::{Database, DbError};
 use tauri::Manager;
 use tauri_specta::{Builder, collect_commands};
 
@@ -68,9 +68,27 @@ pub struct AppState {
     pub db: Mutex<Database>,
 }
 
+/// La base n'a pas pu être ouverte au démarrage : l'app s'ouvre quand même et
+/// l'explique, au lieu de se fermer sans rien dire.
+#[derive(Debug, Clone, serde::Serialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct StartupProblem {
+    /// La base vient d'une version plus récente de Releveo : il faut mettre à jour.
+    pub newer_database: bool,
+    pub message: String,
+    /// Version de cette app.
+    pub app_version: String,
+    pub db_path: String,
+}
+
+/// Problème rencontré au démarrage, s'il y en a un.
+pub struct Startup(pub Option<StartupProblem>);
+
 /// Liste des commandes exposées à l'interface.
 pub fn specta_builder() -> Builder<tauri::Wry> {
     Builder::<tauri::Wry>::new().commands(collect_commands![
+        commands::startup_problem,
+        commands::open_latest_release,
         commands::app_info,
         commands::wallet_stats,
         commands::accounts,
@@ -174,7 +192,20 @@ pub fn run() {
             builder.mount_events(app);
 
             let data_dir = app.path().app_data_dir()?;
-            let db = Database::open(data_dir.join(DB_FILE_NAME))?;
+            let db_path = data_dir.join(DB_FILE_NAME);
+            let db = match Database::open(&db_path) {
+                Ok(db) => db,
+                Err(e) => {
+                    eprintln!("base impossible à ouvrir : {e}");
+                    app.manage(Startup(Some(StartupProblem {
+                        newer_database: matches!(e, DbError::TooNew { .. }),
+                        message: e.to_string(),
+                        app_version: env!("CARGO_PKG_VERSION").to_owned(),
+                        db_path: db_path.display().to_string(),
+                    })));
+                    return Ok(());
+                }
+            };
             // Sauvegarde du jour à l'ouverture, si elle manque (l'app a pu
             // s'arrêter sans sauvegarder). Un échec ne doit pas empêcher
             // d'utiliser l'app.
@@ -184,6 +215,7 @@ pub fn run() {
                 eprintln!("sauvegarde automatique impossible : {e}");
             }
             app.manage(AppState { db: Mutex::new(db) });
+            app.manage(Startup(None));
             Ok(())
         })
         .build(tauri::generate_context!())

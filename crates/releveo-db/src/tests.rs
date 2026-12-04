@@ -2398,6 +2398,32 @@ fn regle_proposee_depuis_un_virement() {
     assert_eq!(draft.transfer_account_id, Some(f.livret));
 }
 
+// --- Base d'une version plus récente ----------------------------------------------
+
+#[test]
+fn base_d_une_version_plus_recente() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("releveo.db");
+    drop(Database::open(&path).unwrap());
+    {
+        let conn = rusqlite::Connection::open(&path).unwrap();
+        conn.pragma_update(None, "user_version", SCHEMA_VERSION + 1)
+            .unwrap();
+    }
+    match Database::open(&path) {
+        Err(DbError::TooNew { found, supported }) => {
+            assert_eq!((found, supported), (SCHEMA_VERSION + 1, SCHEMA_VERSION));
+        }
+        other => panic!("attendu TooNew, obtenu {:?}", other.map(|_| ())),
+    }
+    // Rien n'a été modifié.
+    let conn = rusqlite::Connection::open(&path).unwrap();
+    let v: u32 = conn
+        .pragma_query_value(None, "user_version", |r| r.get(0))
+        .unwrap();
+    assert_eq!(v, SCHEMA_VERSION + 1);
+}
+
 // --- Rapprochement par relevé ------------------------------------------------------
 
 fn releve(f: &Fixture, start_balance: i64, end_balance: i64) -> StatementBalances {

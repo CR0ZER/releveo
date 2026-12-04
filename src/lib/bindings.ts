@@ -8,6 +8,13 @@ import type { InvokeOptions } from "@tauri-apps/api/core";
 
 /** Commands */
 export const commands = {
+	/**
+	 *  Le problème rencontré à l'ouverture de la base, s'il y en a un : l'interface
+	 *  l'affiche à la place des pages.
+	 */
+	startupProblem: (options?: InvokeOptions) => __TAURI_INVOKE<StartupProblem | null>("startup_problem", undefined, options),
+	/**  Ouvre la page de la dernière version de Releveo dans le navigateur. */
+	openLatestRelease: (options?: InvokeOptions) => __TAURI_INVOKE<null>("open_latest_release", undefined, options),
 	appInfo: (options?: InvokeOptions) => __TAURI_INVOKE<AppInfo_Serialize>("app_info", undefined, options),
 	/**  Nombre d'éléments du portefeuille (vide = rien d'importé encore). */
 	walletStats: (options?: InvokeOptions) => __TAURI_INVOKE<WalletStats_Serialize>("wallet_stats", undefined, options),
@@ -1438,6 +1445,19 @@ export type SplitLine_Serialize = {
 	category: string | null,
 	amount: number,
 	memo: string | null,
+};
+
+/**
+ *  La base n'a pas pu être ouverte au démarrage : l'app s'ouvre quand même et
+ *  l'explique, au lieu de se fermer sans rien dire.
+ */
+export type StartupProblem = {
+	/**  La base vient d'une version plus récente de Releveo : il faut mettre à jour. */
+	newerDatabase: boolean,
+	message: string,
+	/**  Version de cette app. */
+	appVersion: string,
+	dbPath: string,
 };
 
 /**  Le relevé vu par Releveo. */

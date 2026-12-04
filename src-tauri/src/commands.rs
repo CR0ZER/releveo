@@ -48,6 +48,27 @@ fn today() -> chrono::NaiveDate {
     chrono::Local::now().date_naive()
 }
 
+/// Le problème rencontré à l'ouverture de la base, s'il y en a un : l'interface
+/// l'affiche à la place des pages.
+#[tauri::command]
+#[specta::specta]
+pub fn startup_problem(state: State<'_, crate::Startup>) -> Option<crate::StartupProblem> {
+    state.0.clone()
+}
+
+/// Ouvre la page de la dernière version de Releveo dans le navigateur.
+#[tauri::command]
+#[specta::specta]
+pub fn open_latest_release(app: tauri::AppHandle) -> CommandResult<()> {
+    use tauri_plugin_opener::OpenerExt;
+    app.opener()
+        .open_url(
+            "https://github.com/CR0ZER/releveo/releases/latest",
+            None::<&str>,
+        )
+        .map_err(|e| CommandError::new(e.to_string()))
+}
+
 /// Informations générales sur l'application et sa base de données.
 #[derive(Debug, Serialize, Type)]
 #[serde(rename_all = "camelCase")]

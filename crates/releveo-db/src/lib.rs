@@ -57,14 +57,18 @@ pub use write::{
 
 /// Liste ordonnée des migrations. Ne jamais modifier une migration publiée :
 /// toujours en ajouter une nouvelle à la fin.
-static MIGRATIONS: LazyLock<Migrations<'static>> = LazyLock::new(|| {
-    Migrations::new(vec![
-        M::up(include_str!("../migrations/0001_init.sql")),
-        M::up(include_str!("../migrations/0002_schema.sql")),
-        M::up(include_str!("../migrations/0003_import_bancaire.sql")),
-        M::up(include_str!("../migrations/0004_regle_virement.sql")),
-    ])
-});
+const MIGRATION_FILES: &[&str] = &[
+    include_str!("../migrations/0001_init.sql"),
+    include_str!("../migrations/0002_schema.sql"),
+    include_str!("../migrations/0003_import_bancaire.sql"),
+    include_str!("../migrations/0004_regle_virement.sql"),
+];
+
+/// Version du schéma que cette version de Releveo sait lire (et écrit).
+pub const SCHEMA_VERSION: u32 = MIGRATION_FILES.len() as u32;
+
+static MIGRATIONS: LazyLock<Migrations<'static>> =
+    LazyLock::new(|| Migrations::new(MIGRATION_FILES.iter().map(|sql| M::up(sql)).collect()));
 
 #[derive(Debug, thiserror::Error)]
 pub enum DbError {
@@ -79,6 +83,12 @@ pub enum DbError {
     Migration(#[from] rusqlite_migration::Error),
     #[error("{0}")]
     Invalid(String),
+    /// La base a été mise à jour par une version plus récente de Releveo :
+    /// cette version ne sait pas la lire, et n'y touche pas.
+    #[error(
+        "la base vient d'une version plus récente de Releveo (schéma {found}, cette version lit jusqu'au schéma {supported})"
+    )]
+    TooNew { found: u32, supported: u32 },
 }
 
 pub type Result<T> = std::result::Result<T, DbError>;
@@ -110,6 +120,14 @@ impl Database {
 
     fn init(mut conn: Connection, path: Option<PathBuf>) -> Result<Self> {
         conn.pragma_update(None, "foreign_keys", "ON")?;
+        // Base écrite par une version plus récente : on n'y touche pas.
+        let found: u32 = conn.pragma_query_value(None, "user_version", |row| row.get(0))?;
+        if found > SCHEMA_VERSION {
+            return Err(DbError::TooNew {
+                found,
+                supported: SCHEMA_VERSION,
+            });
+        }
         // WAL : écritures plus sûres en cas de coupure, lectures non bloquées.
         if path.is_some() {
             conn.pragma_update(None, "journal_mode", "WAL")?;
