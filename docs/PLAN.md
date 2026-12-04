@@ -187,7 +187,8 @@ Avancement :
 ### Retours d'usage, après la v0.1
 
 - PR #22, règle de virement : une règle peut faire d'une opération un virement vers un autre compte ; l'opération inverse déjà présente est reliée, sinon créée (pas de doublon à l'import du relevé de l'autre compte). Publiée en **v0.2.0**.
-- À faire : **rapprochement par relevé** (tes relevés vont du 12 au 12). Bouton « Rapprocher » : date et solde de début, date et solde de fin ; Releveo compare les soldes, affiche ses soldes et les totaux des débits et des crédits de la période, propose de rapprocher toutes les opérations entre les deux dates, et en cas d'écart, cherche l'explication (opération oubliée ou en double, saisie dans le mauvais sens, chiffres inversés).
+- PR #23, rapprochement par relevé : bouton principal « Rapprocher un relevé » (dates et soldes de début et de fin, entrées et sorties de la période, contrôle croisé, pistes pour un écart : en trop, mauvais sens, chiffres inversés, manquante ou datée hors du relevé, doublon), puis rapprochement de toute la période. « Importer un relevé » devient le bouton secondaire ; le bouton Catégoriser / Pointer disparaît.
+- À faire : **interrupteur Mois | Année** dans Relevés, à la place du bouton « Année » : en mode Année, toute la page passe à l'année (frise des années, totaux, opérations et catégories de l'année). Le tableau des 12 mois par catégorie est supprimé (doublon avec Analyse).
 - À faire : message clair au lancement quand la base vient d'une version plus récente de Releveo (aujourd'hui l'app ne démarre pas).
 
 🎉 **Fin du MVP : tu peux arrêter HomeBank.** Publication de la **v0.1.0**.
