@@ -323,6 +323,73 @@ pub fn reconcile_transactions(
     Ok(n as u32)
 }
 
+/// Un relevé lu par l'utilisateur : ses dates et ses soldes.
+#[derive(Debug, Clone, serde::Deserialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct StatementInput {
+    pub account_id: u32,
+    /// Premier jour : le solde est celui d'avant les opérations de ce jour.
+    pub start_on: String,
+    #[specta(type = specta_typescript::Number)]
+    pub start_balance: i64,
+    /// Dernier jour : le solde inclut les opérations de ce jour.
+    pub end_on: String,
+    #[specta(type = specta_typescript::Number)]
+    pub end_balance: i64,
+}
+
+impl TryFrom<StatementInput> for releveo_db::StatementBalances {
+    type Error = CommandError;
+    fn try_from(i: StatementInput) -> Result<Self, Self::Error> {
+        let date = |d: &str| {
+            d.trim()
+                .parse()
+                .map_err(|_| CommandError::new(format!("date invalide : « {d} »")))
+        };
+        Ok(releveo_db::StatementBalances {
+            account_id: Id::from(i.account_id),
+            start_on: date(&i.start_on)?,
+            start_balance: i.start_balance,
+            end_on: date(&i.end_on)?,
+            end_balance: i.end_balance,
+        })
+    }
+}
+
+/// Compare les soldes d'un relevé à ceux de Releveo, avec les pistes pour un écart.
+#[tauri::command]
+#[specta::specta]
+pub fn statement_check(
+    state: State<'_, AppState>,
+    statement: StatementInput,
+) -> CommandResult<releveo_db::StatementCheck> {
+    let s = statement.try_into()?;
+    Ok(db(&state)?.statement_check(&s)?)
+}
+
+/// Rapproche toutes les opérations d'un relevé dont les soldes correspondent.
+/// Renvoie le nombre d'opérations rapprochées.
+#[tauri::command]
+#[specta::specta]
+pub fn reconcile_statement(
+    state: State<'_, AppState>,
+    statement: StatementInput,
+) -> CommandResult<u32> {
+    let s = statement.try_into()?;
+    let n = db(&state)?.write(|w| w.reconcile_statement(&s))?;
+    Ok(n as u32)
+}
+
+/// Où reprendre le prochain relevé d'un compte : date et solde de début.
+#[tauri::command]
+#[specta::specta]
+pub fn statement_start(
+    state: State<'_, AppState>,
+    account_id: u32,
+) -> CommandResult<releveo_db::StatementStart> {
+    Ok(db(&state)?.statement_start(Id::from(account_id))?)
+}
+
 /// Importe un portefeuille HomeBank (`.xhb`) dans le portefeuille, qui doit
 /// être vide. Renvoie le rapport : éléments importés, soldes, écarts.
 #[tauri::command]

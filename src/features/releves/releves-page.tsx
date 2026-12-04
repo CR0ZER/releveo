@@ -1,4 +1,4 @@
-import { CalendarRange, Check, FileDown, Plus } from "lucide-react";
+import { CalendarRange, Check, FileDown, Plus, Scale } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { Amount } from "@/components/money/amount";
 import { Button } from "@/components/ui/button";
@@ -36,6 +36,7 @@ import {
 } from "@/features/releves/month-ledger";
 import { MonthRail, type RailMonth } from "@/features/releves/month-rail";
 import { type SelectionActions, SelectionBar } from "@/features/releves/selection-bar";
+import { StatementDialog } from "@/features/releves/statement-dialog";
 import { type Step, StatementSteps } from "@/features/releves/statement-steps";
 import {
   TransactionDialog,
@@ -182,6 +183,7 @@ function MonthsView() {
   const [ruleDraft, setRuleDraft] = useState<RuleDraft | null>(null);
   const [scheduleFrom, setScheduleFrom] = useState<TransactionRow | null>(null);
   const [bulk, setBulk] = useState<TransactionRow[] | null>(null);
+  const [statementOpen, setStatementOpen] = useState(false);
   const [yearShown, setYearShown] = useState<number | null>(null);
   const [searching, setSearching] = useState<string | null>(null);
   const [pendingSelect, setPendingSelect] = useState<number | null>(null);
@@ -445,7 +447,6 @@ function MonthsView() {
   // --- Parcours du relevé ---------------------------------------------------
   const toCategorize = rows.filter(needsCategory).length;
   const toCheck = rows.filter(needsCheck).length;
-  const pointed = rows.filter((t) => isActive(t) && t.status === "cleared");
   const reconciled = d?.summary.state === "reconciled";
 
   const steps: Step[] = [
@@ -458,22 +459,6 @@ function MonthsView() {
     { label: "Pointer", detail: toCheck ? String(toCheck) : undefined, done: toCheck === 0 },
     { label: "Rapprocher avec le relevé", done: reconciled },
   ];
-
-  const showLedger = (f: LedgerFilter) => {
-    setFilter(f);
-    setQuery("");
-    selection.clear();
-    document
-      .getElementById("operations-du-mois")
-      ?.scrollIntoView({ behavior: "smooth", block: "start" });
-  };
-
-  const reconcilePointed = () => {
-    setFilter("all");
-    setQuery("");
-    selection.replace(pointed.map((t) => t.id));
-    setConfirm({ kind: "reconcile", rows: pointed });
-  };
 
   const stepDone =
     !query.trim() &&
@@ -568,7 +553,7 @@ function MonthsView() {
             </div>
           </div>
         ) : (
-          <header className="flex flex-wrap items-start justify-between gap-6">
+          <header className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-6">
             <div className="flex flex-col gap-3">
               <h1 className="font-display text-[44px] leading-none font-semibold tracking-[-0.035em]">
                 {monthTitle(month)}
@@ -602,7 +587,7 @@ function MonthsView() {
                 </span>
               </p>
             </div>
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="flex items-center gap-2">
               <Button
                 size="lg"
                 variant="ghost"
@@ -623,36 +608,20 @@ function MonthsView() {
                 <FileDown />
                 Importer un relevé
               </Button>
-              {toCategorize > 0 ? (
-                <Button
-                  size="lg"
-                  onClick={() => showLedger("uncategorized")}
-                  className="h-10 rounded-lg px-5"
-                >
-                  Catégoriser {toCategorize} opération{toCategorize > 1 ? "s" : ""}
-                </Button>
-              ) : toCheck > 0 ? (
-                <Button
-                  size="lg"
-                  onClick={() => showLedger("unchecked")}
-                  className="h-10 rounded-lg px-5"
-                >
-                  Pointer {toCheck} opération{toCheck > 1 ? "s" : ""}
-                </Button>
-              ) : pointed.length > 0 && accountId !== null ? (
-                <Button size="lg" onClick={reconcilePointed} className="h-10 rounded-lg px-5">
-                  Rapprocher {plural(pointed.length, "opération pointée", "opérations pointées")}
-                </Button>
-              ) : reconciled ? (
-                <p className="flex h-10 items-center gap-2 text-[15px] font-medium text-income">
-                  <Check className="size-4" strokeWidth={2.5} aria-hidden="true" />
-                  Mois rapproché
-                </p>
-              ) : accountId === null ? (
-                <p className="flex h-10 items-center text-sm text-muted-foreground">
-                  Choisis un compte pour le rapprocher
-                </p>
-              ) : null}
+              <Button
+                size="lg"
+                onClick={() => setStatementOpen(true)}
+                disabled={accountId === null}
+                title={
+                  accountId === null
+                    ? "Choisis un compte pour rapprocher son relevé"
+                    : "Comparer les soldes d'un relevé et rapprocher toute sa période"
+                }
+                className="h-10 rounded-lg px-5"
+              >
+                <Scale />
+                Rapprocher un relevé
+              </Button>
             </div>
           </header>
         )}
@@ -758,6 +727,19 @@ function MonthsView() {
                 .filter(Boolean)
                 .join(", ") + (created > 0 ? ". Les nouvelles sont à pointer." : "."),
             );
+          }}
+        />
+      )}
+      {statementOpen && accountId !== null && month && (
+        <StatementDialog
+          accountId={accountId}
+          accountName={open.find((a) => a.id === accountId)?.name ?? ""}
+          currency={currency}
+          month={month}
+          onClose={() => setStatementOpen(false)}
+          onSaved={(message) => {
+            reset();
+            setNotice(message);
           }}
         />
       )}

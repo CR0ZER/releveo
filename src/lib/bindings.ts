@@ -44,6 +44,15 @@ export const commands = {
 	 *  rapprochées et verrouillées. Renvoie le nombre d'opérations rapprochées.
 	 */
 	reconcileTransactions: (transactionIds: number[], options?: InvokeOptions) => __TAURI_INVOKE<number>("reconcile_transactions", { transactionIds }, options),
+	/**  Compare les soldes d'un relevé à ceux de Releveo, avec les pistes pour un écart. */
+	statementCheck: (statement: StatementInput, options?: InvokeOptions) => __TAURI_INVOKE<StatementCheck_Serialize>("statement_check", { statement }, options),
+	/**
+	 *  Rapproche toutes les opérations d'un relevé dont les soldes correspondent.
+	 *  Renvoie le nombre d'opérations rapprochées.
+	 */
+	reconcileStatement: (statement: StatementInput, options?: InvokeOptions) => __TAURI_INVOKE<number>("reconcile_statement", { statement }, options),
+	/**  Où reprendre le prochain relevé d'un compte : date et solde de début. */
+	statementStart: (accountId: number, options?: InvokeOptions) => __TAURI_INVOKE<StatementStart_Serialize>("statement_start", { accountId }, options),
 	/**  Tous les tiers, les plus utilisés d'abord. */
 	payees: (options?: InvokeOptions) => __TAURI_INVOKE<PayeeOption_Serialize[]>("payees", undefined, options),
 	/**  Ajoute une opération. Renvoie son identifiant. */
@@ -814,6 +823,27 @@ export type FilterResult_Serialize = {
 	months: MonthBucket[],
 };
 
+/**  Une piste pour expliquer l'écart. */
+export type GapHint = GapHint_Serialize | GapHint_Deserialize;
+
+/**  Une piste pour expliquer l'écart. */
+export type GapHint_Deserialize = {
+	kind: HintKind,
+	/**  Montant en cause : celui de l'opération qui manque, ou de celles listées. */
+	amount: number,
+	/**  Les opérations suspectes (vide si l'opération manque dans Releveo). */
+	ops: SuspectOp_Deserialize[],
+};
+
+/**  Une piste pour expliquer l'écart. */
+export type GapHint_Serialize = {
+	kind: HintKind,
+	/**  Montant en cause : celui de l'opération qui manque, ou de celles listées. */
+	amount: number,
+	/**  Les opérations suspectes (vide si l'opération manque dans Releveo). */
+	ops: SuspectOp_Serialize[],
+};
+
 /**  D'où vient le tiers ou la catégorie proposés. */
 export type GuessSource = 
 /**  Une règle d'affectation. */
@@ -824,6 +854,18 @@ export type GuessSource =
 "payee" | 
 /**  La catégorie indiquée dans le fichier. */
 "file";
+
+export type HintKind = 
+/**  Une opération de ce montant manque (oubliée, ou datée hors du relevé). */
+"missing" | 
+/**  Une opération de ce montant est en trop (en double, ou pas sur ce relevé). */
+"extra" | 
+/**  Une opération a été saisie dans le mauvais sens. */
+"wrong_sign" | 
+/**  Deux opérations le même jour, du même montant. */
+"duplicate" | 
+/**  Deux chiffres inversés dans un montant (écart multiple de 9). */
+"digits";
 
 /**  Une ligne du relevé dans l'aperçu. */
 export type ImportLine = ImportLine_Serialize | ImportLine_Deserialize;
@@ -1390,6 +1432,68 @@ export type SplitLine_Serialize = {
 	memo: string | null,
 };
 
+/**  Le relevé vu par Releveo. */
+export type StatementCheck = StatementCheck_Serialize | StatementCheck_Deserialize;
+
+/**  Le relevé vu par Releveo. */
+export type StatementCheck_Deserialize = {
+	/**  Solde de Releveo avant les opérations du premier jour. */
+	startBalance: number,
+	/**  Solde de Releveo après les opérations du dernier jour. */
+	endBalance: number,
+	/**  Total des entrées de la période. */
+	credits: number,
+	/**  Total des sorties de la période, en positif. */
+	debits: number,
+	/**  Opérations de la période. */
+	count: number,
+	/**  Parmi elles, celles qui ne sont pas encore rapprochées. */
+	toReconcile: number,
+	/**  Banque − Releveo, au début. */
+	startGap: number,
+	/**  Banque − Releveo, à la fin. */
+	endGap: number,
+	/**  Écart né pendant la période : mouvement de la banque − mouvement de Releveo. */
+	periodGap: number,
+	/**  Pistes pour l'écart de la période, les plus probables d'abord. */
+	hints: GapHint_Deserialize[],
+};
+
+/**  Le relevé vu par Releveo. */
+export type StatementCheck_Serialize = {
+	/**  Solde de Releveo avant les opérations du premier jour. */
+	startBalance: number,
+	/**  Solde de Releveo après les opérations du dernier jour. */
+	endBalance: number,
+	/**  Total des entrées de la période. */
+	credits: number,
+	/**  Total des sorties de la période, en positif. */
+	debits: number,
+	/**  Opérations de la période. */
+	count: number,
+	/**  Parmi elles, celles qui ne sont pas encore rapprochées. */
+	toReconcile: number,
+	/**  Banque − Releveo, au début. */
+	startGap: number,
+	/**  Banque − Releveo, à la fin. */
+	endGap: number,
+	/**  Écart né pendant la période : mouvement de la banque − mouvement de Releveo. */
+	periodGap: number,
+	/**  Pistes pour l'écart de la période, les plus probables d'abord. */
+	hints: GapHint_Serialize[],
+};
+
+/**  Un relevé lu par l'utilisateur : ses dates et ses soldes. */
+export type StatementInput = {
+	accountId: number,
+	/**  Premier jour : le solde est celui d'avant les opérations de ce jour. */
+	startOn: string,
+	startBalance: number,
+	/**  Dernier jour : le solde inclut les opérations de ce jour. */
+	endOn: string,
+	endBalance: number,
+};
+
 /**  Choix de l'utilisateur pour un relevé du fichier. */
 export type StatementPlanInput = {
 	/**  Position du relevé dans le fichier. */
@@ -1446,6 +1550,46 @@ export type StatementPreview_Serialize = {
 	newCount: number,
 	matchedCount: number,
 	duplicateCount: number,
+};
+
+/**  Où reprendre le prochain relevé d'un compte. */
+export type StatementStart = StatementStart_Serialize | StatementStart_Deserialize;
+
+/**  Où reprendre le prochain relevé d'un compte. */
+export type StatementStart_Deserialize = {
+	/**  Le lendemain du dernier relevé rapproché. */
+	startOn?: string | null,
+	/**  Le solde de fin du dernier relevé rapproché dans Releveo. */
+	startBalance?: number | null,
+};
+
+/**  Où reprendre le prochain relevé d'un compte. */
+export type StatementStart_Serialize = {
+	/**  Le lendemain du dernier relevé rapproché. */
+	startOn: string | null,
+	/**  Le solde de fin du dernier relevé rapproché dans Releveo. */
+	startBalance: number | null,
+};
+
+/**  Une opération à vérifier. */
+export type SuspectOp = SuspectOp_Serialize | SuspectOp_Deserialize;
+
+/**  Une opération à vérifier. */
+export type SuspectOp_Deserialize = {
+	id: number,
+	date: string,
+	amount: number,
+	payee?: string | null,
+	memo?: string | null,
+};
+
+/**  Une opération à vérifier. */
+export type SuspectOp_Serialize = {
+	id: number,
+	date: string,
+	amount: number,
+	payee: string | null,
+	memo: string | null,
 };
 
 /**  Un tag dans l'écran de gestion. */

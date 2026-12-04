@@ -2413,3 +2413,75 @@ fn regle_proposee_depuis_un_virement() {
     let draft = f.db.rule_draft(transfer.id).unwrap();
     assert_eq!(draft.transfer_account_id, Some(f.livret));
 }
+
+// --- Rapprochement par relevé ------------------------------------------------------
+
+fn releve(f: &Fixture, start_balance: i64, end_balance: i64) -> StatementBalances {
+    StatementBalances {
+        account_id: f.courant,
+        start_on: d(10, 12),
+        start_balance,
+        end_on: d(11, 11),
+        end_balance,
+    }
+}
+
+#[test]
+fn rapprocher_un_releve_juste() {
+    let mut f = fixture();
+    // Avant le 12 octobre : 1 000 − 90 ; puis salaire, loyer, courses ventilées.
+    let s = releve(&f, 91_000, 248_000);
+    let c = f.db.statement_check(&s).unwrap();
+    assert_eq!((c.start_balance, c.end_balance), (91_000, 248_000));
+    assert_eq!((c.credits, c.debits), (245_000, 88_000));
+    assert_eq!((c.count, c.to_reconcile), (3, 2), "l'annulée ne compte pas");
+    assert!(c.matches() && c.hints.is_empty());
+
+    assert_eq!(f.db.write(|w| w.reconcile_statement(&s)).unwrap(), 2);
+    let c = f.db.statement_check(&s).unwrap();
+    assert_eq!(c.to_reconcile, 0);
+    let novembre = f.db.month_detail(ym(11), Some(f.courant)).unwrap();
+    let virement = novembre
+        .transactions
+        .iter()
+        .find(|t| t.date == "2026-11-20")
+        .unwrap();
+    assert_eq!(virement.status, "none", "hors du relevé : pas rapprochée");
+
+    // Le relevé suivant reprend le lendemain, avec le solde de fin.
+    let next = f.db.statement_start(f.courant).unwrap();
+    assert_eq!(next.start_on.as_deref(), Some("2026-11-12"));
+    assert_eq!(next.start_balance, Some(248_000));
+}
+
+#[test]
+fn releve_avec_un_ecart() {
+    let mut f = fixture();
+    // La banque a 15,00 de moins à la fin : une sortie manque dans Releveo.
+    let s = releve(&f, 91_000, 248_000 - 1_500);
+    let c = f.db.statement_check(&s).unwrap();
+    assert!(!c.matches());
+    assert_eq!((c.start_gap, c.end_gap, c.period_gap), (0, -1_500, -1_500));
+    assert_eq!(c.hints.len(), 1);
+    assert_eq!(
+        (c.hints[0].kind, c.hints[0].amount),
+        (HintKind::Missing, -1_500)
+    );
+    assert!(f.db.write(|w| w.reconcile_statement(&s)).is_err());
+
+    // La banque a crédité 780 que Releveo a en sortie : 1 560 de plus à la banque.
+    let c =
+        f.db.statement_check(&releve(&f, 91_000, 248_000 + 156_000))
+            .unwrap();
+    assert_eq!(c.hints[0].kind, HintKind::WrongSign);
+    assert_eq!(c.hints[0].ops[0].amount, -78_000);
+
+    // Écart au début seulement : rien à chercher dans la période.
+    let c = f.db.statement_check(&releve(&f, 90_000, 247_000)).unwrap();
+    assert_eq!((c.start_gap, c.period_gap), (-1_000, 0));
+    assert!(c.hints.is_empty() && !c.matches());
+
+    let mut s = releve(&f, 91_000, 248_000);
+    s.end_on = d(10, 1);
+    assert!(f.db.statement_check(&s).is_err(), "fin avant le début");
+}
