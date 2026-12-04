@@ -428,6 +428,29 @@ pub fn month_detail(
     Ok(db(&state)?.month_detail(parse_month(&month)?, account_id.map(Id::from))?)
 }
 
+/// Les années qui contiennent des opérations (`month` vaut `AAAA`), de la plus
+/// ancienne à la plus récente.
+#[tauri::command]
+#[specta::specta]
+pub fn years(
+    state: State<'_, AppState>,
+    account_id: Option<u32>,
+) -> CommandResult<Vec<MonthSummary>> {
+    Ok(db(&state)?.years(account_id.map(Id::from))?)
+}
+
+/// Le détail d'une année : résumé, registre, dépenses par catégorie comparées
+/// à l'année précédente.
+#[tauri::command]
+#[specta::specta]
+pub fn year_detail(
+    state: State<'_, AppState>,
+    year: i32,
+    account_id: Option<u32>,
+) -> CommandResult<MonthDetail> {
+    Ok(db(&state)?.year_detail(year, account_id.map(Id::from))?)
+}
+
 // --- Référentiels : catégories, tiers, tags --------------------------------
 
 fn kind(kind: &str) -> CommandResult<releveo_core::model::CategoryKind> {
@@ -826,19 +849,6 @@ pub fn set_budget(
 pub fn remove_budget(state: State<'_, AppState>, category_id: u32, year: i32) -> CommandResult<()> {
     db(&state)?.write(|w| w.remove_category_budget(category_id.into(), year))?;
     Ok(())
-}
-
-// --- Vue annuelle ----------------------------------------------------------------
-
-/// Les 12 mois d'une année, pour un compte ou pour tous les comptes suivis.
-#[tauri::command]
-#[specta::specta]
-pub fn year_view(
-    state: State<'_, AppState>,
-    year: i32,
-    account_id: Option<u32>,
-) -> CommandResult<releveo_db::YearView> {
-    Ok(db(&state)?.year_view(year, account_id.map(Id::from), today())?)
 }
 
 // --- Échéances --------------------------------------------------------------------

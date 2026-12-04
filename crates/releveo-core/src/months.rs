@@ -185,6 +185,40 @@ pub fn category_spending<'a>(
     result
 }
 
+/// Dépenses par catégorie principale sur une année, comparées à celles de
+/// l'année précédente : `average` porte alors le total de l'année d'avant.
+pub fn year_category_spending<'a>(
+    entries: impl IntoIterator<Item = &'a Entry>,
+    categories: &[Category],
+    year: i32,
+) -> Vec<CategorySpending> {
+    let by_id: HashMap<Id, &Category> = categories.iter().map(|c| (c.id, c)).collect();
+    let mut totals: HashMap<(i32, Option<Id>), Money> = HashMap::new();
+    for ((month, cat), spent) in spending_by_month(entries, &by_id) {
+        *totals.entry((month.year(), cat)).or_default() += spent;
+    }
+    let mut result: Vec<CategorySpending> = totals
+        .iter()
+        .filter(|((y, _), spent)| *y == year && spent.cents() > 0)
+        .map(|((_, cat), spent)| CategorySpending {
+            category_id: *cat,
+            spent: *spent,
+            average: Money::from_cents(
+                totals
+                    .get(&(year - 1, *cat))
+                    .map_or(0, |v| v.cents())
+                    .max(0),
+            ),
+        })
+        .collect();
+    result.sort_by(|a, b| {
+        b.spent
+            .cmp(&a.spent)
+            .then(a.category_id.cmp(&b.category_id))
+    });
+    result
+}
+
 #[cfg(test)]
 mod tests {
     use chrono::NaiveDate;

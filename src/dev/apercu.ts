@@ -392,12 +392,13 @@ export function installApercu() {
     },
     set_budget: () => null,
     remove_budget: () => null,
-    year_view: (a) => {
-      const view = (data.yearView as Record<string, unknown>)[
+    years: (a) => (data.years as Record<string, unknown>)[String(a?.accountId ?? "null")] ?? [],
+    year_detail: (a) => {
+      const detail = (data.yearDetail as Record<string, unknown>)[
         `${a?.year}|${a?.accountId ?? "null"}`
       ];
-      if (!view) throw { message: "année absente de l'aperçu" };
-      return view;
+      if (!detail) throw { message: "année absente de l'aperçu" };
+      return detail;
     },
     insert_due_schedules: () => ({ count: 0, labels: [] }),
     save_schedule: (a) => {

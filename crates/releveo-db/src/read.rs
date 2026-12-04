@@ -9,7 +9,7 @@
 
 use std::collections::HashMap;
 
-use chrono::NaiveDate;
+use chrono::{Datelike, NaiveDate};
 use releveo_core::model::{Category, CategoryKind, Entry, Id, Split, Status, YearMonth};
 use releveo_core::months::{self, MonthState};
 use releveo_core::{Money, balances};
@@ -17,7 +17,7 @@ use rusqlite::{Connection, OptionalExtension, Row, params};
 use serde::Serialize;
 use specta::Type;
 
-use crate::Result;
+use crate::{DbError, Result};
 
 /// Un compte et ses 4 soldes.
 #[derive(Debug, Clone, Serialize, Type)]
@@ -613,6 +613,91 @@ pub(crate) fn month_detail(
     account: Option<Id>,
 ) -> Result<MonthDetail> {
     let e = entries(conn, account)?;
+    let categories = categories(conn)?;
+    let spending = months::category_spending(&e, &categories, month, AVERAGE_MONTHS);
+    let bank_check = match account {
+        Some(id) => bank_check(conn, id, month)?,
+        None => None,
+    };
+    let period = Period {
+        first: month.first_day(),
+        last: month.last_day(),
+        summary: summary(month, &e),
+    };
+    period_detail(conn, account, &e, &categories, period, spending, bank_check)
+}
+
+/// Le détail d'une année : comme un mois, mais les dépenses par catégorie
+/// sont comparées à celles de l'année précédente.
+pub(crate) fn year_detail(
+    conn: &Connection,
+    year: i32,
+    account: Option<Id>,
+) -> Result<MonthDetail> {
+    let (Some(first), Some(last)) = (
+        NaiveDate::from_ymd_opt(year, 1, 1),
+        NaiveDate::from_ymd_opt(year, 12, 31),
+    ) else {
+        return Err(DbError::Invalid(format!("année invalide : {year}")));
+    };
+    let e = entries(conn, account)?;
+    let categories = categories(conn)?;
+    let spending = months::year_category_spending(&e, &categories, year);
+    let period = Period {
+        first,
+        last,
+        summary: year_summary(year, &e),
+    };
+    period_detail(conn, account, &e, &categories, period, spending, None)
+}
+
+/// Résumé d'une année pour la frise : `month` vaut `AAAA`.
+fn year_summary(year: i32, entries: &[Entry]) -> MonthSummary {
+    let in_year: Vec<&Entry> = entries.iter().filter(|e| e.date.year() == year).collect();
+    let totals = months::monthly_totals(in_year.iter().copied())
+        .into_values()
+        .fold(months::MonthTotals::default(), |mut a, t| {
+            a.income += t.income;
+            a.expense += t.expense;
+            a.count += t.count;
+            a
+        });
+    MonthSummary {
+        month: year.to_string(),
+        income: totals.income.cents(),
+        expense: totals.expense.cents(),
+        net: totals.net().cents(),
+        count: totals.count,
+        state: months::month_state(in_year.iter().copied()).into(),
+    }
+}
+
+/// Toutes les années qui contiennent des opérations, de la plus ancienne à la
+/// plus récente.
+pub(crate) fn years(conn: &Connection, account: Option<Id>) -> Result<Vec<MonthSummary>> {
+    let e = entries(conn, account)?;
+    let mut list: Vec<i32> = e.iter().map(|x| x.date.year()).collect();
+    list.sort_unstable();
+    list.dedup();
+    Ok(list.into_iter().map(|y| year_summary(y, &e)).collect())
+}
+
+/// Une période affichée (un mois ou une année) et son résumé.
+struct Period {
+    first: NaiveDate,
+    last: NaiveDate,
+    summary: MonthSummary,
+}
+
+fn period_detail(
+    conn: &Connection,
+    account: Option<Id>,
+    e: &[Entry],
+    categories: &[Category],
+    period: Period,
+    spending: Vec<months::CategorySpending>,
+    bank_check: Option<BankCheck>,
+) -> Result<MonthDetail> {
     let names = category_names(conn)?;
     let filter = match account {
         Some(_) => "t.account_id = ?3".to_owned(),
@@ -631,11 +716,7 @@ pub(crate) fn month_detail(
     let mut stmt = conn.prepare(&sql)?;
     let mut transactions: Vec<TransactionRow> = stmt
         .query_map(
-            params![
-                month.first_day().to_string(),
-                month.last_day().to_string(),
-                account
-            ],
+            params![period.first.to_string(), period.last.to_string(), account],
             |r| transaction_row(r, &names),
         )?
         .collect::<std::result::Result<_, _>>()?;
@@ -666,10 +747,9 @@ pub(crate) fn month_detail(
         }
     }
 
-    let categories = categories(conn)?;
     let top_names: HashMap<Id, String> =
         categories.iter().map(|c| (c.id, c.name.clone())).collect();
-    let spending = months::category_spending(&e, &categories, month, AVERAGE_MONTHS)
+    let spending = spending
         .into_iter()
         .map(|c| CategorySpendingRow {
             category_id: c.category_id,
@@ -690,13 +770,8 @@ pub(crate) fn month_detail(
         .count() as u32;
     let to_check = active().filter(|t| t.status == "none").count() as u32;
 
-    let bank_check = match account {
-        Some(id) => bank_check(conn, id, month)?,
-        None => None,
-    };
-
     Ok(MonthDetail {
-        summary: summary(month, &e),
+        summary: period.summary,
         transactions,
         categories: spending,
         to_categorize,

@@ -198,7 +198,7 @@ export function MonthLedger({
           </div>
           <label className="flex h-8 w-52 items-center gap-2 rounded-lg border border-input bg-card px-2.5 focus-within:ring-2 focus-within:ring-ring">
             <Search className="size-3.5 text-muted-foreground" aria-hidden="true" />
-            <span className="sr-only">Rechercher dans les opérations du mois</span>
+            <span className="sr-only">Rechercher dans ces opérations</span>
             <input
               value={query}
               onChange={(e) => onQuery(e.target.value)}

@@ -51,10 +51,12 @@ function StateMark({ state }: { state: RailState }) {
 export function MonthRail({
   months,
   selected,
+  label = "Relevés par mois",
   onSelect,
 }: {
   months: RailMonth[];
   selected: string | null;
+  label?: string;
   onSelect: (month: string) => void;
 }) {
   const max = Math.max(1, ...months.map((m) => Math.abs(m.income - m.expense)));
@@ -65,7 +67,7 @@ export function MonthRail({
   }, [selected]);
 
   return (
-    <nav aria-label="Relevés par mois" className="flex items-stretch gap-1 overflow-x-auto pb-1">
+    <nav aria-label={label} className="flex items-stretch gap-1 overflow-x-auto pb-1">
       {months.map((m, i) => {
         const net = m.income - m.expense;
         const silent = m.state === "awaiting" || m.state === "empty";

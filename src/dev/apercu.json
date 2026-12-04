@@ -2294,1008 +2294,724 @@
     "templates": 1,
     "transactions": 15
   },
-  "yearView": {
+  "yearDetail": {
     "2026|1": {
+      "bankCheck": null,
       "categories": [
         {
-          "categoryId": 3,
-          "kind": "income",
-          "months": [
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            245000,
-            0,
-            0
-          ],
-          "name": "Salaire",
-          "parentId": null,
-          "previousTotal": 0,
-          "total": 245000
-        },
-        {
+          "average": 0,
           "categoryId": 2,
-          "kind": "expense",
-          "months": [
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            -78000,
-            -1000,
-            0
-          ],
           "name": "Logement",
-          "parentId": null,
-          "previousTotal": 0,
-          "total": -79000
+          "spent": 79000
         },
         {
+          "average": 0,
           "categoryId": 1,
-          "kind": "expense",
-          "months": [
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            -14735,
-            -9599,
-            0
-          ],
           "name": "Alimentation",
-          "parentId": null,
-          "previousTotal": 0,
-          "total": -24334
+          "spent": 24334
         },
         {
-          "categoryId": 5,
-          "kind": "expense",
-          "months": [
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            -14735,
-            -9599,
-            0
-          ],
-          "name": "Courses",
-          "parentId": 1,
-          "previousTotal": 0,
-          "total": -24334
-        },
-        {
+          "average": 0,
           "categoryId": 4,
-          "kind": "expense",
-          "months": [
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            -4000,
-            -3000,
-            0
-          ],
           "name": "Loisirs",
-          "parentId": null,
-          "previousTotal": 0,
-          "total": -7000
+          "spent": 7000
         },
         {
+          "average": 0,
           "categoryId": null,
-          "kind": "none",
-          "months": [
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            -1500,
-            0
-          ],
-          "name": "Sans catégorie",
-          "parentId": null,
-          "previousTotal": 0,
-          "total": -1500
+          "name": null,
+          "spent": 1500
         }
       ],
-      "closingBalance": 212166,
-      "months": [
-        {
-          "closingBalance": 100000,
-          "count": 0,
-          "expense": 0,
-          "future": false,
-          "income": 0,
-          "month": "2026-01",
-          "net": 0,
-          "state": "empty"
-        },
-        {
-          "closingBalance": 100000,
-          "count": 0,
-          "expense": 0,
-          "future": false,
-          "income": 0,
-          "month": "2026-02",
-          "net": 0,
-          "state": "empty"
-        },
-        {
-          "closingBalance": 100000,
-          "count": 0,
-          "expense": 0,
-          "future": false,
-          "income": 0,
-          "month": "2026-03",
-          "net": 0,
-          "state": "empty"
-        },
-        {
-          "closingBalance": 100000,
-          "count": 0,
-          "expense": 0,
-          "future": false,
-          "income": 0,
-          "month": "2026-04",
-          "net": 0,
-          "state": "empty"
-        },
-        {
-          "closingBalance": 100000,
-          "count": 0,
-          "expense": 0,
-          "future": false,
-          "income": 0,
-          "month": "2026-05",
-          "net": 0,
-          "state": "empty"
-        },
-        {
-          "closingBalance": 100000,
-          "count": 0,
-          "expense": 0,
-          "future": false,
-          "income": 0,
-          "month": "2026-06",
-          "net": 0,
-          "state": "empty"
-        },
-        {
-          "closingBalance": 100000,
-          "count": 0,
-          "expense": 0,
-          "future": false,
-          "income": 0,
-          "month": "2026-07",
-          "net": 0,
-          "state": "empty"
-        },
-        {
-          "closingBalance": 100000,
-          "count": 0,
-          "expense": 0,
-          "future": false,
-          "income": 0,
-          "month": "2026-08",
-          "net": 0,
-          "state": "empty"
-        },
-        {
-          "closingBalance": 100000,
-          "count": 0,
-          "expense": 0,
-          "future": false,
-          "income": 0,
-          "month": "2026-09",
-          "net": 0,
-          "state": "empty"
-        },
-        {
-          "closingBalance": 228265,
-          "count": 4,
-          "expense": 96735,
-          "future": false,
-          "income": 245000,
-          "month": "2026-10",
-          "net": 148265,
-          "state": "reconciled"
-        },
-        {
-          "closingBalance": 212166,
-          "count": 5,
-          "expense": 16099,
-          "future": false,
-          "income": 0,
-          "month": "2026-11",
-          "net": -16099,
-          "state": "in_progress"
-        },
-        {
-          "closingBalance": 212166,
-          "count": 0,
-          "expense": 0,
-          "future": true,
-          "income": 0,
-          "month": "2026-12",
-          "net": 0,
-          "state": "empty"
-        }
-      ],
-      "monthsElapsed": 11,
-      "openingBalance": 100000,
-      "previous": null,
-      "totals": {
+      "summary": {
+        "count": 9,
         "expense": 112834,
         "income": 245000,
-        "net": 132166
+        "month": "2026",
+        "net": 132166,
+        "state": "in_progress"
       },
-      "year": 2026,
-      "years": [
-        2026
+      "toCategorize": 2,
+      "toCheck": 4,
+      "transactions": [
+        {
+          "accountId": 1,
+          "accountName": "Compte courant",
+          "amount": -500,
+          "category": null,
+          "date": "2026-11-29",
+          "flag": null,
+          "id": 13,
+          "isTransfer": false,
+          "memo": "Statut et catégorie inconnus",
+          "number": null,
+          "payee": null,
+          "payment": "none",
+          "pending": false,
+          "runningBalance": 212166,
+          "splitCount": 0,
+          "status": "none"
+        },
+        {
+          "accountId": 1,
+          "accountName": "Compte courant",
+          "amount": -1000,
+          "category": null,
+          "date": "2026-11-20",
+          "flag": null,
+          "id": 12,
+          "isTransfer": false,
+          "memo": "Virement sans contrepartie",
+          "number": null,
+          "payee": null,
+          "payment": "internal_transfer",
+          "pending": false,
+          "runningBalance": 212666,
+          "splitCount": 0,
+          "status": "none"
+        },
+        {
+          "accountId": 1,
+          "accountName": "Compte courant",
+          "amount": -7000,
+          "category": null,
+          "date": "2026-11-20",
+          "flag": null,
+          "id": 11,
+          "isTransfer": false,
+          "memo": null,
+          "number": null,
+          "payee": null,
+          "payment": "none",
+          "pending": false,
+          "runningBalance": 213666,
+          "splitCount": 2,
+          "status": "none"
+        },
+        {
+          "accountId": 1,
+          "accountName": "Compte courant",
+          "amount": -1200,
+          "category": null,
+          "date": "2026-11-12",
+          "flag": null,
+          "id": 10,
+          "isTransfer": false,
+          "memo": "Opération annulée",
+          "number": null,
+          "payee": null,
+          "payment": "none",
+          "pending": false,
+          "runningBalance": 220666,
+          "splitCount": 0,
+          "status": "void"
+        },
+        {
+          "accountId": 1,
+          "accountName": "Compte courant",
+          "amount": -5000,
+          "category": "Alimentation",
+          "date": "2026-11-12",
+          "flag": null,
+          "id": 9,
+          "isTransfer": false,
+          "memo": "Prêté à un ami (rappel)",
+          "number": null,
+          "payee": null,
+          "payment": "none",
+          "pending": false,
+          "runningBalance": 220666,
+          "splitCount": 0,
+          "status": "remind"
+        },
+        {
+          "accountId": 1,
+          "accountName": "Compte courant",
+          "amount": -3000,
+          "category": "Loisirs",
+          "date": "2026-11-05",
+          "flag": null,
+          "id": 8,
+          "isTransfer": false,
+          "memo": "Cinéma",
+          "number": null,
+          "payee": null,
+          "payment": "none",
+          "pending": false,
+          "runningBalance": 220666,
+          "splitCount": 0,
+          "status": "none"
+        },
+        {
+          "accountId": 1,
+          "accountName": "Compte courant",
+          "amount": -4599,
+          "category": "Alimentation:Courses",
+          "date": "2026-11-02",
+          "flag": null,
+          "id": 7,
+          "isTransfer": false,
+          "memo": null,
+          "number": null,
+          "payee": "Supermarché",
+          "payment": "debit_card",
+          "pending": false,
+          "runningBalance": 223666,
+          "splitCount": 0,
+          "status": "cleared"
+        },
+        {
+          "accountId": 1,
+          "accountName": "Compte courant",
+          "amount": -10000,
+          "category": null,
+          "date": "2026-10-28",
+          "flag": null,
+          "id": 6,
+          "isTransfer": false,
+          "memo": null,
+          "number": null,
+          "payee": null,
+          "payment": "debit_card",
+          "pending": false,
+          "runningBalance": 228265,
+          "splitCount": 2,
+          "status": "reconciled"
+        },
+        {
+          "accountId": 1,
+          "accountName": "Compte courant",
+          "amount": -20000,
+          "category": null,
+          "date": "2026-10-20",
+          "flag": null,
+          "id": 4,
+          "isTransfer": true,
+          "memo": "Épargne",
+          "number": null,
+          "payee": null,
+          "payment": "internal_transfer",
+          "pending": false,
+          "runningBalance": 238265,
+          "splitCount": 0,
+          "status": "reconciled"
+        },
+        {
+          "accountId": 1,
+          "accountName": "Compte courant",
+          "amount": -78000,
+          "category": "Logement",
+          "date": "2026-10-10",
+          "flag": null,
+          "id": 3,
+          "isTransfer": false,
+          "memo": "Loyer",
+          "number": null,
+          "payee": null,
+          "payment": "direct_debit",
+          "pending": false,
+          "runningBalance": 258265,
+          "splitCount": 0,
+          "status": "reconciled"
+        },
+        {
+          "accountId": 1,
+          "accountName": "Compte courant",
+          "amount": -8735,
+          "category": "Alimentation:Courses",
+          "date": "2026-10-05",
+          "flag": null,
+          "id": 2,
+          "isTransfer": false,
+          "memo": "Courses",
+          "number": null,
+          "payee": "Supermarché",
+          "payment": "debit_card",
+          "pending": false,
+          "runningBalance": 336265,
+          "splitCount": 0,
+          "status": "reconciled"
+        },
+        {
+          "accountId": 1,
+          "accountName": "Compte courant",
+          "amount": 245000,
+          "category": "Salaire",
+          "date": "2026-10-01",
+          "flag": null,
+          "id": 1,
+          "isTransfer": false,
+          "memo": "Salaire d'octobre",
+          "number": null,
+          "payee": "Employeur",
+          "payment": "bank_transfer",
+          "pending": false,
+          "runningBalance": 345000,
+          "splitCount": 0,
+          "status": "reconciled"
+        }
       ]
     },
     "2026|2": {
+      "bankCheck": null,
       "categories": [],
-      "closingBalance": 520000,
-      "months": [
-        {
-          "closingBalance": 500000,
-          "count": 0,
-          "expense": 0,
-          "future": false,
-          "income": 0,
-          "month": "2026-01",
-          "net": 0,
-          "state": "empty"
-        },
-        {
-          "closingBalance": 500000,
-          "count": 0,
-          "expense": 0,
-          "future": false,
-          "income": 0,
-          "month": "2026-02",
-          "net": 0,
-          "state": "empty"
-        },
-        {
-          "closingBalance": 500000,
-          "count": 0,
-          "expense": 0,
-          "future": false,
-          "income": 0,
-          "month": "2026-03",
-          "net": 0,
-          "state": "empty"
-        },
-        {
-          "closingBalance": 500000,
-          "count": 0,
-          "expense": 0,
-          "future": false,
-          "income": 0,
-          "month": "2026-04",
-          "net": 0,
-          "state": "empty"
-        },
-        {
-          "closingBalance": 500000,
-          "count": 0,
-          "expense": 0,
-          "future": false,
-          "income": 0,
-          "month": "2026-05",
-          "net": 0,
-          "state": "empty"
-        },
-        {
-          "closingBalance": 500000,
-          "count": 0,
-          "expense": 0,
-          "future": false,
-          "income": 0,
-          "month": "2026-06",
-          "net": 0,
-          "state": "empty"
-        },
-        {
-          "closingBalance": 500000,
-          "count": 0,
-          "expense": 0,
-          "future": false,
-          "income": 0,
-          "month": "2026-07",
-          "net": 0,
-          "state": "empty"
-        },
-        {
-          "closingBalance": 500000,
-          "count": 0,
-          "expense": 0,
-          "future": false,
-          "income": 0,
-          "month": "2026-08",
-          "net": 0,
-          "state": "empty"
-        },
-        {
-          "closingBalance": 500000,
-          "count": 0,
-          "expense": 0,
-          "future": false,
-          "income": 0,
-          "month": "2026-09",
-          "net": 0,
-          "state": "empty"
-        },
-        {
-          "closingBalance": 520000,
-          "count": 0,
-          "expense": 0,
-          "future": false,
-          "income": 0,
-          "month": "2026-10",
-          "net": 0,
-          "state": "reconciled"
-        },
-        {
-          "closingBalance": 520000,
-          "count": 0,
-          "expense": 0,
-          "future": false,
-          "income": 0,
-          "month": "2026-11",
-          "net": 0,
-          "state": "empty"
-        },
-        {
-          "closingBalance": 520000,
-          "count": 0,
-          "expense": 0,
-          "future": true,
-          "income": 0,
-          "month": "2026-12",
-          "net": 0,
-          "state": "empty"
-        }
-      ],
-      "monthsElapsed": 11,
-      "openingBalance": 500000,
-      "previous": null,
-      "totals": {
+      "summary": {
+        "count": 0,
         "expense": 0,
         "income": 0,
-        "net": 0
+        "month": "2026",
+        "net": 0,
+        "state": "reconciled"
       },
-      "year": 2026,
-      "years": [
-        2026
+      "toCategorize": 0,
+      "toCheck": 0,
+      "transactions": [
+        {
+          "accountId": 2,
+          "accountName": "Livret",
+          "amount": 20000,
+          "category": null,
+          "date": "2026-10-20",
+          "flag": null,
+          "id": 5,
+          "isTransfer": true,
+          "memo": "Épargne",
+          "number": null,
+          "payee": null,
+          "payment": "internal_transfer",
+          "pending": false,
+          "runningBalance": 520000,
+          "splitCount": 0,
+          "status": "reconciled"
+        }
       ]
     },
     "2026|3": {
+      "bankCheck": null,
       "categories": [
         {
+          "average": 0,
           "categoryId": null,
-          "kind": "none",
-          "months": [
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            -5000,
-            0,
-            0,
-            0
-          ],
-          "name": "Sans catégorie",
-          "parentId": null,
-          "previousTotal": 0,
-          "total": -5000
+          "name": null,
+          "spent": 5000
         }
       ],
-      "closingBalance": 0,
-      "months": [
-        {
-          "closingBalance": 5000,
-          "count": 0,
-          "expense": 0,
-          "future": false,
-          "income": 0,
-          "month": "2026-01",
-          "net": 0,
-          "state": "empty"
-        },
-        {
-          "closingBalance": 5000,
-          "count": 0,
-          "expense": 0,
-          "future": false,
-          "income": 0,
-          "month": "2026-02",
-          "net": 0,
-          "state": "empty"
-        },
-        {
-          "closingBalance": 5000,
-          "count": 0,
-          "expense": 0,
-          "future": false,
-          "income": 0,
-          "month": "2026-03",
-          "net": 0,
-          "state": "empty"
-        },
-        {
-          "closingBalance": 5000,
-          "count": 0,
-          "expense": 0,
-          "future": false,
-          "income": 0,
-          "month": "2026-04",
-          "net": 0,
-          "state": "empty"
-        },
-        {
-          "closingBalance": 5000,
-          "count": 0,
-          "expense": 0,
-          "future": false,
-          "income": 0,
-          "month": "2026-05",
-          "net": 0,
-          "state": "empty"
-        },
-        {
-          "closingBalance": 5000,
-          "count": 0,
-          "expense": 0,
-          "future": false,
-          "income": 0,
-          "month": "2026-06",
-          "net": 0,
-          "state": "empty"
-        },
-        {
-          "closingBalance": 5000,
-          "count": 0,
-          "expense": 0,
-          "future": false,
-          "income": 0,
-          "month": "2026-07",
-          "net": 0,
-          "state": "empty"
-        },
-        {
-          "closingBalance": 5000,
-          "count": 0,
-          "expense": 0,
-          "future": false,
-          "income": 0,
-          "month": "2026-08",
-          "net": 0,
-          "state": "empty"
-        },
-        {
-          "closingBalance": 0,
-          "count": 1,
-          "expense": 5000,
-          "future": false,
-          "income": 0,
-          "month": "2026-09",
-          "net": -5000,
-          "state": "reconciled"
-        },
-        {
-          "closingBalance": 0,
-          "count": 0,
-          "expense": 0,
-          "future": false,
-          "income": 0,
-          "month": "2026-10",
-          "net": 0,
-          "state": "empty"
-        },
-        {
-          "closingBalance": 0,
-          "count": 0,
-          "expense": 0,
-          "future": false,
-          "income": 0,
-          "month": "2026-11",
-          "net": 0,
-          "state": "empty"
-        },
-        {
-          "closingBalance": 0,
-          "count": 0,
-          "expense": 0,
-          "future": true,
-          "income": 0,
-          "month": "2026-12",
-          "net": 0,
-          "state": "empty"
-        }
-      ],
-      "monthsElapsed": 11,
-      "openingBalance": 5000,
-      "previous": null,
-      "totals": {
+      "summary": {
+        "count": 1,
         "expense": 5000,
         "income": 0,
-        "net": -5000
+        "month": "2026",
+        "net": -5000,
+        "state": "reconciled"
       },
-      "year": 2026,
-      "years": [
-        2026
+      "toCategorize": 1,
+      "toCheck": 0,
+      "transactions": [
+        {
+          "accountId": 3,
+          "accountName": "Ancien compte",
+          "amount": -5000,
+          "category": null,
+          "date": "2026-09-30",
+          "flag": null,
+          "id": 15,
+          "isTransfer": false,
+          "memo": "Clôture",
+          "number": null,
+          "payee": null,
+          "payment": "none",
+          "pending": false,
+          "runningBalance": 0,
+          "splitCount": 0,
+          "status": "reconciled"
+        }
       ]
     },
     "2026|4": {
+      "bankCheck": null,
       "categories": [
         {
+          "average": 0,
           "categoryId": null,
-          "kind": "none",
-          "months": [
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            -2000,
-            0,
-            0
-          ],
-          "name": "Sans catégorie",
-          "parentId": null,
-          "previousTotal": 0,
-          "total": -2000
+          "name": null,
+          "spent": 2000
         }
       ],
-      "closingBalance": 8000,
-      "months": [
-        {
-          "closingBalance": 10000,
-          "count": 0,
-          "expense": 0,
-          "future": false,
-          "income": 0,
-          "month": "2026-01",
-          "net": 0,
-          "state": "empty"
-        },
-        {
-          "closingBalance": 10000,
-          "count": 0,
-          "expense": 0,
-          "future": false,
-          "income": 0,
-          "month": "2026-02",
-          "net": 0,
-          "state": "empty"
-        },
-        {
-          "closingBalance": 10000,
-          "count": 0,
-          "expense": 0,
-          "future": false,
-          "income": 0,
-          "month": "2026-03",
-          "net": 0,
-          "state": "empty"
-        },
-        {
-          "closingBalance": 10000,
-          "count": 0,
-          "expense": 0,
-          "future": false,
-          "income": 0,
-          "month": "2026-04",
-          "net": 0,
-          "state": "empty"
-        },
-        {
-          "closingBalance": 10000,
-          "count": 0,
-          "expense": 0,
-          "future": false,
-          "income": 0,
-          "month": "2026-05",
-          "net": 0,
-          "state": "empty"
-        },
-        {
-          "closingBalance": 10000,
-          "count": 0,
-          "expense": 0,
-          "future": false,
-          "income": 0,
-          "month": "2026-06",
-          "net": 0,
-          "state": "empty"
-        },
-        {
-          "closingBalance": 10000,
-          "count": 0,
-          "expense": 0,
-          "future": false,
-          "income": 0,
-          "month": "2026-07",
-          "net": 0,
-          "state": "empty"
-        },
-        {
-          "closingBalance": 10000,
-          "count": 0,
-          "expense": 0,
-          "future": false,
-          "income": 0,
-          "month": "2026-08",
-          "net": 0,
-          "state": "empty"
-        },
-        {
-          "closingBalance": 10000,
-          "count": 0,
-          "expense": 0,
-          "future": false,
-          "income": 0,
-          "month": "2026-09",
-          "net": 0,
-          "state": "empty"
-        },
-        {
-          "closingBalance": 8000,
-          "count": 1,
-          "expense": 2000,
-          "future": false,
-          "income": 0,
-          "month": "2026-10",
-          "net": -2000,
-          "state": "reconciled"
-        },
-        {
-          "closingBalance": 8000,
-          "count": 0,
-          "expense": 0,
-          "future": false,
-          "income": 0,
-          "month": "2026-11",
-          "net": 0,
-          "state": "empty"
-        },
-        {
-          "closingBalance": 8000,
-          "count": 0,
-          "expense": 0,
-          "future": true,
-          "income": 0,
-          "month": "2026-12",
-          "net": 0,
-          "state": "empty"
-        }
-      ],
-      "monthsElapsed": 11,
-      "openingBalance": 10000,
-      "previous": null,
-      "totals": {
+      "summary": {
+        "count": 1,
         "expense": 2000,
         "income": 0,
-        "net": -2000
+        "month": "2026",
+        "net": -2000,
+        "state": "reconciled"
       },
-      "year": 2026,
-      "years": [
-        2026
+      "toCategorize": 1,
+      "toCheck": 0,
+      "transactions": [
+        {
+          "accountId": 4,
+          "accountName": "Compte en dollars",
+          "amount": -2000,
+          "category": null,
+          "date": "2026-10-15",
+          "flag": null,
+          "id": 14,
+          "isTransfer": false,
+          "memo": "Achat en dollars",
+          "number": null,
+          "payee": null,
+          "payment": "none",
+          "pending": false,
+          "runningBalance": 8000,
+          "splitCount": 0,
+          "status": "reconciled"
+        }
       ]
     },
     "2026|null": {
+      "bankCheck": null,
       "categories": [
         {
-          "categoryId": 3,
-          "kind": "income",
-          "months": [
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            245000,
-            0,
-            0
-          ],
-          "name": "Salaire",
-          "parentId": null,
-          "previousTotal": 0,
-          "total": 245000
-        },
-        {
+          "average": 0,
           "categoryId": 2,
-          "kind": "expense",
-          "months": [
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            -78000,
-            -1000,
-            0
-          ],
           "name": "Logement",
-          "parentId": null,
-          "previousTotal": 0,
-          "total": -79000
+          "spent": 79000
         },
         {
+          "average": 0,
           "categoryId": 1,
-          "kind": "expense",
-          "months": [
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            -14735,
-            -9599,
-            0
-          ],
           "name": "Alimentation",
-          "parentId": null,
-          "previousTotal": 0,
-          "total": -24334
+          "spent": 24334
         },
         {
-          "categoryId": 5,
-          "kind": "expense",
-          "months": [
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            -14735,
-            -9599,
-            0
-          ],
-          "name": "Courses",
-          "parentId": 1,
-          "previousTotal": 0,
-          "total": -24334
-        },
-        {
+          "average": 0,
           "categoryId": 4,
-          "kind": "expense",
-          "months": [
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            -4000,
-            -3000,
-            0
-          ],
           "name": "Loisirs",
-          "parentId": null,
-          "previousTotal": 0,
-          "total": -7000
+          "spent": 7000
         },
         {
+          "average": 0,
           "categoryId": null,
-          "kind": "none",
-          "months": [
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            -2000,
-            -1500,
-            0
-          ],
-          "name": "Sans catégorie",
-          "parentId": null,
-          "previousTotal": 0,
-          "total": -3500
+          "name": null,
+          "spent": 3500
         }
       ],
-      "closingBalance": 740166,
-      "months": [
-        {
-          "closingBalance": 610000,
-          "count": 0,
-          "expense": 0,
-          "future": false,
-          "income": 0,
-          "month": "2026-01",
-          "net": 0,
-          "state": "empty"
-        },
-        {
-          "closingBalance": 610000,
-          "count": 0,
-          "expense": 0,
-          "future": false,
-          "income": 0,
-          "month": "2026-02",
-          "net": 0,
-          "state": "empty"
-        },
-        {
-          "closingBalance": 610000,
-          "count": 0,
-          "expense": 0,
-          "future": false,
-          "income": 0,
-          "month": "2026-03",
-          "net": 0,
-          "state": "empty"
-        },
-        {
-          "closingBalance": 610000,
-          "count": 0,
-          "expense": 0,
-          "future": false,
-          "income": 0,
-          "month": "2026-04",
-          "net": 0,
-          "state": "empty"
-        },
-        {
-          "closingBalance": 610000,
-          "count": 0,
-          "expense": 0,
-          "future": false,
-          "income": 0,
-          "month": "2026-05",
-          "net": 0,
-          "state": "empty"
-        },
-        {
-          "closingBalance": 610000,
-          "count": 0,
-          "expense": 0,
-          "future": false,
-          "income": 0,
-          "month": "2026-06",
-          "net": 0,
-          "state": "empty"
-        },
-        {
-          "closingBalance": 610000,
-          "count": 0,
-          "expense": 0,
-          "future": false,
-          "income": 0,
-          "month": "2026-07",
-          "net": 0,
-          "state": "empty"
-        },
-        {
-          "closingBalance": 610000,
-          "count": 0,
-          "expense": 0,
-          "future": false,
-          "income": 0,
-          "month": "2026-08",
-          "net": 0,
-          "state": "empty"
-        },
-        {
-          "closingBalance": 610000,
-          "count": 0,
-          "expense": 0,
-          "future": false,
-          "income": 0,
-          "month": "2026-09",
-          "net": 0,
-          "state": "empty"
-        },
-        {
-          "closingBalance": 756265,
-          "count": 5,
-          "expense": 98735,
-          "future": false,
-          "income": 245000,
-          "month": "2026-10",
-          "net": 146265,
-          "state": "reconciled"
-        },
-        {
-          "closingBalance": 740166,
-          "count": 5,
-          "expense": 16099,
-          "future": false,
-          "income": 0,
-          "month": "2026-11",
-          "net": -16099,
-          "state": "in_progress"
-        },
-        {
-          "closingBalance": 740166,
-          "count": 0,
-          "expense": 0,
-          "future": true,
-          "income": 0,
-          "month": "2026-12",
-          "net": 0,
-          "state": "empty"
-        }
-      ],
-      "monthsElapsed": 11,
-      "openingBalance": 610000,
-      "previous": null,
-      "totals": {
+      "summary": {
+        "count": 10,
         "expense": 114834,
         "income": 245000,
-        "net": 130166
+        "month": "2026",
+        "net": 130166,
+        "state": "in_progress"
       },
-      "year": 2026,
-      "years": [
-        2026
+      "toCategorize": 3,
+      "toCheck": 4,
+      "transactions": [
+        {
+          "accountId": 1,
+          "accountName": "Compte courant",
+          "amount": -500,
+          "category": null,
+          "date": "2026-11-29",
+          "flag": null,
+          "id": 13,
+          "isTransfer": false,
+          "memo": "Statut et catégorie inconnus",
+          "number": null,
+          "payee": null,
+          "payment": "none",
+          "pending": false,
+          "runningBalance": 0,
+          "splitCount": 0,
+          "status": "none"
+        },
+        {
+          "accountId": 1,
+          "accountName": "Compte courant",
+          "amount": -1000,
+          "category": null,
+          "date": "2026-11-20",
+          "flag": null,
+          "id": 12,
+          "isTransfer": false,
+          "memo": "Virement sans contrepartie",
+          "number": null,
+          "payee": null,
+          "payment": "internal_transfer",
+          "pending": false,
+          "runningBalance": 0,
+          "splitCount": 0,
+          "status": "none"
+        },
+        {
+          "accountId": 1,
+          "accountName": "Compte courant",
+          "amount": -7000,
+          "category": null,
+          "date": "2026-11-20",
+          "flag": null,
+          "id": 11,
+          "isTransfer": false,
+          "memo": null,
+          "number": null,
+          "payee": null,
+          "payment": "none",
+          "pending": false,
+          "runningBalance": 0,
+          "splitCount": 2,
+          "status": "none"
+        },
+        {
+          "accountId": 1,
+          "accountName": "Compte courant",
+          "amount": -1200,
+          "category": null,
+          "date": "2026-11-12",
+          "flag": null,
+          "id": 10,
+          "isTransfer": false,
+          "memo": "Opération annulée",
+          "number": null,
+          "payee": null,
+          "payment": "none",
+          "pending": false,
+          "runningBalance": 0,
+          "splitCount": 0,
+          "status": "void"
+        },
+        {
+          "accountId": 1,
+          "accountName": "Compte courant",
+          "amount": -5000,
+          "category": "Alimentation",
+          "date": "2026-11-12",
+          "flag": null,
+          "id": 9,
+          "isTransfer": false,
+          "memo": "Prêté à un ami (rappel)",
+          "number": null,
+          "payee": null,
+          "payment": "none",
+          "pending": false,
+          "runningBalance": 0,
+          "splitCount": 0,
+          "status": "remind"
+        },
+        {
+          "accountId": 1,
+          "accountName": "Compte courant",
+          "amount": -3000,
+          "category": "Loisirs",
+          "date": "2026-11-05",
+          "flag": null,
+          "id": 8,
+          "isTransfer": false,
+          "memo": "Cinéma",
+          "number": null,
+          "payee": null,
+          "payment": "none",
+          "pending": false,
+          "runningBalance": 0,
+          "splitCount": 0,
+          "status": "none"
+        },
+        {
+          "accountId": 1,
+          "accountName": "Compte courant",
+          "amount": -4599,
+          "category": "Alimentation:Courses",
+          "date": "2026-11-02",
+          "flag": null,
+          "id": 7,
+          "isTransfer": false,
+          "memo": null,
+          "number": null,
+          "payee": "Supermarché",
+          "payment": "debit_card",
+          "pending": false,
+          "runningBalance": 0,
+          "splitCount": 0,
+          "status": "cleared"
+        },
+        {
+          "accountId": 1,
+          "accountName": "Compte courant",
+          "amount": -10000,
+          "category": null,
+          "date": "2026-10-28",
+          "flag": null,
+          "id": 6,
+          "isTransfer": false,
+          "memo": null,
+          "number": null,
+          "payee": null,
+          "payment": "debit_card",
+          "pending": false,
+          "runningBalance": 0,
+          "splitCount": 2,
+          "status": "reconciled"
+        },
+        {
+          "accountId": 2,
+          "accountName": "Livret",
+          "amount": 20000,
+          "category": null,
+          "date": "2026-10-20",
+          "flag": null,
+          "id": 5,
+          "isTransfer": true,
+          "memo": "Épargne",
+          "number": null,
+          "payee": null,
+          "payment": "internal_transfer",
+          "pending": false,
+          "runningBalance": 0,
+          "splitCount": 0,
+          "status": "reconciled"
+        },
+        {
+          "accountId": 1,
+          "accountName": "Compte courant",
+          "amount": -20000,
+          "category": null,
+          "date": "2026-10-20",
+          "flag": null,
+          "id": 4,
+          "isTransfer": true,
+          "memo": "Épargne",
+          "number": null,
+          "payee": null,
+          "payment": "internal_transfer",
+          "pending": false,
+          "runningBalance": 0,
+          "splitCount": 0,
+          "status": "reconciled"
+        },
+        {
+          "accountId": 4,
+          "accountName": "Compte en dollars",
+          "amount": -2000,
+          "category": null,
+          "date": "2026-10-15",
+          "flag": null,
+          "id": 14,
+          "isTransfer": false,
+          "memo": "Achat en dollars",
+          "number": null,
+          "payee": null,
+          "payment": "none",
+          "pending": false,
+          "runningBalance": 0,
+          "splitCount": 0,
+          "status": "reconciled"
+        },
+        {
+          "accountId": 1,
+          "accountName": "Compte courant",
+          "amount": -78000,
+          "category": "Logement",
+          "date": "2026-10-10",
+          "flag": null,
+          "id": 3,
+          "isTransfer": false,
+          "memo": "Loyer",
+          "number": null,
+          "payee": null,
+          "payment": "direct_debit",
+          "pending": false,
+          "runningBalance": 0,
+          "splitCount": 0,
+          "status": "reconciled"
+        },
+        {
+          "accountId": 1,
+          "accountName": "Compte courant",
+          "amount": -8735,
+          "category": "Alimentation:Courses",
+          "date": "2026-10-05",
+          "flag": null,
+          "id": 2,
+          "isTransfer": false,
+          "memo": "Courses",
+          "number": null,
+          "payee": "Supermarché",
+          "payment": "debit_card",
+          "pending": false,
+          "runningBalance": 0,
+          "splitCount": 0,
+          "status": "reconciled"
+        },
+        {
+          "accountId": 1,
+          "accountName": "Compte courant",
+          "amount": 245000,
+          "category": "Salaire",
+          "date": "2026-10-01",
+          "flag": null,
+          "id": 1,
+          "isTransfer": false,
+          "memo": "Salaire d'octobre",
+          "number": null,
+          "payee": "Employeur",
+          "payment": "bank_transfer",
+          "pending": false,
+          "runningBalance": 0,
+          "splitCount": 0,
+          "status": "reconciled"
+        }
       ]
     }
+  },
+  "years": {
+    "1": [
+      {
+        "count": 9,
+        "expense": 112834,
+        "income": 245000,
+        "month": "2026",
+        "net": 132166,
+        "state": "in_progress"
+      }
+    ],
+    "2": [
+      {
+        "count": 0,
+        "expense": 0,
+        "income": 0,
+        "month": "2026",
+        "net": 0,
+        "state": "reconciled"
+      }
+    ],
+    "3": [
+      {
+        "count": 1,
+        "expense": 5000,
+        "income": 0,
+        "month": "2026",
+        "net": -5000,
+        "state": "reconciled"
+      }
+    ],
+    "4": [
+      {
+        "count": 1,
+        "expense": 2000,
+        "income": 0,
+        "month": "2026",
+        "net": -2000,
+        "state": "reconciled"
+      }
+    ],
+    "null": [
+      {
+        "count": 10,
+        "expense": 114834,
+        "income": 245000,
+        "month": "2026",
+        "net": 130166,
+        "state": "in_progress"
+      }
+    ]
   }
 }
