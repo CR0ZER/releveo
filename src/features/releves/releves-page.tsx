@@ -1,4 +1,4 @@
-import { CalendarRange, Check, FileDown, Plus, Scale } from "lucide-react";
+import { Check, FileDown, Plus, Scale } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { Amount } from "@/components/money/amount";
 import { Button } from "@/components/ui/button";
@@ -24,7 +24,6 @@ import { ImportReportView } from "@/features/import/import-report";
 import { ScheduleDialog } from "@/features/echeances/schedule-dialog";
 import { RuleDialog } from "@/features/regles/rule-dialog";
 import { BulkEditDialog } from "@/features/releves/bulk-edit-dialog";
-import { YearView } from "@/features/releves/year-view";
 import { SearchDialog } from "@/features/releves/search-dialog";
 import { useSearchRequests } from "@/features/releves/search-request";
 import { useOpenRequests } from "@/features/releves/open-request";
@@ -59,6 +58,8 @@ import {
   useSetStatus,
   useWalletMutation,
   useWalletStats,
+  useYearDetail,
+  useYears,
 } from "@/features/wallet/queries";
 import { commands, type RuleDraft_Serialize as RuleDraft } from "@/lib/bindings";
 import { errorMessage } from "@/lib/errors";
@@ -172,7 +173,30 @@ function MonthsView() {
       ? chosenMonth
       : ((months.data ?? []).at(-1)?.month ?? null);
 
-  const detail = useMonthDetail(month, accountId);
+  // Vue par année : la frise, le titre, les opérations et les catégories
+  // passent à l'année.
+  const [byYear, setByYear] = useState(false);
+  const years = useYears(accountId, byYear);
+  const yearRail = useMemo<RailMonth[]>(
+    () =>
+      (years.data ?? []).map((y) => ({
+        month: y.month,
+        income: y.income,
+        expense: y.expense,
+        state: y.state,
+      })),
+    [years.data],
+  );
+  const [chosenYear, setChosenYear] = useState<string | null>(null);
+  const year =
+    chosenYear && yearRail.some((y) => y.month === chosenYear)
+      ? chosenYear
+      : (yearRail.at(-1)?.month ?? null);
+  const monthDetail = useMonthDetail(byYear ? null : month, accountId);
+  const yearDetail = useYearDetail(byYear && year ? Number(year) : null, accountId);
+  const detail = byYear ? yearDetail : monthDetail;
+  /** La période affichée : `AAAA-MM`, ou `AAAA` dans la vue par année. */
+  const shown = byYear ? year : month;
   const currency = open.find((a) => a.id === accountId)?.currency ?? "EUR";
   const [filter, setFilter] = useState<LedgerFilter>("all");
   const [query, setQuery] = useState("");
@@ -184,7 +208,6 @@ function MonthsView() {
   const [scheduleFrom, setScheduleFrom] = useState<TransactionRow | null>(null);
   const [bulk, setBulk] = useState<TransactionRow[] | null>(null);
   const [statementOpen, setStatementOpen] = useState(false);
-  const [yearShown, setYearShown] = useState<number | null>(null);
   const [searching, setSearching] = useState<string | null>(null);
   const [pendingSelect, setPendingSelect] = useState<number | null>(null);
   useSearchRequests(() => setSearching(""));
@@ -192,7 +215,7 @@ function MonthsView() {
   useOpenRequests((r) => {
     if (r.accountId !== undefined) setChosenAccount(r.accountId);
     if (r.month) setChosenMonth(r.month);
-    setYearShown(null);
+    setByYear(false);
     setFilter(r.filter ?? "all");
     setQuery("");
     setNotice(null);
@@ -294,23 +317,18 @@ function MonthsView() {
     />
   );
 
-  if (yearShown !== null) {
-    return (
-      <YearView
-        year={yearShown}
-        accountId={accountId}
-        currency={currency}
-        accountsStrip={accountsStrip}
-        onYear={setYearShown}
-        onOpenMonth={(m) => {
-          setYearShown(null);
-          setChosenMonth(m);
-          reset();
-        }}
-        onBack={() => setYearShown(null)}
-      />
-    );
-  }
+  const switchPeriod = (toYear: boolean) => {
+    if (toYear === byYear) return;
+    if (toYear) {
+      setChosenYear(month?.slice(0, 4) ?? null);
+    } else if (year && month?.slice(0, 4) !== year) {
+      // Retour aux mois : le dernier mois de l'année affichée.
+      const last = (months.data ?? []).filter((m) => m.month.startsWith(`${year}-`)).at(-1);
+      if (last) setChosenMonth(last.month);
+    }
+    setByYear(toYear);
+    reset();
+  };
 
   // --- Actions sur la sélection -------------------------------------------
   const active = selectedRows.filter(isActive);
@@ -518,17 +536,19 @@ function MonthsView() {
     <div className="flex flex-col">
       <div className="border-b border-border/70 bg-sidebar/60 px-8 pt-4 pb-3">
         <MonthRail
-          months={rail}
-          selected={month}
+          months={byYear ? yearRail : rail}
+          selected={shown}
+          label={byYear ? "Relevés par année" : "Relevés par mois"}
           onSelect={(m) => {
-            setChosenMonth(m);
+            if (byYear) setChosenYear(m);
+            else setChosenMonth(m);
             reset();
           }}
         />
       </div>
 
       <div className="mx-auto flex w-full max-w-[1240px] flex-col gap-8 px-8 pt-8 pb-12">
-        {month === null || !d ? (
+        {shown === null || !d ? (
           <div className="flex flex-col items-start gap-3 py-10">
             <div className="flex flex-col gap-1">
               <p className="font-medium">Aucune opération sur ce compte pour l'instant.</p>
@@ -556,7 +576,7 @@ function MonthsView() {
           <header className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-6">
             <div className="flex flex-col gap-3">
               <h1 className="font-display text-[44px] leading-none font-semibold tracking-[-0.035em]">
-                {monthTitle(month)}
+                {monthTitle(shown)}
               </h1>
               <p className="flex flex-wrap items-baseline gap-x-6 gap-y-1 text-[15px] text-muted-foreground">
                 <span>
@@ -567,7 +587,7 @@ function MonthsView() {
                     tone
                     className="font-display text-[22px] font-semibold"
                   />{" "}
-                  sur le mois
+                  {byYear ? "sur l'année" : "sur le mois"}
                 </span>
                 <span>
                   Entrées{" "}
@@ -588,16 +608,30 @@ function MonthsView() {
               </p>
             </div>
             <div className="flex items-center gap-2">
-              <Button
-                size="lg"
-                variant="ghost"
-                onClick={() => setYearShown(Number(month.slice(0, 4)))}
-                title="Les 12 mois de l'année côte à côte"
-                className="h-10 rounded-lg px-4"
+              <div
+                role="radiogroup"
+                aria-label="Période affichée"
+                className="mr-1 flex h-10 rounded-lg border border-input bg-card p-0.5"
               >
-                <CalendarRange />
-                Année {month.slice(0, 4)}
-              </Button>
+                {[
+                  { year: false, label: "Mois" },
+                  { year: true, label: "Année" },
+                ].map((p) => (
+                  <button
+                    key={p.label}
+                    type="button"
+                    role="radio"
+                    aria-checked={p.year === byYear}
+                    onClick={() => switchPeriod(p.year)}
+                    className={cn(
+                      "rounded-md px-3.5 text-[14px] text-muted-foreground transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
+                      p.year === byYear && "bg-primary/[0.08] font-medium text-foreground",
+                    )}
+                  >
+                    {p.label}
+                  </button>
+                ))}
+              </div>
               <Button
                 size="lg"
                 variant="outline"
@@ -641,11 +675,11 @@ function MonthsView() {
         )}
         {accountsStrip}
 
-        {d && month && (
+        {d && shown && (
           <div className="grid grid-cols-1 gap-10 xl:grid-cols-[minmax(0,1fr)_300px]">
             <div className="flex min-w-0 flex-col gap-4">
               <MonthLedger
-                title={`Opérations de ${monthName(month)}`}
+                title={`Opérations de ${byYear ? shown : monthName(shown)}`}
                 rows={visible}
                 showBalance={accountId !== null}
                 showAccount={accountId === null}
@@ -695,6 +729,7 @@ function MonthsView() {
               )}
             </div>
             <CategoryBreakdown
+              period={byYear ? "year" : "month"}
               items={d.categories.map((c) => ({
                 name: c.name ?? "Sans catégorie",
                 spent: c.spent,
@@ -716,6 +751,7 @@ function MonthsView() {
               setChosenAccount(last.accountId);
               setChosenMonth(last.months.at(-1) ?? null);
             }
+            setByYear(false);
             reset();
             const created = outcomes.reduce((n, o) => n + o.created, 0);
             const linked = outcomes.reduce((n, o) => n + o.linked, 0);
@@ -761,6 +797,7 @@ function MonthsView() {
             setSearching(null);
             setChosenAccount(accountId === null ? null : t.accountId);
             setChosenMonth(t.date.slice(0, 7));
+            setByYear(false);
             setFilter("all");
             setQuery("");
             setNotice(null);

@@ -57,6 +57,24 @@ export function useMonthDetail(month: string | null, accountId: number | null) {
   });
 }
 
+/** Les années qui contiennent des opérations (`month` vaut `AAAA`). */
+export function useYears(accountId: number | null, enabled: boolean) {
+  return useQuery({
+    queryKey: [...WALLET, "years", accountId],
+    queryFn: () => commands.years(accountId),
+    enabled,
+  });
+}
+
+export function useYearDetail(year: number | null, accountId: number | null) {
+  return useQuery({
+    queryKey: [...WALLET, "year", year, accountId],
+    queryFn: () => commands.yearDetail(year ?? 0, accountId),
+    enabled: year !== null,
+    placeholderData: (previous) => previous,
+  });
+}
+
 export function useImportHomebank() {
   const client = useQueryClient();
   return useMutation({

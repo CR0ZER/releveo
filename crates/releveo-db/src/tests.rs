@@ -1965,10 +1965,10 @@ fn le_releve_remplace_l_echeance_attendue() {
     assert!(p.lines[0].expected.is_none());
 }
 
-// --- Vue annuelle -----------------------------------------------------------------
+// --- Vue par année -----------------------------------------------------------------
 
 #[test]
-fn vue_de_l_annee_d_un_compte() {
+fn releve_d_une_annee() {
     let mut f = fixture();
     let logement = category_named(&f, "Logement").id;
     let courant = f.courant;
@@ -1984,60 +1984,44 @@ fn vue_de_l_annee_d_un_compte() {
     })
     .unwrap();
 
-    let y = f.db.year_view(2026, Some(courant), d(11, 30)).unwrap();
-    assert_eq!(y.years, [2025, 2026]);
+    let years = f.db.years(Some(courant)).unwrap();
     assert_eq!(
-        y.opening_balance, 95_000,
-        "1 000 € initiaux moins décembre 2025"
+        years.iter().map(|y| y.month.as_str()).collect::<Vec<_>>(),
+        ["2025", "2026"]
     );
-    assert_eq!(y.months.len(), 12);
-    assert_eq!(y.months[9].closing_balance, 86_000, "octobre");
-    let nov = &y.months[10];
-    assert_eq!(
-        (nov.income, nov.expense, nov.net),
-        (245_000, 88_000, 157_000)
-    );
-    // Le virement vers le livret compte dans le solde, pas dans les sorties.
-    assert_eq!(
-        nov.closing_balance,
-        86_000 + 245_000 - 78_000 - 10_000 - 20_000
-    );
-    assert!(y.months[11].future);
-    assert_eq!(
-        y.closing_balance, nov.closing_balance,
-        "décembre pas encore commencé"
-    );
-    assert_eq!(y.months_elapsed, 11);
-    assert_eq!((y.totals.income, y.totals.expense), (245_000, 97_000));
-    assert_eq!(y.previous.unwrap().expense, 5_000);
+    let y = &years[1];
+    // Sans le virement ni l'opération annulée.
+    assert_eq!((y.income, y.expense, y.count), (245_000, 97_000, 4));
+    assert_eq!(y.state, MonthStateDto::InProgress);
+    assert_eq!(years[0].state, MonthStateDto::Reconciled);
 
-    let names: Vec<&str> = y.categories.iter().map(|c| c.name.as_str()).collect();
-    assert_eq!(names, ["Salaire", "Logement", "Alimentation", "Courses"]);
-    let row = |name: &str| y.categories.iter().find(|c| c.name == name).unwrap();
-    assert_eq!(row("Salaire").kind, "income");
-    assert_eq!(row("Logement").total, -82_000, "ventilation comprise");
-    assert_eq!(row("Logement").previous_total, -5_000);
-    assert_eq!(row("Alimentation").months[9], -9_000);
-    assert_eq!(row("Alimentation").months[10], -6_000);
-    assert_eq!(row("Courses").parent_id, Some(f.alimentation));
-    assert_eq!(row("Courses").total, -15_000);
-}
-
-#[test]
-fn vue_de_l_annee_de_tous_les_comptes() {
-    let f = fixture();
-    let y = f.db.year_view(2026, None, d(11, 30)).unwrap();
-    assert_eq!(y.opening_balance, 600_000);
-    // Le virement entre les deux comptes s'annule.
+    let detail = f.db.year_detail(2026, Some(courant)).unwrap();
+    assert_eq!(detail.summary.month, "2026");
     assert_eq!(
-        y.closing_balance,
-        600_000 - 9_000 + 245_000 - 78_000 - 10_000
+        detail.transactions.len(),
+        6,
+        "toutes les opérations de l'année"
     );
-    assert!(y.previous.is_none());
-    let past = f.db.year_view(2025, None, d(11, 30)).unwrap();
-    assert_eq!(past.months_elapsed, 12);
-    assert!(past.categories.is_empty());
-    assert_eq!(past.closing_balance, 600_000);
+    assert_eq!(
+        detail.transactions[0].date, "2026-11-20",
+        "la plus récente d'abord"
+    );
+    assert_eq!(
+        detail.transactions.last().unwrap().running_balance,
+        95_000 - 9_000
+    );
+    assert!(detail.bank_check.is_none());
+    // Logement : 780 + 40 de la ventilation, comparé aux 50 de l'année d'avant.
+    let logement_row = detail
+        .categories
+        .iter()
+        .find(|c| c.name.as_deref() == Some("Logement"))
+        .unwrap();
+    assert_eq!((logement_row.spent, logement_row.average), (82_000, 5_000));
+
+    // Tous les comptes : le virement entre deux comptes suivis ne compte pas.
+    let all = f.db.year_detail(2026, None).unwrap();
+    assert_eq!((all.summary.income, all.summary.expense), (245_000, 97_000));
 }
 
 // --- Filtre avancé ----------------------------------------------------------------

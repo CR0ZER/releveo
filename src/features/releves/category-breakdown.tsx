@@ -5,10 +5,16 @@ export type CategorySpend = { name: string; spent: number; average: number };
 
 /**
  * Où est parti l'argent : une barre par catégorie, et un trait vertical à la
- * hauteur de la moyenne mensuelle sur 12 mois. Ce qui dépasse de plus de 10 %
- * est en orange.
+ * hauteur de la référence : moyenne mensuelle sur 12 mois pour un mois,
+ * année précédente pour une année. Ce qui dépasse de plus de 10 % est en orange.
  */
-export function CategoryBreakdown({ items }: { items: CategorySpend[] }) {
+export function CategoryBreakdown({
+  items,
+  period = "month",
+}: {
+  items: CategorySpend[];
+  period?: "month" | "year";
+}) {
   const scale = Math.max(1, ...items.map((c) => Math.max(c.spent, c.average))) * 1.08;
   const pct = (cents: number) => `${(cents / scale) * 100}%`;
 
@@ -19,11 +25,15 @@ export function CategoryBreakdown({ items }: { items: CategorySpend[] }) {
           Où est parti l'argent
         </h2>
         <p className="text-[13px] text-muted-foreground">
-          Le trait marque ta moyenne mensuelle sur les 12 mois précédents.
+          {period === "year"
+            ? "Le trait marque tes dépenses de l'année précédente."
+            : "Le trait marque ta moyenne mensuelle sur les 12 mois précédents."}
         </p>
       </div>
       {items.length === 0 ? (
-        <p className="text-sm text-muted-foreground">Aucune dépense ce mois-ci.</p>
+        <p className="text-sm text-muted-foreground">
+          {period === "year" ? "Aucune dépense cette année." : "Aucune dépense ce mois-ci."}
+        </p>
       ) : (
         <ul className="flex flex-col gap-3.5">
           {items.map((c) => {

@@ -16,7 +16,6 @@ mod schedules;
 mod snapshot;
 mod statement;
 mod write;
-mod year;
 
 use std::path::{Path, PathBuf};
 use std::sync::LazyLock;
@@ -55,7 +54,6 @@ pub use write::{
     BulkEdit, BulkOutcome, EditTransaction, NewAccount, NewCategory, NewCurrency, NewPayee,
     NewRule, NewSplit, NewTemplate, NewTransaction, Writer,
 };
-pub use year::{YearCategoryRow, YearMonthRow, YearTotals, YearView};
 
 /// Liste ordonnée des migrations. Ne jamais modifier une migration publiée :
 /// toujours en ajouter une nouvelle à la fin.
@@ -235,6 +233,16 @@ impl Database {
         read::month_detail(&self.conn, month, account)
     }
 
+    /// Les années qui contiennent des opérations (`month` vaut `AAAA`).
+    pub fn years(&self, account: Option<Id>) -> Result<Vec<MonthSummary>> {
+        read::years(&self.conn, account)
+    }
+
+    /// Le détail d'une année, comme celui d'un mois.
+    pub fn year_detail(&self, year: i32, account: Option<Id>) -> Result<MonthDetail> {
+        read::year_detail(&self.conn, year, account)
+    }
+
     /// Catégories avec leurs utilisations, pour l'écran de gestion.
     pub fn categories_admin(&self) -> Result<Vec<CategoryAdmin>> {
         admin::categories_admin(&self.conn)
@@ -268,11 +276,6 @@ impl Database {
     /// Cherche dans toutes les opérations.
     pub fn search(&self, query: &str) -> Result<SearchResult> {
         read::search(&self.conn, query)
-    }
-
-    /// Les 12 mois d'une année, pour un compte ou pour tous les comptes suivis.
-    pub fn year_view(&self, year: i32, account: Option<Id>, today: NaiveDate) -> Result<YearView> {
-        year::year_view(&self.conn, year, account, today)
     }
 
     /// Le budget d'un mois (`month`), ou de toute l'année.

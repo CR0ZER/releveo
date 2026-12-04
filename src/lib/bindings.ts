@@ -21,6 +21,16 @@ export const commands = {
 	/**  Le détail d'un mois (`AAAA-MM`) : résumé, registre, dépenses par catégorie. */
 	monthDetail: (month: string, accountId: number | null, options?: InvokeOptions) => __TAURI_INVOKE<MonthDetail_Serialize>("month_detail", { month, accountId }, options),
 	/**
+	 *  Les années qui contiennent des opérations (`month` vaut `AAAA`), de la plus
+	 *  ancienne à la plus récente.
+	 */
+	years: (accountId: number | null, options?: InvokeOptions) => __TAURI_INVOKE<MonthSummary[]>("years", { accountId }, options),
+	/**
+	 *  Le détail d'une année : résumé, registre, dépenses par catégorie comparées
+	 *  à l'année précédente.
+	 */
+	yearDetail: (year: number, accountId: number | null, options?: InvokeOptions) => __TAURI_INVOKE<MonthDetail_Serialize>("year_detail", { year, accountId }, options),
+	/**
 	 *  Importe un portefeuille HomeBank (`.xhb`) dans le portefeuille, qui doit
 	 *  être vide. Renvoie le rapport : éléments importés, soldes, écarts.
 	 */
@@ -117,8 +127,6 @@ export const commands = {
 	 *  modifiées.
 	 */
 	applyRules: (transactionIds: number[], options?: InvokeOptions) => __TAURI_INVOKE<number>("apply_rules", { transactionIds }, options),
-	/**  Les 12 mois d'une année, pour un compte ou pour tous les comptes suivis. */
-	yearView: (year: number, accountId: number | null, options?: InvokeOptions) => __TAURI_INVOKE<YearView_Serialize>("year_view", { year, accountId }, options),
 	/**  Le budget d'un mois (`month`, 1 à 12), ou de toute l'année. */
 	budgetView: (year: number, month: number | null, options?: InvokeOptions) => __TAURI_INVOKE<BudgetView_Serialize>("budget_view", { year, month }, options),
 	/**
@@ -1827,115 +1835,4 @@ export type WalletStats_Serialize = {
 	rules: number,
 	firstDate: string | null,
 	lastDate: string | null,
-};
-
-/**  Une catégorie mois par mois. */
-export type YearCategoryRow = YearCategoryRow_Serialize | YearCategoryRow_Deserialize;
-
-/**  Une catégorie mois par mois. */
-export type YearCategoryRow_Deserialize = {
-	/**  `None` : opérations sans catégorie. */
-	categoryId?: number | null,
-	/**  Catégorie principale d'une sous-catégorie. */
-	parentId?: number | null,
-	name: string,
-	/**  `expense`, `income`, ou `none` pour « sans catégorie ». */
-	kind: string,
-	/**
-	 *  Les 12 mois, montants signés (une sous-catégorie est comprise dans sa
-	 *  catégorie principale).
-	 */
-	months: number[],
-	total: number,
-	/**  Total de l'année précédente, pour comparer. */
-	previousTotal: number,
-};
-
-/**  Une catégorie mois par mois. */
-export type YearCategoryRow_Serialize = {
-	/**  `None` : opérations sans catégorie. */
-	categoryId: number | null,
-	/**  Catégorie principale d'une sous-catégorie. */
-	parentId: number | null,
-	name: string,
-	/**  `expense`, `income`, ou `none` pour « sans catégorie ». */
-	kind: string,
-	/**
-	 *  Les 12 mois, montants signés (une sous-catégorie est comprise dans sa
-	 *  catégorie principale).
-	 */
-	months: number[],
-	total: number,
-	/**  Total de l'année précédente, pour comparer. */
-	previousTotal: number,
-};
-
-/**  Un mois de l'année. */
-export type YearMonthRow = {
-	/**  `AAAA-MM` */
-	month: string,
-	income: number,
-	expense: number,
-	/**  Bilan du mois : entrées moins sorties, hors virements internes. */
-	net: number,
-	count: number,
-	/**  Solde à la fin du mois (virements internes compris). */
-	closingBalance: number,
-	/**  Le mois n'a pas encore commencé. */
-	future: boolean,
-	state: MonthStateDto,
-};
-
-/**  Entrées, sorties et bilan d'une année. */
-export type YearTotals = {
-	income: number,
-	expense: number,
-	net: number,
-};
-
-/**  La vue d'une année. */
-export type YearView = YearView_Serialize | YearView_Deserialize;
-
-/**  La vue d'une année. */
-export type YearView_Deserialize = {
-	year: number,
-	/**  Années qui contiennent des opérations, de la plus ancienne à la plus récente. */
-	years: number[],
-	/**  Solde au 1er janvier. */
-	openingBalance: number,
-	/**  Solde au 31 décembre (ou à la fin du dernier mois écoulé). */
-	closingBalance: number,
-	months: YearMonthRow[],
-	totals: YearTotals,
-	/**  L'année précédente, si elle contient des opérations. */
-	previous?: YearTotals | null,
-	/**  Mois écoulés (12 pour une année passée), pour les moyennes. */
-	monthsElapsed: number,
-	/**
-	 *  Recettes, puis dépenses, puis « sans catégorie » ; chaque catégorie
-	 *  principale suivie de ses sous-catégories.
-	 */
-	categories: YearCategoryRow_Deserialize[],
-};
-
-/**  La vue d'une année. */
-export type YearView_Serialize = {
-	year: number,
-	/**  Années qui contiennent des opérations, de la plus ancienne à la plus récente. */
-	years: number[],
-	/**  Solde au 1er janvier. */
-	openingBalance: number,
-	/**  Solde au 31 décembre (ou à la fin du dernier mois écoulé). */
-	closingBalance: number,
-	months: YearMonthRow[],
-	totals: YearTotals,
-	/**  L'année précédente, si elle contient des opérations. */
-	previous: YearTotals | null,
-	/**  Mois écoulés (12 pour une année passée), pour les moyennes. */
-	monthsElapsed: number,
-	/**
-	 *  Recettes, puis dépenses, puis « sans catégorie » ; chaque catégorie
-	 *  principale suivie de ses sous-catégories.
-	 */
-	categories: YearCategoryRow_Serialize[],
 };
