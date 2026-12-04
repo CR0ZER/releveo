@@ -100,10 +100,10 @@ export function installApercu() {
     );
     const initial = data.accountsAdmin.find((x) => x.id === st.accountId)?.initialBalance ?? 0;
     const sum = (list: Txn[]) => list.reduce((n, t) => n + t.amount, 0);
-    const startBalance = initial + sum(counted.filter((t) => t.date < st.startOn));
+    const startBalance = initial + sum(counted.filter((t) => t.date <= st.startOn));
     const endBalance = initial + sum(counted.filter((t) => t.date <= st.endOn));
     const inside = counted
-      .filter((t) => t.date >= st.startOn && t.date <= st.endOn)
+      .filter((t) => t.date > st.startOn && t.date <= st.endOn)
       .sort((x, y) => x.date.localeCompare(y.date));
     const startGap = st.startBalance - startBalance;
     const endGap = st.endBalance - endBalance;
@@ -591,7 +591,7 @@ export function installApercu() {
     reconcile_transactions: (a) => (a?.transactionIds as unknown[] | undefined)?.length ?? 0,
     // Rapprochement par relevé : calculé sur les opérations de l'aperçu (sans
     // les pistes « chiffres inversés » et « hors du relevé »).
-    statement_start: () => ({ startOn: "2026-10-12", startBalance: null }),
+    statement_start: () => ({ startOn: "2026-10-11", startBalance: null }),
     statement_check: (a) => statementCheck(a?.statement as StatementIn),
     reconcile_statement: (a) => statementCheck(a?.statement as StatementIn).toReconcile,
     payees: () => payees,

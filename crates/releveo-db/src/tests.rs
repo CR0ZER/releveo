@@ -2403,7 +2403,8 @@ fn regle_proposee_depuis_un_virement() {
 fn releve(f: &Fixture, start_balance: i64, end_balance: i64) -> StatementBalances {
     StatementBalances {
         account_id: f.courant,
-        start_on: d(10, 12),
+        // Ancien solde au 11 octobre : le relevé couvre le 12 octobre au 11 novembre.
+        start_on: d(10, 11),
         start_balance,
         end_on: d(11, 11),
         end_balance,
@@ -2413,7 +2414,7 @@ fn releve(f: &Fixture, start_balance: i64, end_balance: i64) -> StatementBalance
 #[test]
 fn rapprocher_un_releve_juste() {
     let mut f = fixture();
-    // Avant le 12 octobre : 1 000 − 90 ; puis salaire, loyer, courses ventilées.
+    // Au 11 octobre : 1 000 − 90 ; puis salaire, loyer, courses ventilées.
     let s = releve(&f, 91_000, 248_000);
     let c = f.db.statement_check(&s).unwrap();
     assert_eq!((c.start_balance, c.end_balance), (91_000, 248_000));
@@ -2432,9 +2433,9 @@ fn rapprocher_un_releve_juste() {
         .unwrap();
     assert_eq!(virement.status, "none", "hors du relevé : pas rapprochée");
 
-    // Le relevé suivant reprend le lendemain, avec le solde de fin.
+    // Le relevé suivant part du nouveau solde, à sa date.
     let next = f.db.statement_start(f.courant).unwrap();
-    assert_eq!(next.start_on.as_deref(), Some("2026-11-12"));
+    assert_eq!(next.start_on.as_deref(), Some("2026-11-11"));
     assert_eq!(next.start_balance, Some(248_000));
 }
 
@@ -2464,6 +2465,14 @@ fn releve_avec_un_ecart() {
     let c = f.db.statement_check(&releve(&f, 90_000, 247_000)).unwrap();
     assert_eq!((c.start_gap, c.period_gap), (-1_000, 0));
     assert!(c.hints.is_empty() && !c.matches());
+
+    // L'ancien solde inclut les opérations de son jour : le salaire du 1er
+    // novembre n'est pas dans le relevé qui commence le 2.
+    let mut s = releve(&f, 91_000 + 245_000, 248_000);
+    s.start_on = d(11, 1);
+    let c = f.db.statement_check(&s).unwrap();
+    assert!(c.matches());
+    assert_eq!((c.count, c.credits), (2, 0));
 
     let mut s = releve(&f, 91_000, 248_000);
     s.end_on = d(10, 1);

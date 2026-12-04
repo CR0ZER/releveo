@@ -1445,7 +1445,7 @@ export type StatementCheck = StatementCheck_Serialize | StatementCheck_Deseriali
 
 /**  Le relevé vu par Releveo. */
 export type StatementCheck_Deserialize = {
-	/**  Solde de Releveo avant les opérations du premier jour. */
+	/**  Solde de Releveo à la date de l'ancien solde. */
 	startBalance: number,
 	/**  Solde de Releveo après les opérations du dernier jour. */
 	endBalance: number,
@@ -1469,7 +1469,7 @@ export type StatementCheck_Deserialize = {
 
 /**  Le relevé vu par Releveo. */
 export type StatementCheck_Serialize = {
-	/**  Solde de Releveo avant les opérations du premier jour. */
+	/**  Solde de Releveo à la date de l'ancien solde. */
 	startBalance: number,
 	/**  Solde de Releveo après les opérations du dernier jour. */
 	endBalance: number,
@@ -1565,7 +1565,7 @@ export type StatementStart = StatementStart_Serialize | StatementStart_Deseriali
 
 /**  Où reprendre le prochain relevé d'un compte. */
 export type StatementStart_Deserialize = {
-	/**  Le lendemain du dernier relevé rapproché. */
+	/**  La date du nouveau solde du dernier relevé rapproché. */
 	startOn?: string | null,
 	/**  Le solde de fin du dernier relevé rapproché dans Releveo. */
 	startBalance?: number | null,
@@ -1573,7 +1573,7 @@ export type StatementStart_Deserialize = {
 
 /**  Où reprendre le prochain relevé d'un compte. */
 export type StatementStart_Serialize = {
-	/**  Le lendemain du dernier relevé rapproché. */
+	/**  La date du nouveau solde du dernier relevé rapproché. */
 	startOn: string | null,
 	/**  Le solde de fin du dernier relevé rapproché dans Releveo. */
 	startBalance: number | null,
