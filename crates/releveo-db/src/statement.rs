@@ -18,7 +18,8 @@ pub const NEAR_DAYS: u64 = 5;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct StatementBalances {
     pub account_id: Id,
-    /// Premier jour du relevé : le solde est celui d'avant les opérations de ce jour.
+    /// Date de l'ancien solde, comme sur le relevé : le solde inclut les
+    /// opérations de ce jour, et le relevé couvre les jours suivants.
     pub start_on: NaiveDate,
     pub start_balance: i64,
     /// Dernier jour du relevé : le solde inclut les opérations de ce jour.
@@ -30,7 +31,7 @@ pub struct StatementBalances {
 #[derive(Debug, Clone, Serialize, Type)]
 #[serde(rename_all = "camelCase")]
 pub struct StatementCheck {
-    /// Solde de Releveo avant les opérations du premier jour.
+    /// Solde de Releveo à la date de l'ancien solde.
     #[specta(type = specta_typescript::Number)]
     pub start_balance: i64,
     /// Solde de Releveo après les opérations du dernier jour.
@@ -110,7 +111,7 @@ pub struct SuspectOp {
 #[derive(Debug, Clone, Default, Serialize, Type)]
 #[serde(rename_all = "camelCase")]
 pub struct StatementStart {
-    /// Le lendemain du dernier relevé rapproché.
+    /// La date du nouveau solde du dernier relevé rapproché.
     pub start_on: Option<String>,
     /// Le solde de fin du dernier relevé rapproché dans Releveo.
     #[specta(type = Option<specta_typescript::Number>)]
@@ -165,10 +166,15 @@ fn ops_between(
     Ok(rows.collect::<std::result::Result<_, _>>()?)
 }
 
+/// Premier jour couvert par le relevé : le lendemain de l'ancien solde.
+fn first_day(s: &StatementBalances) -> NaiveDate {
+    s.start_on + Days::new(1)
+}
+
 fn validate(s: &StatementBalances) -> Result<()> {
     if s.end_on < s.start_on {
         return Err(DbError::Invalid(
-            "la date de fin du relevé est avant sa date de début".into(),
+            "la date du nouveau solde est avant celle de l'ancien solde".into(),
         ));
     }
     Ok(())
@@ -184,9 +190,9 @@ pub(crate) fn check(conn: &Connection, s: &StatementBalances) -> Result<Statemen
     if !exists {
         return Err(DbError::Invalid("compte introuvable".into()));
     }
-    let start_balance = balance(conn, s.account_id, "<", s.start_on)?;
+    let start_balance = balance(conn, s.account_id, "<=", s.start_on)?;
     let end_balance = balance(conn, s.account_id, "<=", s.end_on)?;
-    let ops = ops_between(conn, s.account_id, s.start_on, s.end_on)?;
+    let ops = ops_between(conn, s.account_id, first_day(s), s.end_on)?;
     let credits = ops.iter().map(|(o, _)| o.amount).filter(|a| *a > 0).sum();
     let debits = -ops
         .iter()
@@ -202,12 +208,12 @@ pub(crate) fn check(conn: &Connection, s: &StatementBalances) -> Result<Statemen
         let near = ops_between(
             conn,
             s.account_id,
-            s.start_on - Days::new(NEAR_DAYS),
+            first_day(s) - Days::new(NEAR_DAYS),
             s.end_on + Days::new(NEAR_DAYS),
         )?
         .into_iter()
         .map(|(o, _)| o)
-        .filter(|o| o.date < s.start_on.to_string() || o.date > s.end_on.to_string())
+        .filter(|o| o.date < first_day(s).to_string() || o.date > s.end_on.to_string())
         .collect::<Vec<_>>();
         let inside: Vec<SuspectOp> = ops.iter().map(|(o, _)| o.clone()).collect();
         hints(period_gap, &inside, &near)
@@ -336,7 +342,7 @@ pub(crate) fn start(conn: &Connection, account: Id) -> Result<StatementStart> {
         });
     if let Some((date, cents)) = parsed {
         return Ok(StatementStart {
-            start_on: Some((date + Days::new(1)).to_string()),
+            start_on: Some(date.to_string()),
             start_balance: Some(cents),
         });
     }
@@ -351,7 +357,7 @@ pub(crate) fn start(conn: &Connection, account: Id) -> Result<StatementStart> {
     Ok(StatementStart {
         start_on: last
             .and_then(|d| d.parse::<NaiveDate>().ok())
-            .map(|d| (d + Days::new(1)).to_string()),
+            .map(|d| d.to_string()),
         start_balance: None,
     })
 }
@@ -367,7 +373,7 @@ impl Writer<'_> {
                 "les soldes du relevé ne correspondent pas à ceux de Releveo".into(),
             ));
         }
-        let ids: Vec<Id> = ops_between(self.tx, s.account_id, s.start_on, s.end_on)?
+        let ids: Vec<Id> = ops_between(self.tx, s.account_id, first_day(s), s.end_on)?
             .into_iter()
             .filter(|(_, st)| st != "reconciled")
             .map(|(o, _)| o.id)

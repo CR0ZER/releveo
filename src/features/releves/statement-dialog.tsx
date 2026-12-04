@@ -37,10 +37,17 @@ const plural = (n: number, one: string, many: string) => `${n} ${n > 1 ? many : 
 const iso = (d: Date) =>
   `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 
-/** La veille du même jour, un mois plus tard : un relevé du 12 au 11. */
-function monthLater(start: string) {
-  const [y, m, d] = start.split("-").map(Number);
-  return iso(new Date(y, m, d - 1));
+/** Le même jour, un mois plus tard (le 31 janvier donne le 28 ou le 29 février). */
+function monthLater(date: string) {
+  const [y, m, d] = date.split("-").map(Number);
+  const lastDay = new Date(y, m + 1, 0).getDate();
+  return iso(new Date(y, m, Math.min(d, lastDay)));
+}
+
+/** Sans relevé précédent : du dernier jour du mois d'avant au dernier jour du mois. */
+function monthBounds(month: string) {
+  const [y, m] = month.split("-").map(Number);
+  return { start: iso(new Date(y, m - 1, 0)), end: iso(new Date(y, m, 0)) };
 }
 
 /** Les montants saisis s'affichent comme le reste de l'app. */
@@ -72,19 +79,22 @@ export function StatementDialog({
   const start = useStatementStart(accountId);
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="sm:max-w-xl">
+      <DialogContent className="max-h-[92vh] overflow-y-auto sm:max-w-xl">
         <DialogHeader>
           <DialogTitle>Rapprocher un relevé de {accountName}</DialogTitle>
           <DialogDescription>
-            Recopie les dates et les soldes de ton relevé bancaire. Si tout correspond, toutes les
-            opérations de la période sont rapprochées.
+            Recopie l'ancien et le nouveau solde de ton relevé, avec leurs dates. Si tout
+            correspond, toutes les opérations entre les deux sont rapprochées.
           </DialogDescription>
         </DialogHeader>
         {start.data && (
           <StatementForm
             accountId={accountId}
             currency={currency}
-            initialStart={start.data.startOn ?? `${month}-01`}
+            initialStart={start.data.startOn ?? monthBounds(month).start}
+            initialEnd={
+              start.data.startOn ? monthLater(start.data.startOn) : monthBounds(month).end
+            }
             initialBalance={start.data.startBalance}
             onClose={onClose}
             onSaved={onSaved}
@@ -99,6 +109,7 @@ function StatementForm({
   accountId,
   currency,
   initialStart,
+  initialEnd,
   initialBalance,
   onClose,
   onSaved,
@@ -106,6 +117,7 @@ function StatementForm({
   accountId: number;
   currency: string;
   initialStart: string;
+  initialEnd: string;
   initialBalance: number | null;
   onClose: () => void;
   onSaved: (message: string) => void;
@@ -114,7 +126,7 @@ function StatementForm({
   const [form, setForm] = useState(() => ({
     startOn: initialStart,
     startBalance: initialBalance === null ? "" : toInput(initialBalance),
-    endOn: monthLater(initialStart),
+    endOn: initialEnd,
     endBalance: "",
   }));
   const set = (key: keyof typeof form, value: string) => setForm((f) => ({ ...f, [key]: value }));
@@ -174,27 +186,27 @@ function StatementForm({
     <form onSubmit={submit} className="flex flex-col gap-5">
       <div className="grid grid-cols-2 gap-x-6 gap-y-4">
         <fieldset className="flex flex-col gap-3">
-          <legend className="mb-3 text-sm font-medium">Début du relevé</legend>
-          {field("startOn", "Date")}
+          <legend className="mb-3 text-sm font-medium">Ancien solde</legend>
+          {field("startOn", "Au")}
           {field(
             "startBalance",
-            "Ancien solde",
-            form.startOn ? `Avant les opérations du ${dayMonth(form.startOn)}` : undefined,
+            "Montant",
+            form.startOn ? `Après les opérations du ${dayMonth(form.startOn)}` : undefined,
           )}
         </fieldset>
         <fieldset className="flex flex-col gap-3">
-          <legend className="mb-3 text-sm font-medium">Fin du relevé</legend>
-          {field("endOn", "Date")}
+          <legend className="mb-3 text-sm font-medium">Nouveau solde</legend>
+          {field("endOn", "Au")}
           {field(
             "endBalance",
-            "Nouveau solde",
+            "Montant",
             form.endOn ? `Après les opérations du ${dayMonth(form.endOn)}` : undefined,
           )}
         </fieldset>
       </div>
       {!datesOk && form.startOn !== "" && form.endOn !== "" && (
         <p role="alert" className="text-sm text-expense">
-          La date de fin est avant la date de début.
+          La date du nouveau solde est avant celle de l'ancien solde.
         </p>
       )}
 
@@ -326,7 +338,7 @@ function Diagnosis({
       {c.startGap !== 0 && (
         <p>
           <span className="font-medium">L'ancien solde ne correspond pas</span> (
-          {gapLine(c.startGap)}) : la différence vient d'avant le {dayMonth(startOn)}. Vérifie le
+          {gapLine(c.startGap)}) : la différence date du {dayMonth(startOn)} ou d'avant. Vérifie le
           relevé précédent
           {c.periodGap === 0 ? ", les opérations de cette période sont justes." : "."}
         </p>
