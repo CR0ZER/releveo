@@ -190,7 +190,7 @@ Avancement :
 - PR #23, rapprochement par relevé : bouton principal « Rapprocher un relevé » (dates et soldes de début et de fin, entrées et sorties de la période, contrôle croisé, pistes pour un écart : en trop, mauvais sens, chiffres inversés, manquante ou datée hors du relevé, doublon), puis rapprochement de toute la période. « Importer un relevé » devient le bouton secondaire ; le bouton Catégoriser / Pointer disparaît. Publiée en **v0.3.0**.
 - PR #24, interrupteur **Mois | Année** dans Relevés, à la place du bouton « Année » : en mode Année, la frise montre les années, et les totaux, les opérations et les catégories (comparées à l'année précédente) passent à l'année. Le tableau des 12 mois de la PR #14 est supprimé (doublon avec Analyse). Publiée en **v0.3.0**.
 - PR #25, correctif : l'ancien solde du rapprochement est celui de sa date (solde en fin de journée, comme sur le relevé), le relevé couvre les jours suivants ; les fenêtres ne dépassent plus de l'écran quand l'app n'est pas en plein écran. Publiée en **v0.3.1**.
-- À faire : message clair au lancement quand la base vient d'une version plus récente de Releveo (aujourd'hui l'app ne démarre pas).
+- PR #26, démarrage : quand la base vient d'une version plus récente de Releveo, l'app s'ouvre quand même sur un écran « Mets Releveo à jour » (installer la mise à jour, ou télécharger la dernière version) ; la base n'est pas touchée. Toute autre erreur d'ouverture est aussi expliquée. Pas encore publiée.
 
 🎉 **Fin du MVP : tu peux arrêter HomeBank.** Publication de la **v0.1.0**.
 
