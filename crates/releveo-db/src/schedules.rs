@@ -239,6 +239,29 @@ pub(crate) fn schedules(conn: &Connection, today: NaiveDate) -> Result<Vec<Sched
     Ok(out)
 }
 
+/// Les montants que les échéances vont ajouter aux comptes jusqu'à `until`
+/// (dates effectives) : `(compte, date, centimes)`. Un virement compte des
+/// deux côtés. Les échéances annulées ou « rappel » ne comptent pas.
+pub(crate) fn forecast(conn: &Connection, until: NaiveDate) -> Result<Vec<(Id, NaiveDate, i64)>> {
+    let mut out = Vec::new();
+    for t in scheduled_templates(conn, None)? {
+        if !t.status.counts() {
+            continue;
+        }
+        for date in t
+            .recurrence
+            .due(t.next_date, until, t.remaining, MAX_CATCH_UP)
+        {
+            let date = t.recurrence.effective(date);
+            out.push((t.account_id, date, t.amount.cents()));
+            if let Some(other) = t.transfer_account_id {
+                out.push((other, date, -t.amount.cents()));
+            }
+        }
+    }
+    Ok(out)
+}
+
 /// Échéance attendue sur un compte : même montant, date effective proche.
 pub(crate) struct Expected {
     pub id: Id,

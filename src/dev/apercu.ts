@@ -381,6 +381,8 @@ export function installApercu() {
       const byMonth = new Map<string, Txn[]>();
       for (const t of rows)
         byMonth.set(t.date.slice(0, 7), [...(byMonth.get(t.date.slice(0, 7)) ?? []), t]);
+      const byDay = new Map<string, Txn[]>();
+      for (const t of rows) byDay.set(t.date, [...(byDay.get(t.date) ?? []), t]);
       return {
         categories: group((t) => t.category?.split(":")[0] ?? null).sort(
           (x, y) => y.expense + y.income - x.expense - x.income,
@@ -390,6 +392,13 @@ export function installApercu() {
           .sort(([x], [y]) => x.localeCompare(y))
           .map(([month, list]) => ({
             month,
+            income: sum(list, "income"),
+            expense: sum(list, "expense"),
+          })),
+        days: [...byDay.entries()]
+          .sort(([x], [y]) => x.localeCompare(y))
+          .map(([date, list]) => ({
+            date,
             income: sum(list, "income"),
             expense: sum(list, "expense"),
           })),
@@ -405,6 +414,68 @@ export function installApercu() {
     },
     set_budget: () => null,
     remove_budget: () => null,
+    // Courbe du solde : calculée sur les opérations de l'aperçu, avec une
+    // échéance fictive de loyer chaque mois pour la prévision.
+    balance_history: (a) => {
+      const accountId = a?.accountId as number | null;
+      const today = "2026-11-30";
+      const ids = accountId === null ? [1, 2] : [accountId];
+      const acc = data.accountsAdmin.filter((x) => ids.includes(x.id));
+      const initial = acc.reduce((n, x) => n + x.initialBalance, 0);
+      const overdraft = accountId === null ? null : (acc[0]?.overdraftLimit ?? null);
+      const changes = new Map<string, number>();
+      for (const t of allTxns())
+        if (ids.includes(t.accountId) && !t.pending && !["void", "remind"].includes(t.status))
+          changes.set(t.date, (changes.get(t.date) ?? 0) + t.amount);
+      const dates = [...changes.keys()].sort();
+      const iso = (d: Date) =>
+        `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+      const parse = (s: string) => {
+        const [y, m, d] = s.split("-").map(Number);
+        return new Date(y, m - 1, d);
+      };
+      const to = a?.to && (a.to as string) < today ? (a.to as string) : today;
+      const from = (a?.from as string | null) ?? dates[0] ?? today;
+      let balance =
+        initial + dates.filter((d) => d < from).reduce((n, d) => n + changes.get(d)!, 0);
+      const points: { date: string; balance: number; forecast: boolean }[] = [];
+      let lowest = null as null | { date: string; balance: number; forecast: boolean };
+      let daysBelow = 0;
+      const walk = (start: string, end: string, extra: Map<string, number>, forecast: boolean) => {
+        let low = null as null | { date: string; balance: number; forecast: boolean };
+        let below = 0;
+        for (
+          let d = parse(start);
+          iso(d) <= end;
+          d = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1)
+        ) {
+          const day = iso(d);
+          const change = (forecast ? 0 : (changes.get(day) ?? 0)) + (extra.get(day) ?? 0);
+          balance += change;
+          const p = { date: day, balance, forecast };
+          if (change !== 0 || day === start || day === end) points.push(p);
+          if (!low || balance < low.balance) low = p;
+          if (overdraft !== null && balance < overdraft) below += 1;
+        }
+        return [low, below] as const;
+      };
+      if (from <= to) [lowest, daysBelow] = walk(from, to, new Map(), false);
+      const months = Number(a?.forecastMonths ?? 0);
+      let forecastLowest = null;
+      let forecastDaysBelow = 0;
+      if (months > 0 && to === today) {
+        const rent = new Map<string, number>();
+        for (let m = 1; m <= months; m++)
+          if (ids.includes(1)) rent.set(iso(new Date(2026, 10 + m, 5)), -78_000);
+        [forecastLowest, forecastDaysBelow] = walk(
+          "2026-12-01",
+          iso(new Date(2026, 10 + months, 30)),
+          rent,
+          true,
+        );
+      }
+      return { points, overdraft, lowest, daysBelow, forecastLowest, forecastDaysBelow, today };
+    },
     years: (a) => (data.years as Record<string, unknown>)[String(a?.accountId ?? "null")] ?? [],
     year_detail: (a) => {
       const detail = (data.yearDetail as Record<string, unknown>)[

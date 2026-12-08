@@ -95,6 +95,7 @@ pub fn specta_builder() -> Builder<tauri::Wry> {
         commands::months,
         commands::month_detail,
         commands::years,
+        commands::balance_history,
         commands::year_detail,
         commands::import_homebank,
         commands::reset_wallet,

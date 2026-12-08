@@ -7,6 +7,7 @@
 mod accounts;
 mod admin;
 mod backups;
+mod balance;
 mod bank_import;
 mod budget;
 mod filter;
@@ -28,12 +29,15 @@ use rusqlite_migration::{M, Migrations};
 pub use accounts::{AccountAdmin, AccountEdit};
 pub use admin::{CategoryAdmin, PayeeEdit, TagAdmin};
 pub use backups::{BackupInfo, backup_path, list_backups};
+pub use balance::{BalanceHistory, BalancePoint, BalanceQuery, FORECAST_MONTHS_MAX};
 pub use bank_import::{
     ExistingOp, ExpectedSchedule, GuessSource, ImportLine, ImportOutcome, ImportPlan, LineAction,
     MATCH_DAYS, StatementPreview,
 };
 pub use budget::{BudgetCategory, BudgetLine, BudgetView, UnbudgetedLine};
-pub use filter::{Bucket, FILTER_LIMIT, FilterResult, FlowKind, MonthBucket, TransactionFilter};
+pub use filter::{
+    Bucket, DayBucket, FILTER_LIMIT, FilterResult, FlowKind, MonthBucket, TransactionFilter,
+};
 pub use read::{
     AVERAGE_MONTHS, AccountSummary, BankCheck, CategoryOption, CategorySpendingRow, MonthDetail,
     MonthStateDto, MonthSummary, PayeeOption, SEARCH_LIMIT, SearchResult, SplitLine,
@@ -249,6 +253,16 @@ impl Database {
 
     pub fn month_detail(&self, month: YearMonth, account: Option<Id>) -> Result<MonthDetail> {
         read::month_detail(&self.conn, month, account)
+    }
+
+    /// Le solde jour par jour d'un compte (ou des comptes suivis), avec la
+    /// prévision des mois à venir.
+    pub fn balance_history(
+        &self,
+        query: &BalanceQuery,
+        today: NaiveDate,
+    ) -> Result<BalanceHistory> {
+        balance::balance_history(&self.conn, query, today)
     }
 
     /// Les années qui contiennent des opérations (`month` vaut `AAAA`).

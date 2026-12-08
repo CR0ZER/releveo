@@ -4,6 +4,7 @@ import { ChevronDown, Download, LoaderCircle } from "lucide-react";
 import { useState } from "react";
 import { Amount } from "@/components/money/amount";
 import { Button } from "@/components/ui/button";
+import { BalanceView } from "@/features/analyse/balance-view";
 import { Breakdown } from "@/features/analyse/breakdown";
 import { FilterBar } from "@/features/analyse/filter-bar";
 import {
@@ -22,6 +23,40 @@ import { cn } from "@/lib/utils";
 
 const DAY = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "short", year: "numeric" });
 
+type Tab = "operations" | "balance";
+/** L'onglet est gardé quand on change de page. */
+let rememberedTab: Tab = "operations";
+
+/** Opérations (filtre et répartition) ou Solde (courbe et prévision). */
+function TabSwitch({ value, onChange }: { value: Tab; onChange: (t: Tab) => void }) {
+  return (
+    <div
+      role="radiogroup"
+      aria-label="Ce qu'on analyse"
+      className="flex h-9 rounded-lg border border-input bg-card p-0.5"
+    >
+      {[
+        { value: "operations" as const, label: "Opérations" },
+        { value: "balance" as const, label: "Solde" },
+      ].map((o) => (
+        <button
+          key={o.value}
+          type="button"
+          role="radio"
+          aria-checked={value === o.value}
+          onClick={() => onChange(o.value)}
+          className={cn(
+            "rounded-md px-3.5 text-[14px] text-muted-foreground transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
+            value === o.value && "bg-primary/[0.08] font-medium text-foreground",
+          )}
+        >
+          {o.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
 /**
  * Analyse : choisir précisément des opérations (période, comptes, catégories,
  * tiers, sens, texte…) et voir leurs totaux. Un clic sur une opération ouvre
@@ -29,6 +64,11 @@ const DAY = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "short", y
  */
 export function AnalysePage() {
   const navigate = useNavigate();
+  const [tab, setTabState] = useState<Tab>(rememberedTab);
+  const setTab = (t: Tab) => {
+    rememberedTab = t;
+    setTabState(t);
+  };
   const [filter, setFilterState] = useState<FilterState>(rememberedFilter);
   const exporter = useExportFiltered();
   const [exported, setExported] = useState<string | null>(null);
@@ -42,22 +82,35 @@ export function AnalysePage() {
     queryKey: ["wallet", "filter", input],
     queryFn: () => commands.filterTransactions(input),
     placeholderData: (previous) => previous,
+    enabled: tab === "operations",
   });
   const r = result.data;
   // La liste des opérations est repliée par défaut : la page reste courte.
   const [showRows, setShowRows] = useState(false);
   const net = r ? r.income - r.expense : 0;
-  const lastDay = (month: string) => {
-    const [y, m] = month.split("-").map(Number);
-    return `${month}-${String(new Date(y, m, 0).getDate()).padStart(2, "0")}`;
-  };
+
+  const title = (
+    <div className="flex items-center gap-5">
+      <h1 className="font-display text-[36px] leading-none font-semibold tracking-[-0.035em]">
+        Analyse
+      </h1>
+      <TabSwitch value={tab} onChange={setTab} />
+    </div>
+  );
+
+  if (tab === "balance") {
+    return (
+      <div className="mx-auto flex w-full max-w-[1240px] flex-col gap-6 px-8 pt-10 pb-12">
+        {title}
+        <BalanceView />
+      </div>
+    );
+  }
 
   return (
     <div className="mx-auto flex w-full max-w-[1240px] flex-col gap-6 px-8 pt-10 pb-12">
       <div className="flex flex-wrap items-end justify-between gap-4">
-        <h1 className="font-display text-[36px] leading-none font-semibold tracking-[-0.035em]">
-          Analyse
-        </h1>
+        {title}
         <div className="flex items-center gap-3">
           {exporter.error != null ? (
             <span role="alert" className="text-sm text-expense">
@@ -139,9 +192,7 @@ export function AnalysePage() {
             )
           }
           onPayee={(id) => id !== null && setFilter({ ...filter, payeeIds: [id] })}
-          onMonth={(month) =>
-            setFilter({ ...filter, period: "custom", from: `${month}-01`, to: lastDay(month) })
-          }
+          onRange={(from, to) => setFilter({ ...filter, period: "custom", from, to })}
         />
       )}
 
