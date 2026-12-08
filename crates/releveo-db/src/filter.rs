@@ -69,6 +69,8 @@ pub struct FilterResult {
     pub payees: Vec<Bucket>,
     /// Par mois, du plus ancien au plus récent.
     pub months: Vec<MonthBucket>,
+    /// Par jour, du plus ancien au plus récent (pour les semaines, trimestres…).
+    pub days: Vec<DayBucket>,
 }
 
 /// Les montants retenus d'une catégorie ou d'un tiers.
@@ -95,6 +97,18 @@ pub struct Bucket {
 pub struct MonthBucket {
     /// `AAAA-MM`
     pub month: String,
+    #[specta(type = specta_typescript::Number)]
+    pub income: i64,
+    #[specta(type = specta_typescript::Number)]
+    pub expense: i64,
+}
+
+/// Les montants retenus d'un jour.
+#[derive(Debug, Clone, Default, Serialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct DayBucket {
+    /// `AAAA-MM-JJ`
+    pub date: String,
     #[specta(type = specta_typescript::Number)]
     pub income: i64,
     #[specta(type = specta_typescript::Number)]
@@ -232,6 +246,7 @@ fn run(conn: &Connection, f: &TransactionFilter, limit: usize) -> Result<FilterR
     let mut by_cat: HashMap<Option<Id>, Bucket> = HashMap::new();
     let mut by_payee: HashMap<Option<Id>, Bucket> = HashMap::new();
     let mut by_month: BTreeMap<String, MonthBucket> = BTreeMap::new();
+    let mut by_day: BTreeMap<String, DayBucket> = BTreeMap::new();
 
     let mut out = FilterResult {
         rows: Vec::new(),
@@ -241,6 +256,7 @@ fn run(conn: &Connection, f: &TransactionFilter, limit: usize) -> Result<FilterR
         categories: Vec::new(),
         payees: Vec::new(),
         months: Vec::new(),
+        days: Vec::new(),
     };
     for item in found {
         let (row, category_id, raw, payee_id) = item?;
@@ -366,10 +382,18 @@ fn run(conn: &Connection, f: &TransactionFilter, limit: usize) -> Result<FilterR
                 month: k.clone(),
                 ..MonthBucket::default()
             });
+        let day = by_day
+            .entry(row.date.clone())
+            .or_insert_with_key(|k| DayBucket {
+                date: k.clone(),
+                ..DayBucket::default()
+            });
         if amount >= 0 {
             m.income += amount;
+            day.income += amount;
         } else {
             m.expense -= amount;
+            day.expense -= amount;
         }
 
         if out.rows.len() < limit {
@@ -402,5 +426,6 @@ fn run(conn: &Connection, f: &TransactionFilter, limit: usize) -> Result<FilterR
     out.payees
         .sort_by(|a, b| size(b).cmp(&size(a)).then(a.name.cmp(&b.name)));
     out.months = by_month.into_values().collect();
+    out.days = by_day.into_values().collect();
     Ok(out)
 }

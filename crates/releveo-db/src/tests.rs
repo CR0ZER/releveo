@@ -2504,3 +2504,114 @@ fn releve_avec_un_ecart() {
     s.end_on = d(10, 1);
     assert!(f.db.statement_check(&s).is_err(), "fin avant le début");
 }
+
+// --- Courbe du solde ----------------------------------------------------------------
+
+#[test]
+fn courbe_du_solde() {
+    let mut f = fixture();
+    let courant = f.courant;
+    f.db.conn
+        .execute(
+            "UPDATE accounts SET overdraft_limit = -100000 WHERE id = ?1",
+            [courant],
+        )
+        .unwrap();
+    f.db.write(|w| w.insert_transaction(&txn(courant, d(11, 25), -400_000, Status::None)))
+        .unwrap();
+    f.db.write(|w| w.create_schedule(&schedule_edit(courant, -78_000, "Loyer", d(12, 2))))
+        .unwrap();
+    let today = d(11, 30);
+    let points = |h: &BalanceHistory, forecast: bool| -> Vec<(String, i64)> {
+        h.points
+            .iter()
+            .filter(|p| p.forecast == forecast)
+            .map(|p| (p.date.clone(), p.balance))
+            .collect()
+    };
+    let p = |date: &str, cents: i64| (date.to_owned(), cents);
+
+    let q = BalanceQuery {
+        account: Some(courant),
+        from: Some(d(10, 1)),
+        to: None,
+        forecast_months: 0,
+    };
+    let h = f.db.balance_history(&q, today).unwrap();
+    // L'opération annulée du 6 novembre ne compte pas.
+    assert_eq!(
+        points(&h, false),
+        [
+            p("2026-10-01", 100_000),
+            p("2026-10-10", 91_000),
+            p("2026-11-01", 336_000),
+            p("2026-11-02", 258_000),
+            p("2026-11-04", 248_000),
+            p("2026-11-20", 228_000),
+            p("2026-11-25", -172_000),
+            p("2026-11-30", -172_000),
+        ]
+    );
+    assert!(points(&h, true).is_empty());
+    assert_eq!(h.overdraft, Some(-100_000));
+    assert_eq!(h.days_below, 6, "du 25 au 30 novembre");
+    assert_eq!(h.lowest.as_ref().unwrap().balance, -172_000);
+
+    // Deux mois de prévision : le loyer du 2 décembre et du 2 janvier.
+    let h =
+        f.db.balance_history(
+            &BalanceQuery {
+                forecast_months: 2,
+                ..q
+            },
+            today,
+        )
+        .unwrap();
+    assert_eq!(
+        points(&h, true),
+        [
+            p("2026-12-01", -172_000),
+            p("2026-12-02", -250_000),
+            p("2027-01-02", -328_000),
+            p("2027-01-30", -328_000),
+        ]
+    );
+    assert_eq!(h.forecast_days_below, 61);
+    assert_eq!(h.forecast_lowest.as_ref().unwrap().balance, -328_000);
+
+    // Une période passée : pas de prévision.
+    let h =
+        f.db.balance_history(
+            &BalanceQuery {
+                to: Some(d(10, 31)),
+                forecast_months: 2,
+                ..q
+            },
+            today,
+        )
+        .unwrap();
+    assert!(points(&h, true).is_empty());
+    assert_eq!(h.points.last().unwrap().date, "2026-10-31");
+
+    // Tous les comptes suivis : le virement du 20 novembre s'annule.
+    let h =
+        f.db.balance_history(
+            &BalanceQuery {
+                account: None,
+                from: Some(d(11, 19)),
+                to: None,
+                forecast_months: 0,
+            },
+            today,
+        )
+        .unwrap();
+    assert_eq!(
+        points(&h, false),
+        [
+            p("2026-11-19", 748_000),
+            p("2026-11-25", 348_000),
+            p("2026-11-30", 348_000)
+        ]
+    );
+    assert_eq!(h.overdraft, None);
+}

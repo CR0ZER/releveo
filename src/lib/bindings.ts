@@ -33,6 +33,12 @@ export const commands = {
 	 */
 	years: (accountId: number | null, options?: InvokeOptions) => __TAURI_INVOKE<MonthSummary[]>("years", { accountId }, options),
 	/**
+	 *  Le solde jour par jour d'un compte (`None` : tous les comptes suivis) sur
+	 *  une période (`AAAA-MM-JJ`, `None` : sans limite), avec `forecast_months`
+	 *  mois de prévision.
+	 */
+	balanceHistory: (accountId: number | null, from: string | null, to: string | null, forecastMonths: number, options?: InvokeOptions) => __TAURI_INVOKE<BalanceHistory_Serialize>("balance_history", { accountId, from, to, forecastMonths }, options),
+	/**
 	 *  Le détail d'une année : résumé, registre, dépenses par catégorie comparées
 	 *  à l'année précédente.
 	 */
@@ -421,6 +427,55 @@ export type BackupsOverview_Serialize = {
 	items: BackupInfo[],
 };
 
+export type BalanceHistory = BalanceHistory_Serialize | BalanceHistory_Deserialize;
+
+export type BalanceHistory_Deserialize = {
+	/**
+	 *  Un point par jour où le solde change, plus le premier et le dernier
+	 *  jour de chaque partie (passé, prévision).
+	 */
+	points: BalancePoint[],
+	/**  Seuil de découvert du compte (négatif), s'il y en a un. */
+	overdraft?: number | null,
+	/**  Solde le plus bas sur la période passée. */
+	lowest?: BalancePoint | null,
+	/**  Jours de la période passée terminés sous le découvert. */
+	daysBelow: number,
+	/**  Solde le plus bas prévu. */
+	forecastLowest?: BalancePoint | null,
+	/**  Jours prévus sous le découvert. */
+	forecastDaysBelow: number,
+	today: string,
+};
+
+export type BalanceHistory_Serialize = {
+	/**
+	 *  Un point par jour où le solde change, plus le premier et le dernier
+	 *  jour de chaque partie (passé, prévision).
+	 */
+	points: BalancePoint[],
+	/**  Seuil de découvert du compte (négatif), s'il y en a un. */
+	overdraft: number | null,
+	/**  Solde le plus bas sur la période passée. */
+	lowest: BalancePoint | null,
+	/**  Jours de la période passée terminés sous le découvert. */
+	daysBelow: number,
+	/**  Solde le plus bas prévu. */
+	forecastLowest: BalancePoint | null,
+	/**  Jours prévus sous le découvert. */
+	forecastDaysBelow: number,
+	today: string,
+};
+
+/**  Le solde en fin de journée. */
+export type BalancePoint = {
+	/**  `AAAA-MM-JJ` */
+	date: string,
+	balance: number,
+	/**  Après aujourd'hui : opérations à venir et échéances. */
+	forecast: boolean,
+};
+
 /**  Le solde de la banque face au solde pointé de Releveo, à la même date. */
 export type BankCheck = {
 	date: string,
@@ -756,6 +811,14 @@ export type DateOrder =
 /**  2026-12-31. */
 "ymd";
 
+/**  Les montants retenus d'un jour. */
+export type DayBucket = {
+	/**  `AAAA-MM-JJ` */
+	date: string,
+	income: number,
+	expense: number,
+};
+
 /**  Séparateur décimal d'un montant. */
 export type Decimal = 
 /**  1 234,56 */
@@ -816,6 +879,8 @@ export type FilterResult_Deserialize = {
 	payees: Bucket_Deserialize[],
 	/**  Par mois, du plus ancien au plus récent. */
 	months: MonthBucket[],
+	/**  Par jour, du plus ancien au plus récent (pour les semaines, trimestres…). */
+	days: DayBucket[],
 };
 
 /**  Les opérations retenues et leurs totaux. */
@@ -836,6 +901,8 @@ export type FilterResult_Serialize = {
 	payees: Bucket_Serialize[],
 	/**  Par mois, du plus ancien au plus récent. */
 	months: MonthBucket[],
+	/**  Par jour, du plus ancien au plus récent (pour les semaines, trimestres…). */
+	days: DayBucket[],
 };
 
 /**  Une piste pour expliquer l'écart. */

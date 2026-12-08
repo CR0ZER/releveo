@@ -78,7 +78,10 @@ Vitesse attendue sur la RTX 5070 : **de l'ordre de 50 à 100 tokens/s** pour un 
 | **Alertes d'anomalies** | Écart à la médiane du tiers ou de la catégorie (score robuste), en plus des doublons | « EDF : 142 € ce mois-ci contre 89 € en moyenne (+60 %) » |
 | **Abonnement qui augmente** | Comparaison des 3 dernières échéances d'une récurrence | « Spotify est passé de 10,99 € à 11,99 € » |
 | **Prévision de fin de mois réaliste** | Opérations planifiées, plus la moyenne de tes dépenses variables par catégorie à ce stade du mois | « Fin novembre estimée à +340 € (fourchette : +180 € à +460 €) » |
+| **Prévision du solde** (onglet Solde d'Analyse) | Les opérations déjà saisies et les échéances (déjà calculées en Rust, `balance_history`), plus les récurrences détectées, en pointillé après aujourd'hui. Avec un **historique minimum** (3 occurrences pour une récurrence) et un message clair s'il manque | Courbe prévue sur 3, 6 ou 12 mois, jours prévus sous le découvert |
 | **Suggestions de budget** | Médiane des 12 derniers mois par catégorie, arrondie | « Courses : 287 €/mois en moyenne → budget proposé : 300 € » |
+
+Décision du 08/12/2026 : la prévision du solde n'est **pas montrée avant l'IA légère** (sans échéances, elle n'était qu'une ligne plate). Plus tard, une fois les autres fonctions d'IA en place, on étudiera une vraie **prévision de séries temporelles** : prévoir les mouvements et non le solde, le récurrent prolongé tel quel, le variable lissé avec saisonnalité (Holt-Winters ou moyenne saisonnière robuste, médianes contre les achats exceptionnels), une fourchette, et au moins 6 mois d'historique. Sans modèle à télécharger.
 
 ### Étage 2 : catégorisation intelligente (embeddings)
 

@@ -449,6 +449,35 @@ pub fn month_detail(
     Ok(db(&state)?.month_detail(parse_month(&month)?, account_id.map(Id::from))?)
 }
 
+/// Le solde jour par jour d'un compte (`None` : tous les comptes suivis) sur
+/// une période (`AAAA-MM-JJ`, `None` : sans limite), avec `forecast_months`
+/// mois de prévision.
+#[tauri::command]
+#[specta::specta]
+pub fn balance_history(
+    state: State<'_, AppState>,
+    account_id: Option<u32>,
+    from: Option<String>,
+    to: Option<String>,
+    forecast_months: u32,
+) -> CommandResult<releveo_db::BalanceHistory> {
+    let date = |d: Option<String>| -> CommandResult<Option<chrono::NaiveDate>> {
+        clean(d)
+            .map(|d| {
+                d.parse()
+                    .map_err(|_| CommandError::new(format!("date invalide : « {d} »")))
+            })
+            .transpose()
+    };
+    let query = releveo_db::BalanceQuery {
+        account: account_id.map(Id::from),
+        from: date(from)?,
+        to: date(to)?,
+        forecast_months,
+    };
+    Ok(db(&state)?.balance_history(&query, today())?)
+}
+
 /// Les années qui contiennent des opérations (`month` vaut `AAAA`), de la plus
 /// ancienne à la plus récente.
 #[tauri::command]

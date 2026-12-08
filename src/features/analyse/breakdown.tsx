@@ -5,20 +5,27 @@ import type {
   Bucket_Serialize as Bucket,
   FilterResult_Serialize as FilterResult,
 } from "@/lib/bindings";
+import { type Interval, TimeColumns, type TimeSide } from "@/features/analyse/time-columns";
 import { formatMoney } from "@/lib/format";
-import { monthShort, monthTitle } from "@/lib/months";
 import { cn } from "@/lib/utils";
 
 /** Nombre de lignes affichées avant « Autres ». */
 const TOP = 12;
 
-type View = "categories" | "payees" | "months";
+type View = "categories" | "payees" | "time";
 type Side = "expense" | "income";
+
+const INTERVALS: { value: Interval; label: string }[] = [
+  { value: "week", label: "Semaine" },
+  { value: "month", label: "Mois" },
+  { value: "quarter", label: "Trimestre" },
+  { value: "year", label: "Année" },
+];
 
 const VIEWS: { value: View; label: string }[] = [
   { value: "categories", label: "Catégories" },
   { value: "payees", label: "Tiers" },
-  { value: "months", label: "Mois" },
+  { value: "time", label: "Dans le temps" },
 ];
 
 function Segmented<T extends string>({
@@ -120,86 +127,6 @@ function BarList({
   );
 }
 
-/** Tous les mois de `from` à `to` (`AAAA-MM`), au plus 120. */
-function monthSpan(from: string, to: string) {
-  const out: string[] = [];
-  let [y, m] = from.split("-").map(Number);
-  while (out.length < 120) {
-    const key = `${y}-${String(m).padStart(2, "0")}`;
-    out.push(key);
-    if (key >= to) break;
-    m += 1;
-    if (m > 12) {
-      m = 1;
-      y += 1;
-    }
-  }
-  return out;
-}
-
-/** Colonnes par mois, mois vides compris, sur la période du filtre. */
-function MonthColumns({
-  months: found,
-  range,
-  side,
-  onPick,
-}: {
-  months: FilterResult["months"];
-  range: [string | null, string | null];
-  side: Side;
-  onPick: (month: string) => void;
-}) {
-  const first = range[0]?.slice(0, 7) ?? found[0]?.month;
-  const last = range[1]?.slice(0, 7) ?? found.at(-1)?.month;
-  const byMonth = new Map(found.map((m) => [m.month, m]));
-  const months =
-    first && last
-      ? monthSpan(first, last).map(
-          (month) => byMonth.get(month) ?? { month, income: 0, expense: 0 },
-        )
-      : found;
-  const max = Math.max(1, ...months.map((m) => m[side]));
-  return (
-    <div className="flex flex-col gap-2">
-      <div
-        className="grid h-44 items-end gap-1.5"
-        style={{ gridTemplateColumns: `repeat(${months.length}, minmax(0, 1fr))` }}
-      >
-        {months.map((m) => (
-          <button
-            key={m.month}
-            type="button"
-            onClick={() => onPick(m.month)}
-            title={`${monthTitle(m.month)} : ${formatMoney(m[side])}`}
-            aria-label={`${monthTitle(m.month)} : ${formatMoney(m[side])}`}
-            disabled={m[side] === 0}
-            className="group flex h-full flex-col justify-end rounded-md hover:bg-foreground/[0.04] focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:hover:bg-transparent"
-          >
-            <span
-              className={cn(
-                "mx-auto w-full max-w-8 rounded-t-[4px]",
-                side === "expense"
-                  ? "bg-expense/75 group-hover:bg-expense"
-                  : "bg-income/75 group-hover:bg-income",
-              )}
-              style={{ height: `${(m[side] / max) * 100}%`, minHeight: m[side] > 0 ? 2 : 0 }}
-            />
-          </button>
-        ))}
-      </div>
-      <div
-        className="grid gap-1.5 text-center text-[11px] text-muted-foreground"
-        style={{ gridTemplateColumns: `repeat(${months.length}, minmax(0, 1fr))` }}
-        aria-hidden="true"
-      >
-        {months.map((m) => (
-          <span key={m.month}>{monthShort(m.month)}</span>
-        ))}
-      </div>
-    </div>
-  );
-}
-
 /**
  * Répartition de ce qui est retenu par le filtre : par catégorie (avec ses
  * sous-catégories), par tiers ou par mois, côté sorties ou côté entrées. Un
@@ -211,7 +138,7 @@ export function Breakdown({
   defaultSide,
   onCategory,
   onPayee,
-  onMonth,
+  onRange,
 }: {
   result: FilterResult;
   /** Période du filtre, `AAAA-MM-JJ` (`null` : sans limite). */
@@ -219,12 +146,23 @@ export function Breakdown({
   defaultSide: Side;
   onCategory: (id: number | null) => void;
   onPayee: (id: number | null) => void;
-  onMonth: (month: string) => void;
+  /** Resserre la période sur ces dates (`AAAA-MM-JJ`). */
+  onRange: (from: string, to: string) => void;
 }) {
   const [view, setView] = useState<View>("categories");
+  const [interval, setInterval] = useState<Interval>("month");
+  const [cumulative, setCumulative] = useState(false);
   const [side, setSide] = useState<Side>(defaultSide);
+  // Comparaison entrées / sorties : seulement dans le temps.
+  const [compare, setCompare] = useState(false);
+  const timeSide: TimeSide = compare ? "both" : side;
   const [parent, setParent] = useState<Bucket | null>(null);
-  const total = side === "expense" ? result.expense : result.income;
+  const total =
+    view === "time" && compare
+      ? result.income + result.expense
+      : side === "expense"
+        ? result.expense
+        : result.income;
 
   const toItems = (buckets: Bucket[], drill: (b: Bucket) => boolean, empty: string) => {
     const kept = buckets.filter((b) => b[side] > 0);
@@ -273,23 +211,72 @@ export function Breakdown({
             }}
           />
         </div>
-        <Segmented
-          label="Sens"
-          value={side}
-          options={[
-            { value: "expense", label: "Sorties" },
-            { value: "income", label: "Entrées" },
-          ]}
-          onChange={setSide}
-        />
+        <div className="flex flex-wrap items-center gap-3">
+          {view === "time" && (
+            <>
+              <Segmented
+                label="Intervalle"
+                value={interval}
+                options={INTERVALS}
+                onChange={setInterval}
+              />
+              <label className="flex items-center gap-1.5 text-[13px] text-muted-foreground">
+                <input
+                  type="checkbox"
+                  checked={cumulative}
+                  onChange={(e) => setCumulative(e.target.checked)}
+                  className="size-3.5 accent-primary"
+                />
+                Cumulé
+              </label>
+            </>
+          )}
+          {view === "time" ? (
+            <Segmented
+              label="Sens"
+              value={timeSide}
+              options={[
+                { value: "expense", label: "Sorties" },
+                { value: "income", label: "Entrées" },
+                { value: "both", label: "Comparaison" },
+              ]}
+              onChange={(v) => {
+                setCompare(v === "both");
+                if (v !== "both") setSide(v);
+              }}
+            />
+          ) : (
+            <Segmented
+              label="Sens"
+              value={side}
+              options={[
+                { value: "expense", label: "Sorties" },
+                { value: "income", label: "Entrées" },
+              ]}
+              onChange={setSide}
+            />
+          )}
+        </div>
       </div>
 
       {total === 0 ? (
         <p className="text-sm text-muted-foreground">
-          {side === "expense" ? "Aucune sortie" : "Aucune entrée"} dans ce qui est retenu.
+          {view === "time" && compare
+            ? "Aucune opération"
+            : side === "expense"
+              ? "Aucune sortie"
+              : "Aucune entrée"}{" "}
+          dans ce qui est retenu.
         </p>
-      ) : view === "months" ? (
-        <MonthColumns months={result.months} range={range} side={side} onPick={onMonth} />
+      ) : view === "time" ? (
+        <TimeColumns
+          days={result.days}
+          range={range}
+          side={timeSide}
+          interval={interval}
+          cumulative={cumulative}
+          onPick={onRange}
+        />
       ) : view === "payees" ? (
         <BarList
           items={toItems(result.payees, () => false, "Sans tiers")}
@@ -341,8 +328,8 @@ export function Breakdown({
         </div>
       )}
       <p className="text-xs text-muted-foreground">
-        {view === "months"
-          ? "Un clic sur un mois resserre la période sur ce mois."
+        {view === "time"
+          ? "Un clic sur une colonne resserre la période sur ces dates."
           : view === "categories" && !parent
             ? "Un clic sur une catégorie montre ses sous-catégories, ou resserre le filtre."
             : "Un clic resserre le filtre sur l'élément choisi."}
