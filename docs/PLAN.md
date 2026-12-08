@@ -211,15 +211,15 @@ Avancement :
 
 ## Étape 6 — v1.0, sans IA
 
-Le reste des fonctionnalités **[V1]** de l'inventaire, découpé en branches le moment venu :
-- rapports **Tendance** et **Solde** (jours sous le découvert mis en évidence), **prévision de trésorerie** à partir des échéances ;
-- **filtres favoris**, export des rapports (CSV, PDF) ;
-- **multi-devises** complet, taux de change mis à jour en ligne ;
-- statut **« en attente »**, **drapeaux** de couleur ;
-- virements : recherche de la contrepartie, vérification des virements internes, virements entre devises ;
-- **détecteur de doublons**, vérification du sens des catégories ;
-- **préférences** complètes ; import et export CSV des catégories, tiers et budget.
-- **README complet** pour la sortie de la v1.0 : capture d'écran (données d'exemple), téléchargement et installation (avertissement SmartScreen), fonctionnalités, données locales et sauvegardes, feuille de route (IA présentée comme à venir et optionnelle), section « Publier une version ».
+Le reste des fonctionnalités **[V1]** de l'inventaire, regroupé le 08/12/2026 en 6 branches (en restant simple) :
+1. **Rapports** : vue **Solde** dans Analyse (courbe d'un ou plusieurs comptes, jours sous le découvert en rouge, **prévision** en pointillé avec les échéances) ; vue Mois avec mode **cumulé** et intervalle (semaine, mois, trimestre, année).
+2. **Registre** : **drapeaux** de couleur et filtre, statut **« en attente »** (approuver ou rejeter), **détecteur de doublons**, **vérification du sens des catégories**.
+3. **Virements** : **contrepartie existante** proposée à la saisie, outil **« Vérifier les virements »**.
+4. **Filtres favoris** et **export des rapports** (CSV, PDF).
+5. **Multi-devises** : taux de change mis à jour en ligne, virements entre devises.
+6. **Préférences** manquantes (moyens de paiement masqués, période par défaut…) ; import et export CSV des catégories, tiers et budget.
+
+Puis le **README complet** pour la sortie de la v1.0 : captures d'écran (portefeuille d'exemple fictif, jamais les vrais comptes), téléchargement et installation (avertissement SmartScreen), fonctionnalités, données locales et sauvegardes, feuille de route (IA présentée comme à venir et optionnelle), section « Publier une version ».
 
 ## Étape 7 — v2.0, le mode IA et l'IA légère
 
