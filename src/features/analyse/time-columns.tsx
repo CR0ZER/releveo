@@ -67,9 +67,18 @@ function slots(from: string, to: string, interval: Interval): Slot[] {
   return out;
 }
 
+/** Ce qu'on montre : les sorties, les entrées, ou les deux côte à côte. */
+export type TimeSide = "expense" | "income" | "both";
+
+const BAR: Record<"expense" | "income", string> = {
+  expense: "bg-expense/75 group-hover:bg-expense",
+  income: "bg-income/75 group-hover:bg-income",
+};
+
 /**
  * Colonnes dans le temps, périodes vides comprises, sur la période du
- * filtre. En mode cumulé, chaque colonne ajoute les précédentes.
+ * filtre. En mode cumulé, chaque colonne ajoute les précédentes. En
+ * comparaison, entrées et sorties côte à côte.
  */
 export function TimeColumns({
   days,
@@ -81,7 +90,7 @@ export function TimeColumns({
 }: {
   days: DayBucket[];
   range: [string | null, string | null];
-  side: "expense" | "income";
+  side: TimeSide;
   interval: Interval;
   cumulative: boolean;
   onPick: (from: string, to: string) => void;
@@ -90,32 +99,64 @@ export function TimeColumns({
   const last = range[1] ?? days.at(-1)?.date;
   if (!first || !last) return null;
 
-  const columns = slots(first, last, interval).map((s) => ({ ...s, value: 0, total: 0 }));
+  const columns = slots(first, last, interval).map((s) => ({
+    ...s,
+    income: 0,
+    expense: 0,
+    shown: { income: 0, expense: 0 },
+  }));
   let i = 0;
   for (const d of days) {
     while (i < columns.length && columns[i].to < d.date) i += 1;
-    if (i < columns.length && d.date >= columns[i].from) columns[i].value += d[side];
+    if (i < columns.length && d.date >= columns[i].from) {
+      columns[i].income += d.income;
+      columns[i].expense += d.expense;
+    }
   }
-  let running = 0;
+  const running = { income: 0, expense: 0 };
   for (const c of columns) {
-    running += c.value;
-    c.total = cumulative ? running : c.value;
+    running.income += c.income;
+    running.expense += c.expense;
+    c.shown = cumulative ? { ...running } : { income: c.income, expense: c.expense };
   }
+  const sides: ("income" | "expense")[] = side === "both" ? ["income", "expense"] : [side];
   const shown = columns.slice(-MAX_COLUMNS);
-  const max = Math.max(1, ...shown.map((c) => c.total));
+  const max = Math.max(1, ...shown.flatMap((c) => sides.map((k) => c.shown[k])));
   // Libellés : au plus une vingtaine, régulièrement espacés.
   const every = Math.ceil(shown.length / 20);
 
+  const describe = (c: (typeof columns)[number]) => {
+    const one = (k: "income" | "expense") =>
+      `${k === "income" ? "entrées" : "sorties"} ${formatMoney(c.shown[k])}`;
+    const parts = sides.map(one).join(", ");
+    const net =
+      side === "both"
+        ? `, bilan ${formatMoney(c.shown.income - c.shown.expense, { signed: true })}`
+        : "";
+    return `${c.long}${cumulative ? " (cumulé)" : ""} : ${parts}${net}`;
+  };
+
   return (
     <div className="flex flex-col gap-2">
+      {side === "both" && (
+        <div className="flex items-center gap-4 text-xs text-muted-foreground">
+          <span className="flex items-center gap-1.5">
+            <span className="size-2.5 rounded-[3px] bg-income/75" aria-hidden="true" />
+            Entrées
+          </span>
+          <span className="flex items-center gap-1.5">
+            <span className="size-2.5 rounded-[3px] bg-expense/75" aria-hidden="true" />
+            Sorties
+          </span>
+        </div>
+      )}
       <div
         className="grid h-44 items-end gap-[2px]"
         style={{ gridTemplateColumns: `repeat(${shown.length}, minmax(0, 1fr))` }}
       >
         {shown.map((c) => {
-          const label = `${c.long} : ${formatMoney(c.total)}${
-            cumulative ? ` (dont ${formatMoney(c.value)} sur la période)` : ""
-          }`;
+          const label = describe(c);
+          const empty = sides.every((k) => c.shown[k] === 0);
           return (
             <button
               key={c.from}
@@ -123,18 +164,23 @@ export function TimeColumns({
               onClick={() => onPick(c.from, c.to)}
               title={label}
               aria-label={label}
-              disabled={c.value === 0 && !cumulative}
-              className="group flex h-full flex-col justify-end rounded-md hover:bg-foreground/[0.04] focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:hover:bg-transparent"
+              disabled={empty}
+              className="group flex h-full items-end justify-center gap-[2px] rounded-md hover:bg-foreground/[0.04] focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:hover:bg-transparent"
             >
-              <span
-                className={cn(
-                  "mx-auto w-full max-w-8 rounded-t-[4px]",
-                  side === "expense"
-                    ? "bg-expense/75 group-hover:bg-expense"
-                    : "bg-income/75 group-hover:bg-income",
-                )}
-                style={{ height: `${(c.total / max) * 100}%`, minHeight: c.total > 0 ? 2 : 0 }}
-              />
+              {sides.map((k) => (
+                <span
+                  key={k}
+                  className={cn(
+                    "w-full rounded-t-[4px]",
+                    side === "both" ? "max-w-4" : "max-w-8",
+                    BAR[k],
+                  )}
+                  style={{
+                    height: `${(c.shown[k] / max) * 100}%`,
+                    minHeight: c.shown[k] > 0 ? 2 : 0,
+                  }}
+                />
+              ))}
             </button>
           );
         })}

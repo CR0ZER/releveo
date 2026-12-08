@@ -5,7 +5,7 @@ import type {
   Bucket_Serialize as Bucket,
   FilterResult_Serialize as FilterResult,
 } from "@/lib/bindings";
-import { type Interval, TimeColumns } from "@/features/analyse/time-columns";
+import { type Interval, TimeColumns, type TimeSide } from "@/features/analyse/time-columns";
 import { formatMoney } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
@@ -153,8 +153,16 @@ export function Breakdown({
   const [interval, setInterval] = useState<Interval>("month");
   const [cumulative, setCumulative] = useState(false);
   const [side, setSide] = useState<Side>(defaultSide);
+  // Comparaison entrées / sorties : seulement dans le temps.
+  const [compare, setCompare] = useState(false);
+  const timeSide: TimeSide = compare ? "both" : side;
   const [parent, setParent] = useState<Bucket | null>(null);
-  const total = side === "expense" ? result.expense : result.income;
+  const total =
+    view === "time" && compare
+      ? result.income + result.expense
+      : side === "expense"
+        ? result.expense
+        : result.income;
 
   const toItems = (buckets: Bucket[], drill: (b: Bucket) => boolean, empty: string) => {
     const kept = buckets.filter((b) => b[side] > 0);
@@ -223,27 +231,48 @@ export function Breakdown({
               </label>
             </>
           )}
-          <Segmented
-            label="Sens"
-            value={side}
-            options={[
-              { value: "expense", label: "Sorties" },
-              { value: "income", label: "Entrées" },
-            ]}
-            onChange={setSide}
-          />
+          {view === "time" ? (
+            <Segmented
+              label="Sens"
+              value={timeSide}
+              options={[
+                { value: "expense", label: "Sorties" },
+                { value: "income", label: "Entrées" },
+                { value: "both", label: "Comparaison" },
+              ]}
+              onChange={(v) => {
+                setCompare(v === "both");
+                if (v !== "both") setSide(v);
+              }}
+            />
+          ) : (
+            <Segmented
+              label="Sens"
+              value={side}
+              options={[
+                { value: "expense", label: "Sorties" },
+                { value: "income", label: "Entrées" },
+              ]}
+              onChange={setSide}
+            />
+          )}
         </div>
       </div>
 
       {total === 0 ? (
         <p className="text-sm text-muted-foreground">
-          {side === "expense" ? "Aucune sortie" : "Aucune entrée"} dans ce qui est retenu.
+          {view === "time" && compare
+            ? "Aucune opération"
+            : side === "expense"
+              ? "Aucune sortie"
+              : "Aucune entrée"}{" "}
+          dans ce qui est retenu.
         </p>
       ) : view === "time" ? (
         <TimeColumns
           days={result.days}
           range={range}
-          side={side}
+          side={timeSide}
           interval={interval}
           cumulative={cumulative}
           onPick={onRange}
