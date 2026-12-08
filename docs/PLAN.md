@@ -212,7 +212,7 @@ Avancement :
 ## Étape 6 — v1.0, sans IA
 
 Le reste des fonctionnalités **[V1]** de l'inventaire, regroupé le 08/12/2026 en 6 branches (en restant simple) :
-1. **Rapports** : vue **Solde** dans Analyse (courbe d'un ou plusieurs comptes, jours sous le découvert en rouge, **prévision** en pointillé avec les échéances) ; vue Mois avec mode **cumulé** et intervalle (semaine, mois, trimestre, année).
+1. **Rapports** : vue **Solde** dans Analyse (courbe d'un compte ou de tous, jours sous le découvert en rouge) ; répartition **dans le temps** par intervalle (semaine, mois, trimestre, année), **cumulée**, et **comparaison** entrées/sorties. La **prévision** du solde est reportée à l'IA légère (v2.0, voir `IA_LOCALE.md`).
 2. **Registre** : **drapeaux** de couleur et filtre, statut **« en attente »** (approuver ou rejeter), **détecteur de doublons**, **vérification du sens des catégories**.
 3. **Virements** : **contrepartie existante** proposée à la saisie, outil **« Vérifier les virements »**.
 4. **Filtres favoris** et **export des rapports** (CSV, PDF).

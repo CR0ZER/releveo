@@ -13,12 +13,12 @@ import { errorMessage } from "@/lib/errors";
 import { formatMoney, parseIsoDate } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
-const FORECASTS = [
-  { value: 0, label: "Sans prévision" },
-  { value: 3, label: "Prévision sur 3 mois" },
-  { value: 6, label: "Prévision sur 6 mois" },
-  { value: 12, label: "Prévision sur 12 mois" },
-];
+/**
+ * Mois de prévision demandés au Rust. La prévision (échéances, opérations à
+ * venir) n'est pas montrée pour l'instant : elle arrivera avec l'IA légère
+ * (v2), d'après les habitudes. La courbe sait déjà l'afficher en pointillé.
+ */
+const FORECAST_MONTHS = 0;
 
 const selectClass =
   "h-8 rounded-lg border border-input bg-card px-2.5 text-[13px] outline-none focus-visible:ring-2 focus-visible:ring-ring";
@@ -37,13 +37,11 @@ let remembered: {
   period: Period;
   from: string;
   to: string;
-  forecast: number;
 } = {
   accountId: undefined,
   period: "12-months",
   from: "",
   to: "",
-  forecast: 3,
 };
 
 /** Un pas « rond » pour les graduations : 1, 2 ou 5 × 10^n. */
@@ -66,8 +64,7 @@ function balanceAt(points: BalancePoint[], day: number) {
 
 /**
  * Solde : la courbe d'un compte (ou de tous les comptes suivis) jour par jour,
- * les jours sous le découvert en rouge, et la prévision des mois à venir en
- * pointillé (opérations déjà saisies et échéances).
+ * avec les jours sous le découvert en rouge.
  */
 export function BalanceView() {
   const accounts = useAccounts();
@@ -86,8 +83,8 @@ export function BalanceView() {
     to: choice.to,
   });
   const history = useQuery({
-    queryKey: ["wallet", "balance", accountId, from, to, choice.forecast],
-    queryFn: () => commands.balanceHistory(accountId, from, to, choice.forecast),
+    queryKey: ["wallet", "balance", accountId, from, to],
+    queryFn: () => commands.balanceHistory(accountId, from, to, FORECAST_MONTHS),
     placeholderData: (previous) => previous,
     enabled: !accounts.isPending,
   });
@@ -145,18 +142,6 @@ export function BalanceView() {
             />
           </>
         )}
-        <select
-          aria-label="Prévision"
-          value={choice.forecast}
-          onChange={(e) => setChoice({ forecast: Number(e.target.value) })}
-          className={selectClass}
-        >
-          {FORECASTS.map((f) => (
-            <option key={f.value} value={f.value}>
-              {f.label}
-            </option>
-          ))}
-        </select>
         {history.isFetching && (
           <LoaderCircle
             className="size-4 animate-spin text-muted-foreground"
