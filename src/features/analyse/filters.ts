@@ -29,6 +29,8 @@ export type FilterState = {
   maxAmount: string;
   text: string;
   includeTransfers: boolean;
+  /** Seulement les opérations avec un drapeau. */
+  flagged: boolean;
 };
 
 export const EMPTY_FILTER: FilterState = {
@@ -45,6 +47,7 @@ export const EMPTY_FILTER: FilterState = {
   maxAmount: "",
   text: "",
   includeTransfers: false,
+  flagged: false,
 };
 
 const iso = (d: Date) =>
@@ -98,6 +101,7 @@ export function toInput(f: FilterState): FilterInput {
     maxAmount: cents(f.maxAmount),
     text: f.text.trim(),
     includeTransfers: f.includeTransfers,
+    flagged: f.flagged,
   };
 }
 
@@ -112,6 +116,7 @@ export function activeCount(f: FilterState) {
     f.minAmount.trim() !== "" || f.maxAmount.trim() !== "",
     f.text.trim() !== "",
     f.includeTransfers,
+    f.flagged,
   ].filter(Boolean).length;
 }
 

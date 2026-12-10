@@ -58,7 +58,8 @@ export function FilterBar({
   const more =
     value.statuses.length +
     (value.minAmount.trim() || value.maxAmount.trim() ? 1 : 0) +
-    (value.includeTransfers ? 1 : 0);
+    (value.includeTransfers ? 1 : 0) +
+    (value.flagged ? 1 : 0);
   const count = activeCount(value);
 
   return (
@@ -221,6 +222,20 @@ export function FilterBar({
                 />
               </div>
             </fieldset>
+            <label className="flex items-start gap-2 text-sm">
+              <input
+                type="checkbox"
+                checked={value.flagged}
+                onChange={(e) => set("flagged", e.target.checked)}
+                className="mt-0.5 size-4 accent-primary"
+              />
+              <span>
+                Seulement les opérations avec un drapeau
+                <span className="block text-xs text-muted-foreground">
+                  Pose un drapeau d'un clic droit dans les relevés.
+                </span>
+              </span>
+            </label>
             <label className="flex items-start gap-2 text-sm">
               <input
                 type="checkbox"

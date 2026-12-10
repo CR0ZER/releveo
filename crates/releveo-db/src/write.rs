@@ -453,6 +453,35 @@ impl Writer<'_> {
         Ok(changed)
     }
 
+    /// Pose (ou retire, avec `None`) un drapeau sur des opérations. Renvoie
+    /// le nombre d'opérations modifiées.
+    pub fn set_flag(&self, ids: &[Id], flag: Option<Flag>) -> Result<usize> {
+        let mut changed = 0;
+        for id in ids {
+            changed += self.tx.execute(
+                "UPDATE transactions SET flag = ?2 WHERE id = ?1",
+                params![id, flag.map(Flag::as_str)],
+            )?;
+        }
+        Ok(changed)
+    }
+
+    /// Approuve des opérations en attente : elles comptent désormais dans
+    /// les soldes. Renvoie le nombre d'opérations approuvées.
+    pub fn approve_pending(&self, ids: &[Id]) -> Result<usize> {
+        let mut changed = 0;
+        for id in ids {
+            changed += self.tx.execute(
+                "UPDATE transactions SET pending = 0 WHERE id = ?1 AND pending = 1",
+                [id],
+            )?;
+        }
+        for (account_id, month) in self.account_months(ids)? {
+            self.refresh_statement(account_id, month)?;
+        }
+        Ok(changed)
+    }
+
     /// Choisit la catégorie d'une opération (choix manuel). Refusé pour une
     /// opération ventilée : ses catégories sont celles des ventilations.
     pub fn set_category(&self, id: Id, category_id: Option<Id>) -> Result<()> {
