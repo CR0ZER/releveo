@@ -10,6 +10,7 @@ mod backups;
 mod balance;
 mod bank_import;
 mod budget;
+mod checks;
 mod filter;
 mod read;
 mod rules;
@@ -35,6 +36,7 @@ pub use bank_import::{
     MATCH_DAYS, StatementPreview,
 };
 pub use budget::{BudgetCategory, BudgetLine, BudgetView, UnbudgetedLine};
+pub use checks::{AccountChecks, CheckOp, DUPLICATE_DAYS, DuplicatePair};
 pub use filter::{
     Bucket, DayBucket, FILTER_LIMIT, FilterResult, FlowKind, MonthBucket, TransactionFilter,
 };
@@ -354,6 +356,11 @@ impl Database {
     /// Où reprendre le prochain relevé d'un compte.
     pub fn statement_start(&self, account: Id) -> Result<StatementStart> {
         statement::start(&self.conn, account)
+    }
+
+    /// Doublons probables et catégories dans le mauvais sens d'un compte.
+    pub fn account_checks(&self, account: Id) -> Result<AccountChecks> {
+        checks::account_checks(&self.conn, account)
     }
 
     /// Comptes avec tout ce qui se modifie, pour l'écran de gestion.

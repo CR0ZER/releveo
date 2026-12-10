@@ -271,9 +271,16 @@ export function installApercu() {
     accounts: () => data.accounts,
     months: (a) => (data.months as Record<string, unknown>)[String(a?.accountId ?? "null")] ?? [],
     month_detail: (a) => {
-      const detail = (data.monthDetail as Record<string, object>)[
+      const raw = (data.monthDetail as Record<string, { transactions?: Txn[] }>)[
         `${a?.month}|${a?.accountId ?? "null"}`
       ];
+      // Pour l'aperçu : un drapeau sur les courses, une opération en attente.
+      const detail = raw && {
+        ...raw,
+        transactions: raw.transactions?.map((t) =>
+          t.id === 7 ? { ...t, flag: "orange" } : t.id === 13 ? { ...t, pending: true } : t,
+        ),
+      };
       // Un relevé de la banque importé pour novembre, sur le compte courant.
       return a?.month === "2026-11" && a?.accountId === 1
         ? {
@@ -673,6 +680,60 @@ export function installApercu() {
     set_status: (a) => (a?.transactionIds as unknown[] | undefined)?.length ?? 0,
     set_category: () => null,
     reconcile_transactions: (a) => (a?.transactionIds as unknown[] | undefined)?.length ?? 0,
+    set_flag: (a) => (a?.transactionIds as unknown[] | undefined)?.length ?? 0,
+    approve_pending: (a) => (a?.transactionIds as unknown[] | undefined)?.length ?? 0,
+    ignore_duplicate: () => null,
+    ignore_wrong_sign: () => null,
+    // Vérification : doublons (même montant, 3 jours) et sens des catégories,
+    // calculés sur les opérations de l'aperçu, plus un doublon fictif.
+    account_checks: (a) => {
+      const ops = allTxns().filter((t) => t.accountId === a?.accountId && t.status !== "void");
+      const op = (t: Txn) => ({
+        id: t.id,
+        date: t.date,
+        amount: t.amount,
+        payee: t.payee,
+        memo: t.memo,
+        category: t.category,
+        status: t.status,
+        pending: t.pending,
+      });
+      const duplicates = [];
+      for (const [i, x] of ops.entries())
+        for (const y of ops.slice(i + 1))
+          if (
+            x.amount === y.amount &&
+            Math.abs(Date.parse(x.date) - Date.parse(y.date)) <= 3 * 86_400_000
+          )
+            duplicates.push({ first: op(x), second: op(y), daysApart: 0 });
+      const courses = ops.find((t) => t.id === 7);
+      if (courses)
+        duplicates.push({
+          first: { ...op(courses), id: 9001, date: "2026-11-04" },
+          second: op(courses),
+          daysApart: 2,
+        });
+      const kind = (name: string | null) => data.categories.find((c) => c.fullName === name)?.kind;
+      const wrongSign = ops
+        .filter(
+          (t) =>
+            (kind(t.category) === "income" && t.amount < 0) ||
+            (kind(t.category) === "expense" && t.amount > 0),
+        )
+        .map(op);
+      // Un remboursement rangé en Loisirs (catégorie de dépense), pour l'aperçu.
+      wrongSign.push({
+        id: 9002,
+        date: "2026-11-08",
+        amount: 1_500,
+        payee: "Cinéma",
+        memo: "Remboursement place",
+        category: "Loisirs",
+        status: "none",
+        pending: false,
+      });
+      return { duplicates, wrongSign };
+    },
     // Rapprochement par relevé : calculé sur les opérations de l'aperçu (sans
     // les pistes « chiffres inversés » et « hors du relevé »).
     statement_start: () => ({ startOn: "2026-10-11", startBalance: null }),

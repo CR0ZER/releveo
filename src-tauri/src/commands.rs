@@ -411,6 +411,60 @@ pub fn statement_start(
     Ok(db(&state)?.statement_start(Id::from(account_id))?)
 }
 
+/// Pose un drapeau (`red`, `orange`, `yellow`, `green`, `blue`, `purple`)
+/// sur des opérations, ou le retire (`None`). Renvoie le nombre modifié.
+#[tauri::command]
+#[specta::specta]
+pub fn set_flag(
+    state: State<'_, AppState>,
+    transaction_ids: Vec<u32>,
+    flag: Option<String>,
+) -> CommandResult<u32> {
+    let flag: Option<releveo_core::model::Flag> = clean(flag)
+        .map(|f| {
+            f.parse()
+                .map_err(|e: releveo_core::model::UnknownValue| CommandError::new(e.to_string()))
+        })
+        .transpose()?;
+    let ids: Vec<Id> = transaction_ids.into_iter().map(Id::from).collect();
+    Ok(db(&state)?.write(|w| w.set_flag(&ids, flag))? as u32)
+}
+
+/// Approuve des opérations en attente : elles comptent dans les soldes.
+#[tauri::command]
+#[specta::specta]
+pub fn approve_pending(
+    state: State<'_, AppState>,
+    transaction_ids: Vec<u32>,
+) -> CommandResult<u32> {
+    let ids: Vec<Id> = transaction_ids.into_iter().map(Id::from).collect();
+    Ok(db(&state)?.write(|w| w.approve_pending(&ids))? as u32)
+}
+
+/// Doublons probables et catégories dans le mauvais sens d'un compte.
+#[tauri::command]
+#[specta::specta]
+pub fn account_checks(
+    state: State<'_, AppState>,
+    account_id: u32,
+) -> CommandResult<releveo_db::AccountChecks> {
+    Ok(db(&state)?.account_checks(Id::from(account_id))?)
+}
+
+/// Ces deux opérations ne sont pas un doublon.
+#[tauri::command]
+#[specta::specta]
+pub fn ignore_duplicate(state: State<'_, AppState>, first: u32, second: u32) -> CommandResult<()> {
+    Ok(db(&state)?.write(|w| w.ignore_duplicate(Id::from(first), Id::from(second)))?)
+}
+
+/// Cette opération est bien dans cette catégorie (un remboursement…).
+#[tauri::command]
+#[specta::specta]
+pub fn ignore_wrong_sign(state: State<'_, AppState>, transaction_id: u32) -> CommandResult<()> {
+    Ok(db(&state)?.write(|w| w.ignore_wrong_sign(Id::from(transaction_id)))?)
+}
+
 /// Importe un portefeuille HomeBank (`.xhb`) dans le portefeuille, qui doit
 /// être vide. Renvoie le rapport : éléments importés, soldes, écarts.
 #[tauri::command]
@@ -806,6 +860,9 @@ pub struct TransactionFilterInput {
     pub max_amount: Option<f64>,
     pub text: String,
     pub include_transfers: bool,
+    /// Seulement les opérations avec un drapeau.
+    #[serde(default)]
+    pub flagged: bool,
 }
 
 /// Les opérations qui répondent au filtre, et leurs totaux.
@@ -853,6 +910,7 @@ fn to_filter(filter: TransactionFilterInput) -> CommandResult<releveo_db::Transa
             .transpose()?,
         text: filter.text,
         include_transfers: filter.include_transfers,
+        flagged: filter.flagged,
     })
 }
 

@@ -67,6 +67,19 @@ export const commands = {
 	 *  rapprochées et verrouillées. Renvoie le nombre d'opérations rapprochées.
 	 */
 	reconcileTransactions: (transactionIds: number[], options?: InvokeOptions) => __TAURI_INVOKE<number>("reconcile_transactions", { transactionIds }, options),
+	/**
+	 *  Pose un drapeau (`red`, `orange`, `yellow`, `green`, `blue`, `purple`)
+	 *  sur des opérations, ou le retire (`None`). Renvoie le nombre modifié.
+	 */
+	setFlag: (transactionIds: number[], flag: string | null, options?: InvokeOptions) => __TAURI_INVOKE<number>("set_flag", { transactionIds, flag }, options),
+	/**  Approuve des opérations en attente : elles comptent dans les soldes. */
+	approvePending: (transactionIds: number[], options?: InvokeOptions) => __TAURI_INVOKE<number>("approve_pending", { transactionIds }, options),
+	/**  Doublons probables et catégories dans le mauvais sens d'un compte. */
+	accountChecks: (accountId: number, options?: InvokeOptions) => __TAURI_INVOKE<AccountChecks_Serialize>("account_checks", { accountId }, options),
+	/**  Ces deux opérations ne sont pas un doublon. */
+	ignoreDuplicate: (first: number, second: number, options?: InvokeOptions) => __TAURI_INVOKE<null>("ignore_duplicate", { first, second }, options),
+	/**  Cette opération est bien dans cette catégorie (un remboursement…). */
+	ignoreWrongSign: (transactionId: number, options?: InvokeOptions) => __TAURI_INVOKE<null>("ignore_wrong_sign", { transactionId }, options),
 	/**  Compare les soldes d'un relevé à ceux de Releveo, avec les pistes pour un écart. */
 	statementCheck: (statement: StatementInput, options?: InvokeOptions) => __TAURI_INVOKE<StatementCheck_Serialize>("statement_check", { statement }, options),
 	/**
@@ -266,6 +279,31 @@ export type AccountAdmin_Serialize = {
 	 *  de le supprimer.
 	 */
 	usage: number,
+};
+
+/**  Ce que la vérification a trouvé sur un compte. */
+export type AccountChecks = AccountChecks_Serialize | AccountChecks_Deserialize;
+
+/**  Ce que la vérification a trouvé sur un compte. */
+export type AccountChecks_Deserialize = {
+	/**  Les plus récentes d'abord. */
+	duplicates: DuplicatePair_Deserialize[],
+	/**
+	 *  Sorties dans une catégorie de revenu, ou entrées dans une catégorie
+	 *  de dépense ; les plus récentes d'abord.
+	 */
+	wrongSign: CheckOp_Deserialize[],
+};
+
+/**  Ce que la vérification a trouvé sur un compte. */
+export type AccountChecks_Serialize = {
+	/**  Les plus récentes d'abord. */
+	duplicates: DuplicatePair_Serialize[],
+	/**
+	 *  Sorties dans une catégorie de revenu, ou entrées dans une catégorie
+	 *  de dépense ; les plus récentes d'abord.
+	 */
+	wrongSign: CheckOp_Serialize[],
 };
 
 /**  Compte saisi dans l'écran de gestion. */
@@ -703,6 +741,35 @@ export type CategorySpendingRow_Serialize = {
 	average: number,
 };
 
+/**  Une opération à vérifier. */
+export type CheckOp = CheckOp_Serialize | CheckOp_Deserialize;
+
+/**  Une opération à vérifier. */
+export type CheckOp_Deserialize = {
+	id: number,
+	date: string,
+	amount: number,
+	payee?: string | null,
+	memo?: string | null,
+	/**  « Catégorie » ou « Catégorie:Sous-catégorie ». */
+	category?: string | null,
+	status: string,
+	pending: boolean,
+};
+
+/**  Une opération à vérifier. */
+export type CheckOp_Serialize = {
+	id: number,
+	date: string,
+	amount: number,
+	payee: string | null,
+	memo: string | null,
+	/**  « Catégorie » ou « Catégorie:Sous-catégorie ». */
+	category: string | null,
+	status: string,
+	pending: boolean,
+};
+
 /**  Erreur renvoyée à l'interface : un message lisible. */
 export type CommandError = {
 	message: string,
@@ -825,6 +892,23 @@ export type Decimal =
 "comma" | 
 /**  1,234.56 */
 "point";
+
+/**  Deux opérations qui se ressemblent : même montant, dates proches. */
+export type DuplicatePair = DuplicatePair_Serialize | DuplicatePair_Deserialize;
+
+/**  Deux opérations qui se ressemblent : même montant, dates proches. */
+export type DuplicatePair_Deserialize = {
+	first: CheckOp_Deserialize,
+	second: CheckOp_Deserialize,
+	daysApart: number,
+};
+
+/**  Deux opérations qui se ressemblent : même montant, dates proches. */
+export type DuplicatePair_Serialize = {
+	first: CheckOp_Serialize,
+	second: CheckOp_Serialize,
+	daysApart: number,
+};
 
 /**  L'opération existante à laquelle une ligne correspond. */
 export type ExistingOp = ExistingOp_Serialize | ExistingOp_Deserialize;
@@ -1757,6 +1841,8 @@ export type TransactionFilterInput_Deserialize = {
 	maxAmount?: number | null,
 	text: string,
 	includeTransfers: boolean,
+	/**  Seulement les opérations avec un drapeau. */
+	flagged?: boolean,
 };
 
 /**  Filtre saisi dans la page Analyse. Une liste vide ne filtre pas. */
@@ -1778,6 +1864,8 @@ export type TransactionFilterInput_Serialize = {
 	maxAmount: number | null,
 	text: string,
 	includeTransfers: boolean,
+	/**  Seulement les opérations avec un drapeau. */
+	flagged: boolean,
 };
 
 /**  Opération saisie dans le formulaire. */

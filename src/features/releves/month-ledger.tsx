@@ -9,6 +9,7 @@ import { isActive, needsCategory } from "@/features/releves/transaction-state";
 import type { Selection } from "@/features/releves/use-selection";
 import type { TransactionRow } from "@/features/wallet/queries";
 import { formatMoney, formatShortDay } from "@/lib/format";
+import { FlagMark } from "@/features/releves/flag-mark";
 import { cn } from "@/lib/utils";
 
 export type LedgerFilter = "all" | "uncategorized" | "unchecked";
@@ -293,6 +294,7 @@ export function MonthLedger({
                         {formatShortDay(t.date).replace(/^\S+ /, "")}
                       </span>
                       <span className="min-w-0 truncate pr-3" title={t.payee ?? undefined}>
+                        <FlagMark flag={t.flag} className="-mt-0.5 mr-1.5" />
                         {t.payee ? (
                           <span
                             className={cn("font-medium", t.status === "void" && "line-through")}
@@ -320,6 +322,11 @@ export function MonthLedger({
                         )}
                         title={t.memo ?? undefined}
                       >
+                        {t.pending && (
+                          <span className="mr-2 rounded-full bg-foreground/[0.07] px-1.5 py-px text-[11px] text-muted-foreground">
+                            en attente
+                          </span>
+                        )}
                         <span className={cn(t.status === "void" && "line-through")}>{t.memo}</span>
                         {t.status === "remind" && (
                           <span className="ml-2 text-xs text-muted-foreground">(rappel)</span>
