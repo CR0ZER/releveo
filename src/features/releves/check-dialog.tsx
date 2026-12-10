@@ -16,9 +16,14 @@ import {
   useSetCategory,
   useWalletMutation,
 } from "@/features/wallet/queries";
-import { type CheckOp_Serialize as CheckOp, commands } from "@/lib/bindings";
+import {
+  type CheckOp_Serialize as CheckOp,
+  commands,
+  type TransferIssue_Serialize as TransferIssue,
+  type TransferOp_Serialize as TransferOp,
+} from "@/lib/bindings";
 import { errorMessage } from "@/lib/errors";
-import { formatShortDay } from "@/lib/format";
+import { formatMoney, formatShortDay } from "@/lib/format";
 
 /** Tiers et description d'une opération, sur une ligne. */
 function label(o: CheckOp) {
@@ -98,8 +103,25 @@ export function CheckDialog({
     commands.ignoreDuplicate(p.first, p.second),
   );
   const ignoreSign = useWalletMutation((id: number) => commands.ignoreWrongSign(id));
-  const error = remove.error ?? setCategory.error ?? ignoreDuplicate.error ?? ignoreSign.error;
+  const transfers = useQuery({
+    queryKey: ["wallet", "transfer-issues", accountId],
+    queryFn: () => commands.transferIssues(accountId),
+  });
+  const linkTransfer = useWalletMutation((p: { first: number; second: number }) =>
+    commands.linkAsTransfer(p.first, p.second),
+  );
+  const unlinkTransfer = useWalletMutation((id: number) => commands.unlinkTransfer(id));
+  const alignTransfer = useWalletMutation((id: number) => commands.alignTransferAmount(id));
+  const error =
+    remove.error ??
+    setCategory.error ??
+    ignoreDuplicate.error ??
+    ignoreSign.error ??
+    linkTransfer.error ??
+    unlinkTransfer.error ??
+    alignTransfer.error;
   const c = checks.data;
+  const issues = transfers.data ?? [];
 
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
@@ -107,8 +129,8 @@ export function CheckDialog({
         <DialogHeader>
           <DialogTitle>Vérifier {accountName}</DialogTitle>
           <DialogDescription>
-            Les opérations peut-être en double, et celles rangées dans une catégorie du mauvais
-            sens. Ce que tu écartes n'est plus proposé.
+            Les opérations peut-être en double, celles rangées dans une catégorie du mauvais sens,
+            et les virements qui clochent. Ce que tu écartes n'est plus proposé.
           </DialogDescription>
         </DialogHeader>
 
@@ -116,11 +138,13 @@ export function CheckDialog({
           <p role="alert" className="text-sm text-expense">
             {errorMessage(checks.error)}
           </p>
-        ) : !c ? null : c.duplicates.length === 0 && c.wrongSign.length === 0 ? (
+        ) : !c || !transfers.data ? null : c.duplicates.length === 0 &&
+          c.wrongSign.length === 0 &&
+          issues.length === 0 ? (
           <p className="flex items-center gap-2 py-6 font-medium text-income">
             <Check className="size-4" strokeWidth={2.5} aria-hidden="true" />
-            Rien à signaler : pas de doublon probable, et toutes les catégories sont dans le bon
-            sens.
+            Rien à signaler : pas de doublon probable, les catégories sont dans le bon sens et les
+            virements sont cohérents.
           </p>
         ) : (
           <div className="-mx-1 flex min-h-0 flex-col gap-6 overflow-y-auto px-1">
@@ -158,6 +182,27 @@ export function CheckDialog({
                         </Button>
                       </div>
                     </li>
+                  ))}
+                </ul>
+              </section>
+            )}
+
+            {issues.length > 0 && (
+              <section className="flex flex-col gap-2">
+                <h3 className="text-sm font-semibold">
+                  Virements à vérifier{" "}
+                  <span className="font-normal text-muted-foreground">({issues.length})</span>
+                </h3>
+                <ul className="flex flex-col gap-2">
+                  {issues.map((i) => (
+                    <TransferIssueItem
+                      key={`${i.kind}-${i.op.id}`}
+                      issue={i}
+                      currency={currency}
+                      onLink={(a, b) => linkTransfer.mutate({ first: a, second: b })}
+                      onUnlink={(id) => unlinkTransfer.mutate(id)}
+                      onAlign={(id) => alignTransfer.mutate(id)}
+                    />
                   ))}
                 </ul>
               </section>
@@ -209,5 +254,86 @@ export function CheckDialog({
         )}
       </DialogContent>
     </Dialog>
+  );
+}
+
+function TransferLine({ op, currency }: { op: TransferOp; currency: string }) {
+  return (
+    <div className="flex items-center gap-3 px-3 py-2 text-sm">
+      <span className="w-24 shrink-0 text-muted-foreground tabular">{formatShortDay(op.date)}</span>
+      <span className="w-28 shrink-0 truncate font-medium">{op.accountName}</span>
+      <span className="min-w-0 flex-1 truncate text-muted-foreground">
+        {[op.payee, op.memo].filter(Boolean).join(" · ")}
+      </span>
+      <Amount cents={op.amount} currency={currency} signed tone className="shrink-0" />
+    </div>
+  );
+}
+
+const ISSUE_TEXT: Record<TransferIssue["kind"], string> = {
+  orphan: "Marquée comme virement, mais l'autre moitié manque.",
+  amount: "Les deux moitiés n'ont pas le même montant.",
+  broken: "Le lien entre les deux moitiés est faux.",
+};
+
+/** Un virement qui cloche, et les corrections possibles. */
+function TransferIssueItem({
+  issue: i,
+  currency,
+  onLink,
+  onUnlink,
+  onAlign,
+}: {
+  issue: TransferIssue;
+  currency: string;
+  onLink: (a: number, b: number) => void;
+  onUnlink: (id: number) => void;
+  onAlign: (id: number) => void;
+}) {
+  const action = "h-7 text-[12.5px]";
+  return (
+    <li className="rounded-lg border border-border/70">
+      <p className="px-3 pt-2 text-xs text-muted-foreground">{ISSUE_TEXT[i.kind]}</p>
+      <TransferLine op={i.op} currency={currency} />
+      {i.pair && <TransferLine op={i.pair} currency={currency} />}
+      {i.kind === "orphan" && i.candidate && (
+        <>
+          <p className="px-3 text-xs text-muted-foreground">Contrepartie possible :</p>
+          <TransferLine op={i.candidate} currency={currency} />
+        </>
+      )}
+      <div className="flex flex-wrap justify-end gap-1 border-t border-border/50 px-3 py-1.5">
+        {i.kind === "orphan" && i.candidate && (
+          <Button size="sm" className={action} onClick={() => onLink(i.op.id, i.candidate!.id)}>
+            Relier les deux
+          </Button>
+        )}
+        {i.kind === "amount" && i.pair && (
+          <>
+            <Button size="sm" variant="outline" className={action} onClick={() => onAlign(i.op.id)}>
+              Garder {formatMoney(Math.abs(i.op.amount), { currency })}
+            </Button>
+            <Button
+              size="sm"
+              variant="outline"
+              className={action}
+              onClick={() => onAlign(i.pair!.id)}
+            >
+              Garder {formatMoney(Math.abs(i.pair.amount), { currency })}
+            </Button>
+          </>
+        )}
+        {i.kind !== "amount" && (
+          <Button
+            size="sm"
+            variant="ghost"
+            className={`${action} text-muted-foreground`}
+            onClick={() => onUnlink(i.op.id)}
+          >
+            {i.kind === "broken" ? "Défaire le lien" : "En faire une opération normale"}
+          </Button>
+        )}
+      </div>
+    </li>
   );
 }

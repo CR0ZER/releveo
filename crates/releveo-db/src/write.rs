@@ -503,7 +503,7 @@ impl Writer<'_> {
     }
 
     /// Comptes et mois touchés par des opérations.
-    fn account_months(&self, ids: &[Id]) -> Result<Vec<(Id, YearMonth)>> {
+    pub(crate) fn account_months(&self, ids: &[Id]) -> Result<Vec<(Id, YearMonth)>> {
         let mut out: Vec<(Id, YearMonth)> = Vec::new();
         for id in ids {
             let row: Option<(Id, String)> = self
@@ -748,6 +748,57 @@ impl Writer<'_> {
         Ok(pair)
     }
 
+    /// L'autre moitié d'un nouveau virement : l'opération existante choisie
+    /// (`link_to`), ou une opération créée.
+    fn counterpart(&self, id: Id, other: Id, e: &EditTransaction, payee: Option<Id>) -> Result<Id> {
+        match e.link_to {
+            Some(pair) => {
+                self.link_existing(id, pair, Some(other))?;
+                Ok(pair)
+            }
+            None => self.insert_counterpart(id, other, e, payee),
+        }
+    }
+
+    /// Relie deux opérations en un virement. Refusé si l'une est déjà un
+    /// virement, ventilée ou annulée, si elles sont dans le même compte (ou
+    /// si `pair` n'est pas dans `other`), ou si les montants ne sont pas opposés.
+    pub(crate) fn link_existing(&self, id: Id, pair: Id, other: Option<Id>) -> Result<()> {
+        // Compte, montant, et « libre » : pas d'autre virement, ni ventilée, ni annulée.
+        let load = |this: Id, partner: Id| -> Result<Option<(Id, i64, bool)>> {
+            Ok(self
+                .tx
+                .query_row(
+                    "SELECT account_id, amount,
+                            (transfer_id IS NULL OR transfer_id = ?2)
+                            AND status <> 'void'
+                            AND NOT EXISTS (SELECT 1 FROM splits s WHERE s.transaction_id = t.id)
+                     FROM transactions t WHERE id = ?1",
+                    params![this, partner],
+                    |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
+                )
+                .optional()?)
+        };
+        let (Some(a), Some(b)) = (load(id, pair)?, load(pair, id)?) else {
+            return Err(crate::DbError::Invalid("opération introuvable".into()));
+        };
+        let ok = a.2 && b.2 && a.0 != b.0 && other.is_none_or(|o| o == b.0) && a.1 == -b.1;
+        if !ok {
+            return Err(crate::DbError::Invalid(
+                "ces deux opérations ne peuvent pas former un virement (même compte, montants non opposés, déjà un virement, ventilée ou annulée)"
+                    .into(),
+            ));
+        }
+        self.tx.execute(
+            "UPDATE transactions SET payment = ?3, category_id = NULL, category_source = NULL
+             WHERE id IN (?1, ?2)",
+            params![id, pair, Payment::InternalTransfer.as_str()],
+        )?;
+        self.link_transfer(id, pair)?;
+        let months = self.account_months(&[id, pair])?;
+        self.refresh_months(months)
+    }
+
     /// Fait de cette opération un virement avec le compte `other` (règle de
     /// virement). L'opération inverse déjà présente dans l'autre compte (montant
     /// opposé, à quelques jours près, pas encore un virement) lui est reliée,
@@ -895,7 +946,7 @@ impl Writer<'_> {
         )?;
         let mut ids = vec![id];
         if let Some(other) = e.transfer_account_id {
-            ids.push(self.insert_counterpart(id, other, e, payee_id)?);
+            ids.push(self.counterpart(id, other, e, payee_id)?);
         }
         let months = self.account_months(&ids)?;
         self.refresh_months(months)?;
@@ -988,7 +1039,7 @@ impl Writer<'_> {
                     .execute("DELETE FROM transactions WHERE id = ?1", [pair])?;
             }
             (None, Some(other)) => {
-                after.push(self.insert_counterpart(id, other, e, payee_id)?);
+                after.push(self.counterpart(id, other, e, payee_id)?);
             }
             (None, None) => {}
         }
@@ -1109,6 +1160,9 @@ pub struct EditTransaction {
     pub splits: Vec<NewSplit>,
     /// Virement vers (ou depuis) ce compte : l'autre moitié porte le montant opposé.
     pub transfer_account_id: Option<Id>,
+    /// Pour un nouveau virement : relier cette opération déjà présente dans
+    /// l'autre compte, au lieu de créer la contrepartie.
+    pub link_to: Option<Id>,
 }
 
 /// Modification de plusieurs opérations : `None` ne change rien,

@@ -17,6 +17,7 @@ mod rules;
 mod schedules;
 mod snapshot;
 mod statement;
+mod transfers;
 mod write;
 
 use std::path::{Path, PathBuf};
@@ -56,6 +57,7 @@ pub use snapshot::{
 pub use statement::{
     GapHint, HintKind, NEAR_DAYS, StatementBalances, StatementCheck, StatementStart, SuspectOp,
 };
+pub use transfers::{TransferIssue, TransferIssueKind, TransferOp};
 pub use write::{
     BulkEdit, BulkOutcome, EditTransaction, NewAccount, NewCategory, NewCurrency, NewPayee,
     NewRule, NewSplit, NewTemplate, NewTransaction, Writer,
@@ -361,6 +363,23 @@ impl Database {
     /// Doublons probables et catégories dans le mauvais sens d'un compte.
     pub fn account_checks(&self, account: Id) -> Result<AccountChecks> {
         checks::account_checks(&self.conn, account)
+    }
+
+    /// Les opérations de `account` qui peuvent être l'autre moitié d'un
+    /// virement de `amount` à la date `date` (`AAAA-MM-JJ`).
+    pub fn transfer_candidates(
+        &self,
+        account: Id,
+        amount: i64,
+        date: &str,
+        exclude: Option<Id>,
+    ) -> Result<Vec<TransferOp>> {
+        transfers::candidates(&self.conn, account, amount, date, exclude)
+    }
+
+    /// Les virements à vérifier d'un compte (ou de tous).
+    pub fn transfer_issues(&self, account: Option<Id>) -> Result<Vec<TransferIssue>> {
+        transfers::issues(&self.conn, account)
     }
 
     /// Comptes avec tout ce qui se modifie, pour l'écran de gestion.

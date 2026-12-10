@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { Split } from "lucide-react";
 import { useId, useState } from "react";
+import { Amount } from "@/components/money/amount";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -29,7 +30,7 @@ import {
 } from "@/features/wallet/queries";
 import { commands, type TransactionDetail_Serialize as TransactionDetail } from "@/lib/bindings";
 import { errorMessage } from "@/lib/errors";
-import { formatLongDay, parseMoneyInput } from "@/lib/format";
+import { formatLongDay, formatShortDay, parseMoneyInput } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 export type TransactionDialogMode =
@@ -164,6 +165,8 @@ function TransactionForm({
   const [form, setForm] = useState<Form>(() => initialForm(mode, detail));
   const [showErrors, setShowErrors] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  /** Contrepartie choisie : une opération existante, ou « new » pour en créer une. */
+  const [linkChoice, setLinkChoice] = useState<number | "new" | null>(null);
   const set = <K extends keyof Form>(key: K, value: Form[K]) =>
     setForm((f) => ({ ...f, [key]: value }));
 
@@ -235,6 +238,7 @@ function TransactionForm({
         payment: "internal_transfer",
         splits: [],
         transferAccountId: incoming ? form.accountId : form.toAccountId,
+        linkTo: newTransfer ? linkTo : null,
       };
     }
     return {
@@ -255,8 +259,35 @@ function TransactionForm({
           }))
         : [],
       transferAccountId: null,
+      linkTo: null,
     };
   };
+
+  // Nouveau virement : l'autre moitié est peut-être déjà dans l'autre compte
+  // (relevé importé). On la propose plutôt que d'en créer une deuxième.
+  const editedId = mode.kind === "edit" ? mode.row.id : null;
+  const newTransfer = transfer && (mode.kind === "create" || detail?.transferAccountId == null);
+  // Même répartition que `input()` : l'opération ouverte garde son compte.
+  const incomingEdit =
+    mode.kind === "edit" &&
+    mode.row.accountId === form.toAccountId &&
+    mode.row.accountId !== form.accountId;
+  const otherAccount = incomingEdit ? form.accountId : form.toAccountId;
+  const probe =
+    newTransfer && errors.length === 0 && otherAccount !== null
+      ? { account: otherAccount, amount: incomingEdit ? total : -total, date: form.date }
+      : null;
+  const candidates = useQuery({
+    queryKey: ["wallet", "transfer-candidates", probe, editedId],
+    queryFn: () =>
+      probe ? commands.transferCandidates(probe.account, probe.amount, probe.date, editedId) : [],
+    enabled: probe !== null,
+  });
+  const found = probe ? (candidates.data ?? []) : [];
+  const linkTo =
+    linkChoice === "new"
+      ? null
+      : (found.find((c) => c.id === linkChoice)?.id ?? found[0]?.id ?? null);
 
   const save = (another: boolean) => {
     setShowErrors(true);
@@ -411,6 +442,42 @@ function TransactionForm({
                 </select>
               </div>
             </div>
+          )}
+          {found.length > 0 && (
+            <fieldset className="flex flex-col gap-1.5 rounded-lg bg-foreground/[0.04] px-3.5 py-3 text-sm">
+              <legend className="sr-only">Autre moitié du virement</legend>
+              <p className="mb-1 font-medium">
+                Ce virement est peut-être déjà dans {found[0].accountName} :
+              </p>
+              {found.map((c) => (
+                <label key={c.id} className="flex items-center gap-2.5">
+                  <input
+                    type="radio"
+                    name={`${ids}-contrepartie`}
+                    checked={linkTo === c.id}
+                    onChange={() => setLinkChoice(c.id)}
+                    className="size-4 accent-primary"
+                  />
+                  <span className="min-w-0 flex-1 truncate">
+                    Relier à l'opération du {formatShortDay(c.date)}
+                    <span className="ml-2 text-muted-foreground">
+                      {[c.payee, c.memo].filter(Boolean).join(" · ")}
+                    </span>
+                  </span>
+                  <Amount cents={c.amount} signed tone className="shrink-0" />
+                </label>
+              ))}
+              <label className="flex items-center gap-2.5">
+                <input
+                  type="radio"
+                  name={`${ids}-contrepartie`}
+                  checked={linkTo === null}
+                  onChange={() => setLinkChoice("new")}
+                  className="size-4 accent-primary"
+                />
+                Non, créer une nouvelle opération dans {found[0].accountName}
+              </label>
+            </fieldset>
           )}
 
           <div className="flex flex-col gap-1.5">
