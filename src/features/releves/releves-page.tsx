@@ -772,7 +772,7 @@ function MonthsView() {
                         size="sm"
                         variant="ghost"
                         onClick={() => setChecking(true)}
-                        title="Doublons probables et catégories dans le mauvais sens"
+                        title="Doublons probables, catégories dans le mauvais sens et virements"
                         className="h-7 gap-1.5 rounded-md px-2.5 text-[12.5px]"
                       >
                         <ShieldCheck className="size-3.5" />

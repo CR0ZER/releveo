@@ -408,6 +408,7 @@ fn edit(account_id: Id, day: u32, cents: i64, payee: Option<&str>) -> EditTransa
         payment: Payment::DebitCard,
         splits: Vec::new(),
         transfer_account_id: None,
+        link_to: None,
     }
 }
 
@@ -2720,4 +2721,113 @@ fn verifier_un_compte() {
         c.wrong_sign.iter().map(|o| o.id).collect::<Vec<_>>(),
         [wrong]
     );
+}
+
+// --- Virements : contrepartie existante, vérification ------------------------------
+
+#[test]
+fn virement_relie_a_l_operation_existante() {
+    let mut f = fixture();
+    let (courant, livret) = (f.courant, f.livret);
+    // Le versement est déjà dans le livret (relevé importé), le 12.
+    let deposit =
+        f.db.write(|w| w.insert_transaction(&txn(livret, d(11, 12), 15_000, Status::Cleared)))
+            .unwrap();
+    let candidates =
+        f.db.transfer_candidates(livret, -15_000, "2026-11-11", None)
+            .unwrap();
+    assert_eq!(
+        candidates.iter().map(|c| c.id).collect::<Vec<_>>(),
+        [deposit]
+    );
+    assert!(
+        f.db.transfer_candidates(livret, -15_000, "2026-10-01", None)
+            .unwrap()
+            .is_empty(),
+        "trop loin en date"
+    );
+
+    let before = ops_of(&f, livret).len();
+    let mut e = edit(courant, 11, -15_000, Some("Épargne"));
+    e.transfer_account_id = Some(livret);
+    e.link_to = Some(deposit);
+    let id = f.db.write(|w| w.create_transaction(&e)).unwrap();
+    assert_eq!(
+        ops_of(&f, livret).len(),
+        before,
+        "rien de créé dans le livret"
+    );
+    let linked = ops_of(&f, livret)
+        .into_iter()
+        .find(|t| t.id == deposit)
+        .unwrap();
+    assert_eq!(linked.transfer_id, Some(id));
+    assert_eq!(linked.payment, Payment::InternalTransfer);
+
+    // Montants non opposés : refusé, et rien n'est écrit.
+    let other =
+        f.db.write(|w| w.insert_transaction(&txn(livret, d(11, 12), 9_000, Status::None)))
+            .unwrap();
+    let mut e = edit(courant, 11, -15_000, None);
+    e.transfer_account_id = Some(livret);
+    e.link_to = Some(other);
+    assert!(f.db.write(|w| w.create_transaction(&e)).is_err());
+}
+
+#[test]
+fn verifier_les_virements() {
+    let mut f = fixture();
+    let (courant, livret) = (f.courant, f.livret);
+    let half = |f: &Fixture, account: Id| {
+        ops_of(f, account)
+            .into_iter()
+            .find(|t| t.transfer_id.is_some())
+            .unwrap()
+    };
+    let (out, inn) = (half(&f, courant), half(&f, livret));
+    assert!(
+        f.db.transfer_issues(None).unwrap().is_empty(),
+        "le portefeuille de test est sain"
+    );
+
+    // Une moitié seule, avec sa contrepartie possible dans le livret.
+    let (orphan, candidate, stray) =
+        f.db.write(|w| {
+            let mut t = txn(courant, d(11, 22), -5_000, Status::None);
+            t.payment = Payment::InternalTransfer;
+            let orphan = w.insert_transaction(&t)?;
+            let candidate = w.insert_transaction(&txn(livret, d(11, 23), 5_000, Status::None))?;
+            // Une opération qui pointe vers une moitié déjà reliée ailleurs.
+            let stray = w.insert_transaction(&txn(livret, d(11, 24), 1_000, Status::None))?;
+            w.tx.execute(
+                "UPDATE transactions SET transfer_id = ?2 WHERE id = ?1",
+                [stray, out.id],
+            )?;
+            // Le montant d'une moitié modifié à la main.
+            w.tx.execute(
+                "UPDATE transactions SET amount = 19000 WHERE id = ?1",
+                [inn.id],
+            )?;
+            Ok((orphan, candidate, stray))
+        })
+        .unwrap();
+
+    let issues = f.db.transfer_issues(Some(courant)).unwrap();
+    let kinds: Vec<(TransferIssueKind, Id)> = issues.iter().map(|i| (i.kind, i.op.id)).collect();
+    assert!(kinds.contains(&(TransferIssueKind::Orphan, orphan)));
+    assert!(kinds.contains(&(TransferIssueKind::Amount, out.id)));
+    assert!(kinds.contains(&(TransferIssueKind::Broken, stray)));
+    let o = issues.iter().find(|i| i.op.id == orphan).unwrap();
+    assert_eq!(o.candidate.as_ref().map(|c| c.id), Some(candidate));
+
+    f.db.write(|w| w.link_as_transfer(orphan, candidate))
+        .unwrap();
+    f.db.write(|w| w.align_transfer_amount(out.id)).unwrap();
+    f.db.write(|w| w.unlink_transfer(stray)).unwrap();
+    assert!(f.db.transfer_issues(None).unwrap().is_empty());
+    let inn = ops_of(&f, livret)
+        .into_iter()
+        .find(|t| t.id == inn.id)
+        .unwrap();
+    assert_eq!(inn.amount.cents(), 20_000);
 }

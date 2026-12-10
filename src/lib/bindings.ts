@@ -80,6 +80,19 @@ export const commands = {
 	ignoreDuplicate: (first: number, second: number, options?: InvokeOptions) => __TAURI_INVOKE<null>("ignore_duplicate", { first, second }, options),
 	/**  Cette opération est bien dans cette catégorie (un remboursement…). */
 	ignoreWrongSign: (transactionId: number, options?: InvokeOptions) => __TAURI_INVOKE<null>("ignore_wrong_sign", { transactionId }, options),
+	/**
+	 *  Les opérations du compte `account_id` qui peuvent être l'autre moitié d'un
+	 *  virement de `amount` centimes (montant saisi, signé) au `date`.
+	 */
+	transferCandidates: (accountId: number, amount: number | null, date: string, exclude: number | null, options?: InvokeOptions) => __TAURI_INVOKE<TransferOp_Serialize[]>("transfer_candidates", { accountId, amount, date, exclude }, options),
+	/**  Les virements à vérifier d'un compte (`None` : tous les comptes). */
+	transferIssues: (accountId: number | null, options?: InvokeOptions) => __TAURI_INVOKE<TransferIssue_Serialize[]>("transfer_issues", { accountId }, options),
+	/**  Relie deux opérations en un virement. */
+	linkAsTransfer: (first: number, second: number, options?: InvokeOptions) => __TAURI_INVOKE<null>("link_as_transfer", { first, second }, options),
+	/**  Fait d'une moitié de virement une opération normale. */
+	unlinkTransfer: (transactionId: number, options?: InvokeOptions) => __TAURI_INVOKE<null>("unlink_transfer", { transactionId }, options),
+	/**  Donne à l'autre moitié du virement le montant opposé de celle-ci. */
+	alignTransferAmount: (transactionId: number, options?: InvokeOptions) => __TAURI_INVOKE<null>("align_transfer_amount", { transactionId }, options),
 	/**  Compare les soldes d'un relevé à ceux de Releveo, avec les pistes pour un écart. */
 	statementCheck: (statement: StatementInput, options?: InvokeOptions) => __TAURI_INVOKE<StatementCheck_Serialize>("statement_check", { statement }, options),
 	/**
@@ -1889,6 +1902,11 @@ export type TransactionInput_Deserialize = {
 	splits: SplitInput_Deserialize[],
 	/**  Virement vers (ou depuis) ce compte. */
 	transferAccountId?: number | null,
+	/**
+	 *  Nouveau virement : relier cette opération de l'autre compte au lieu
+	 *  de créer la contrepartie.
+	 */
+	linkTo?: number | null,
 };
 
 /**  Opération saisie dans le formulaire. */
@@ -1909,6 +1927,11 @@ export type TransactionInput_Serialize = {
 	splits: SplitInput_Serialize[],
 	/**  Virement vers (ou depuis) ce compte. */
 	transferAccountId: number | null,
+	/**
+	 *  Nouveau virement : relier cette opération de l'autre compte au lieu
+	 *  de créer la contrepartie.
+	 */
+	linkTo: number | null,
 };
 
 /**  Une ligne du registre. */
@@ -1958,6 +1981,71 @@ export type TransactionRow_Serialize = {
 	splitCount: number,
 	/**  Solde du compte après cette opération (dans l'ordre du registre). */
 	runningBalance: number,
+};
+
+export type TransferIssue = TransferIssue_Serialize | TransferIssue_Deserialize;
+
+/**  Ce qui cloche dans un virement. */
+export type TransferIssueKind = 
+/**  Marquée « virement » mais sans autre moitié. */
+"orphan" | 
+/**  Les deux moitiés n'ont pas des montants opposés. */
+"amount" | 
+/**
+ *  Le lien est faux : l'autre moitié ne pointe pas vers celle-ci, ou est
+ *  dans le même compte.
+ */
+"broken";
+
+export type TransferIssue_Deserialize = {
+	kind: TransferIssueKind,
+	op: TransferOp_Deserialize,
+	/**  L'autre moitié, quand il y en a une. */
+	pair?: TransferOp_Deserialize | null,
+	/**
+	 *  Pour une moitié seule : l'opération d'un autre compte qui pourrait
+	 *  être sa contrepartie.
+	 */
+	candidate?: TransferOp_Deserialize | null,
+};
+
+export type TransferIssue_Serialize = {
+	kind: TransferIssueKind,
+	op: TransferOp_Serialize,
+	/**  L'autre moitié, quand il y en a une. */
+	pair: TransferOp_Serialize | null,
+	/**
+	 *  Pour une moitié seule : l'opération d'un autre compte qui pourrait
+	 *  être sa contrepartie.
+	 */
+	candidate: TransferOp_Serialize | null,
+};
+
+/**  Une moitié de virement (ou une opération qui pourrait l'être). */
+export type TransferOp = TransferOp_Serialize | TransferOp_Deserialize;
+
+/**  Une moitié de virement (ou une opération qui pourrait l'être). */
+export type TransferOp_Deserialize = {
+	id: number,
+	accountId: number,
+	accountName: string,
+	date: string,
+	amount: number,
+	payee?: string | null,
+	memo?: string | null,
+	status: string,
+};
+
+/**  Une moitié de virement (ou une opération qui pourrait l'être). */
+export type TransferOp_Serialize = {
+	id: number,
+	accountId: number,
+	accountName: string,
+	date: string,
+	amount: number,
+	payee: string | null,
+	memo: string | null,
+	status: string,
 };
 
 /**  Une catégorie dépensée sans budget. */

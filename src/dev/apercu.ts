@@ -685,6 +685,53 @@ export function installApercu() {
     set_flag: (a) => (a?.transactionIds as unknown[] | undefined)?.length ?? 0,
     approve_pending: (a) => (a?.transactionIds as unknown[] | undefined)?.length ?? 0,
     ignore_duplicate: () => null,
+    link_as_transfer: () => null,
+    unlink_transfer: () => null,
+    align_transfer_amount: () => null,
+    // Contrepartie déjà présente : un versement du livret, pour un virement de 150 €.
+    transfer_candidates: (a) =>
+      a?.accountId === 2 && a?.amount === -15_000
+        ? [
+            {
+              id: 9101,
+              accountId: 2,
+              accountName: "Livret",
+              date: a.date,
+              amount: 15_000,
+              payee: null,
+              memo: "VIR RECU",
+              status: "cleared",
+            },
+          ]
+        : [],
+    // Virements à vérifier : une moitié seule et un écart de montant, pour l'aperçu.
+    transfer_issues: (a) => {
+      if (a?.accountId !== 1) return [];
+      const op = (id: number, accountId: number, date: string, amount: number, memo: string) => ({
+        id,
+        accountId,
+        accountName: accountId === 1 ? "Compte courant" : "Livret",
+        date,
+        amount,
+        payee: null,
+        memo,
+        status: "none",
+      });
+      return [
+        {
+          kind: "orphan",
+          op: op(9201, 1, "2026-11-18", -5_000, "VIR EPARGNE"),
+          pair: null,
+          candidate: op(9202, 2, "2026-11-19", 5_000, "VIR RECU"),
+        },
+        {
+          kind: "amount",
+          op: op(9203, 1, "2026-10-12", -20_000, "Épargne"),
+          pair: op(9204, 2, "2026-10-12", 19_000, "Épargne"),
+          candidate: null,
+        },
+      ];
+    },
     ignore_wrong_sign: () => null,
     // Vérification : doublons (même montant, 3 jours) et sens des catégories,
     // calculés sur les opérations de l'aperçu, plus un doublon fictif.

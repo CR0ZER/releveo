@@ -185,6 +185,10 @@ pub struct TransactionInput {
     pub splits: Vec<SplitInput>,
     /// Virement vers (ou depuis) ce compte.
     pub transfer_account_id: Option<u32>,
+    /// Nouveau virement : relier cette opération de l'autre compte au lieu
+    /// de créer la contrepartie.
+    #[serde(default)]
+    pub link_to: Option<u32>,
 }
 
 /// Ligne de ventilation saisie.
@@ -230,6 +234,7 @@ impl TryFrom<TransactionInput> for releveo_db::EditTransaction {
                 })
                 .collect::<Result<_, CommandError>>()?,
             transfer_account_id: i.transfer_account_id.map(Id::from),
+            link_to: i.link_to.map(Id::from),
         })
     }
 }
@@ -449,6 +454,59 @@ pub fn account_checks(
     account_id: u32,
 ) -> CommandResult<releveo_db::AccountChecks> {
     Ok(db(&state)?.account_checks(Id::from(account_id))?)
+}
+
+/// Les opérations du compte `account_id` qui peuvent être l'autre moitié d'un
+/// virement de `amount` centimes (montant saisi, signé) au `date`.
+#[tauri::command]
+#[specta::specta]
+pub fn transfer_candidates(
+    state: State<'_, AppState>,
+    account_id: u32,
+    amount: f64,
+    date: String,
+    exclude: Option<u32>,
+) -> CommandResult<Vec<releveo_db::TransferOp>> {
+    if amount.fract() != 0.0 || amount.abs() > 9e15 {
+        return Err(CommandError::new("montant invalide"));
+    }
+    Ok(db(&state)?.transfer_candidates(
+        Id::from(account_id),
+        amount as i64,
+        date.trim(),
+        exclude.map(Id::from),
+    )?)
+}
+
+/// Les virements à vérifier d'un compte (`None` : tous les comptes).
+#[tauri::command]
+#[specta::specta]
+pub fn transfer_issues(
+    state: State<'_, AppState>,
+    account_id: Option<u32>,
+) -> CommandResult<Vec<releveo_db::TransferIssue>> {
+    Ok(db(&state)?.transfer_issues(account_id.map(Id::from))?)
+}
+
+/// Relie deux opérations en un virement.
+#[tauri::command]
+#[specta::specta]
+pub fn link_as_transfer(state: State<'_, AppState>, first: u32, second: u32) -> CommandResult<()> {
+    Ok(db(&state)?.write(|w| w.link_as_transfer(Id::from(first), Id::from(second)))?)
+}
+
+/// Fait d'une moitié de virement une opération normale.
+#[tauri::command]
+#[specta::specta]
+pub fn unlink_transfer(state: State<'_, AppState>, transaction_id: u32) -> CommandResult<()> {
+    Ok(db(&state)?.write(|w| w.unlink_transfer(Id::from(transaction_id)))?)
+}
+
+/// Donne à l'autre moitié du virement le montant opposé de celle-ci.
+#[tauri::command]
+#[specta::specta]
+pub fn align_transfer_amount(state: State<'_, AppState>, transaction_id: u32) -> CommandResult<()> {
+    Ok(db(&state)?.write(|w| w.align_transfer_amount(Id::from(transaction_id)))?)
 }
 
 /// Ces deux opérations ne sont pas un doublon.
