@@ -2613,3 +2613,111 @@ fn courbe_du_solde() {
     );
     assert_eq!(h.overdraft, None);
 }
+
+// --- Registre : drapeaux, en attente, vérifications ----------------------------------
+
+#[test]
+fn drapeaux_et_operations_en_attente() {
+    use releveo_core::model::Flag;
+    let mut f = fixture();
+    let courant = f.courant;
+    let detail = f.db.month_detail(ym(11), Some(courant)).unwrap();
+    let loyer = detail
+        .transactions
+        .iter()
+        .find(|t| t.amount == -78_000)
+        .unwrap()
+        .id;
+
+    assert_eq!(
+        f.db.write(|w| w.set_flag(&[loyer], Some(Flag::Orange)))
+            .unwrap(),
+        1
+    );
+    let flagged =
+        f.db.filter_transactions(&TransactionFilter {
+            flagged: true,
+            ..TransactionFilter::default()
+        })
+        .unwrap();
+    assert_eq!(
+        flagged.rows.iter().map(|t| t.id).collect::<Vec<_>>(),
+        [loyer]
+    );
+    assert_eq!(flagged.rows[0].flag.as_deref(), Some("orange"));
+    f.db.write(|w| w.set_flag(&[loyer], None)).unwrap();
+    let row = f.db.month_detail(ym(11), Some(courant)).unwrap();
+    assert!(row.transactions.iter().all(|t| t.flag.is_none()));
+
+    // Une opération en attente ne compte pas, jusqu'à son approbation.
+    let before = f.db.accounts(d(11, 30)).unwrap()[0].balance_today;
+    let mut t = txn(courant, d(11, 10), -1_000, Status::None);
+    t.pending = true;
+    let id = f.db.write(|w| w.insert_transaction(&t)).unwrap();
+    assert_eq!(f.db.accounts(d(11, 30)).unwrap()[0].balance_today, before);
+    assert_eq!(f.db.write(|w| w.approve_pending(&[id])).unwrap(), 1);
+    assert_eq!(
+        f.db.accounts(d(11, 30)).unwrap()[0].balance_today,
+        before - 1_000
+    );
+    assert_eq!(
+        f.db.write(|w| w.approve_pending(&[id])).unwrap(),
+        0,
+        "déjà approuvée"
+    );
+}
+
+#[test]
+fn verifier_un_compte() {
+    let mut f = fixture();
+    let courant = f.courant;
+    let logement = category_named(&f, "Logement").id;
+    let salaire = category_named(&f, "Salaire").id;
+    let ids =
+        f.db.write(|w| {
+            // Le loyer du 2 novembre, saisi une deuxième fois le 3.
+            let double = w.insert_transaction(&txn(courant, d(11, 3), -78_000, Status::None))?;
+            // Deux cafés le même jour, importés avec des références différentes.
+            let mut a = txn(courant, d(11, 12), -250, Status::None);
+            a.bank_ref = Some("X1".into());
+            let mut b = a.clone();
+            b.bank_ref = Some("X2".into());
+            w.insert_transaction(&a)?;
+            w.insert_transaction(&b)?;
+            // Une entrée rangée en Logement, une sortie rangée en Salaire.
+            let mut refund = txn(courant, d(11, 15), 3_000, Status::None);
+            refund.category_id = Some(logement);
+            let refund = w.insert_transaction(&refund)?;
+            let mut wrong = txn(courant, d(11, 16), -2_000, Status::None);
+            wrong.category_id = Some(salaire);
+            let wrong = w.insert_transaction(&wrong)?;
+            Ok((double, refund, wrong))
+        })
+        .unwrap();
+    let (double, refund, wrong) = ids;
+
+    let c = f.db.account_checks(courant).unwrap();
+    assert_eq!(
+        c.duplicates.len(),
+        1,
+        "les cafés aux références différentes ne comptent pas"
+    );
+    let pair = &c.duplicates[0];
+    assert_eq!(
+        (pair.first.id, pair.second.amount, pair.days_apart),
+        (double, -78_000, 1)
+    );
+    let mut signs: Vec<Id> = c.wrong_sign.iter().map(|o| o.id).collect();
+    signs.sort_unstable();
+    assert_eq!(signs, [refund, wrong]);
+
+    f.db.write(|w| w.ignore_duplicate(pair.second.id, pair.first.id))
+        .unwrap();
+    f.db.write(|w| w.ignore_wrong_sign(refund)).unwrap();
+    let c = f.db.account_checks(courant).unwrap();
+    assert!(c.duplicates.is_empty());
+    assert_eq!(
+        c.wrong_sign.iter().map(|o| o.id).collect::<Vec<_>>(),
+        [wrong]
+    );
+}

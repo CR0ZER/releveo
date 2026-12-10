@@ -47,6 +47,8 @@ pub struct TransactionFilter {
     /// description, le libellé de la banque ou le numéro.
     pub text: String,
     pub include_transfers: bool,
+    /// Seulement les opérations avec un drapeau.
+    pub flagged: bool,
 }
 
 /// Les opérations retenues et leurs totaux.
@@ -264,6 +266,9 @@ fn run(conn: &Connection, f: &TransactionFilter, limit: usize) -> Result<FilterR
             continue;
         }
         if !f.payees.is_empty() && !payee_id.is_some_and(|p| f.payees.contains(&p)) {
+            continue;
+        }
+        if f.flagged && row.flag.is_none() {
             continue;
         }
         if !f.statuses.is_empty() && !f.statuses.iter().any(|s| s.as_str() == row.status.as_str()) {

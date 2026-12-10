@@ -1,4 +1,4 @@
-import { Check, FileDown, Plus, Scale } from "lucide-react";
+import { Check, FileDown, Plus, Scale, ShieldCheck } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { Amount } from "@/components/money/amount";
 import { Button } from "@/components/ui/button";
@@ -6,6 +6,9 @@ import {
   ContextMenuItem,
   ContextMenuSeparator,
   ContextMenuShortcut,
+  ContextMenuSub,
+  ContextMenuSubContent,
+  ContextMenuSubTrigger,
 } from "@/components/ui/context-menu";
 import {
   Dialog,
@@ -35,6 +38,9 @@ import {
 } from "@/features/releves/month-ledger";
 import { MonthRail, type RailMonth } from "@/features/releves/month-rail";
 import { type SelectionActions, SelectionBar } from "@/features/releves/selection-bar";
+import { CheckDialog } from "@/features/releves/check-dialog";
+import { FlagMark } from "@/features/releves/flag-mark";
+import { FLAGS } from "@/features/releves/flags";
 import { StatementDialog } from "@/features/releves/statement-dialog";
 import { type Step, StatementSteps } from "@/features/releves/statement-steps";
 import {
@@ -208,6 +214,7 @@ function MonthsView() {
   const [scheduleFrom, setScheduleFrom] = useState<TransactionRow | null>(null);
   const [bulk, setBulk] = useState<TransactionRow[] | null>(null);
   const [statementOpen, setStatementOpen] = useState(false);
+  const [checking, setChecking] = useState(false);
   const [searching, setSearching] = useState<string | null>(null);
   const [pendingSelect, setPendingSelect] = useState<number | null>(null);
   useSearchRequests(() => setSearching(""));
@@ -227,6 +234,10 @@ function MonthsView() {
     ),
   );
   const applyRules = useWalletMutation((ids: number[]) => commands.applyRules(ids));
+  const setFlag = useWalletMutation((a: { ids: number[]; flag: string | null }) =>
+    commands.setFlag(a.ids, a.flag),
+  );
+  const approvePending = useWalletMutation((ids: number[]) => commands.approvePending(ids));
 
   const setStatus = useSetStatus();
   const setCategory = useSetCategory();
@@ -336,6 +347,7 @@ function MonthsView() {
   const toUnpoint = active.filter((t) => t.status === "cleared");
   const toReconcile = active.filter((t) => t.status !== "reconciled");
   const reconciledSel = selectedRows.filter((t) => t.status === "reconciled");
+  const pendingSel = selectedRows.filter((t) => t.pending);
   const selAccounts = new Set(selectedRows.map((t) => t.accountId));
 
   const point = (list: TransactionRow[]) =>
@@ -435,6 +447,70 @@ function MonthsView() {
       )}
       {actions.unreconcile && (
         <ContextMenuItem onSelect={actions.unreconcile}>Dé-rapprocher…</ContextMenuItem>
+      )}
+      {pendingSel.length > 0 && (
+        <>
+          <ContextMenuSeparator />
+          <ContextMenuItem
+            onSelect={() =>
+              approvePending.mutate(
+                pendingSel.map((t) => t.id),
+                {
+                  onSuccess: (n) =>
+                    setNotice(
+                      `${plural(n, "opération approuvée", "opérations approuvées")} : elles comptent désormais.`,
+                    ),
+                  onError: (e) => setNotice(errorMessage(e)),
+                },
+              )
+            }
+          >
+            Approuver{" "}
+            {pendingSel.length > 1
+              ? `les ${pendingSel.length} en attente`
+              : "l'opération en attente"}
+          </ContextMenuItem>
+          <ContextMenuItem
+            variant="destructive"
+            onSelect={() => setConfirm({ kind: "delete", rows: pendingSel })}
+          >
+            Rejeter{" "}
+            {pendingSel.length > 1
+              ? `les ${pendingSel.length} en attente`
+              : "l'opération en attente"}
+            …
+          </ContextMenuItem>
+        </>
+      )}
+      {selectedRows.length > 0 && (
+        <ContextMenuSub>
+          <ContextMenuSubTrigger>Drapeau</ContextMenuSubTrigger>
+          <ContextMenuSubContent>
+            {FLAGS.map((f) => (
+              <ContextMenuItem
+                key={f.value}
+                onSelect={() =>
+                  setFlag.mutate({ ids: selectedRows.map((t) => t.id), flag: f.value })
+                }
+              >
+                <FlagMark flag={f.value} />
+                {f.label}
+              </ContextMenuItem>
+            ))}
+            {selectedRows.some((t) => t.flag) && (
+              <>
+                <ContextMenuSeparator />
+                <ContextMenuItem
+                  onSelect={() =>
+                    setFlag.mutate({ ids: selectedRows.map((t) => t.id), flag: null })
+                  }
+                >
+                  Retirer le drapeau
+                </ContextMenuItem>
+              </>
+            )}
+          </ContextMenuSubContent>
+        </ContextMenuSub>
       )}
       {(actions.createRule || actions.applyRules || actions.createSchedule) && (
         <ContextMenuSeparator />
@@ -690,16 +766,30 @@ function MonthsView() {
                 renderMenu={renderMenu}
                 onCategorize={(t, categoryId) => setCategory.mutate({ id: t.id, categoryId })}
                 actions={
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    onClick={startEntry}
-                    title="Ajouter une opération (N)"
-                    className="h-7 gap-1.5 rounded-md px-2.5 text-[12.5px]"
-                  >
-                    <Plus className="size-3.5" />
-                    Ajouter
-                  </Button>
+                  <>
+                    {accountId !== null && (
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        onClick={() => setChecking(true)}
+                        title="Doublons probables et catégories dans le mauvais sens"
+                        className="h-7 gap-1.5 rounded-md px-2.5 text-[12.5px]"
+                      >
+                        <ShieldCheck className="size-3.5" />
+                        Vérifier
+                      </Button>
+                    )}
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={startEntry}
+                      title="Ajouter une opération (N)"
+                      className="h-7 gap-1.5 rounded-md px-2.5 text-[12.5px]"
+                    >
+                      <Plus className="size-3.5" />
+                      Ajouter
+                    </Button>
+                  </>
                 }
                 filter={filter}
                 onFilter={(f) => {
@@ -764,6 +854,14 @@ function MonthsView() {
                 .join(", ") + (created > 0 ? ". Les nouvelles sont à pointer." : "."),
             );
           }}
+        />
+      )}
+      {checking && accountId !== null && (
+        <CheckDialog
+          accountId={accountId}
+          accountName={open.find((a) => a.id === accountId)?.name ?? ""}
+          currency={currency}
+          onClose={() => setChecking(false)}
         />
       )}
       {statementOpen && accountId !== null && month && (
