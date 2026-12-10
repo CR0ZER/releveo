@@ -441,7 +441,9 @@ export function installApercu() {
         const [y, m, d] = s.split("-").map(Number);
         return new Date(y, m - 1, d);
       };
-      const to = a?.to && (a.to as string) < today ? (a.to as string) : today;
+      // Comme le Rust : le passé s'arrête à la dernière opération saisie.
+      const lastOp = dates.filter((d) => d <= today).at(-1) ?? today;
+      const to = [a?.to as string | null, today, lastOp].filter(Boolean).sort()[0] as string;
       const from = (a?.from as string | null) ?? dates[0] ?? today;
       let balance =
         initial + dates.filter((d) => d < from).reduce((n, d) => n + changes.get(d)!, 0);

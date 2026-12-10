@@ -22,7 +22,8 @@ pub struct BalanceQuery {
     pub account: Option<Id>,
     /// Premier jour ; `None` : depuis la première opération.
     pub from: Option<NaiveDate>,
-    /// Dernier jour ; `None` : aujourd'hui. Le passé s'arrête à aujourd'hui.
+    /// Dernier jour ; `None` : aujourd'hui. Le passé s'arrête à la dernière
+    /// opération saisie (au plus tard aujourd'hui) : après, on ne sait rien.
     pub to: Option<NaiveDate>,
     /// Mois de prévision après aujourd'hui (0 : aucune). Seulement si la
     /// période va jusqu'à aujourd'hui.
@@ -161,7 +162,14 @@ pub(crate) fn balance_history(
         add(&mut changes, e.date, e.amount.cents());
     }
 
-    let real_end = q.to.map_or(today, |t| t.min(today));
+    // Le passé s'arrête à la dernière opération saisie : au-delà, le compte
+    // n'est pas encore à jour et la courbe serait une ligne plate trompeuse.
+    let last = changes.range(..=today).next_back().map(|(d, _)| *d);
+    let real_end = [q.to, Some(today), last]
+        .into_iter()
+        .flatten()
+        .min()
+        .unwrap_or(today);
     let from = q.from.or(first).unwrap_or(real_end);
     let before: i64 = initial + changes.range(..from).map(|(_, a)| a).sum::<i64>();
 

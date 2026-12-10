@@ -2549,12 +2549,14 @@ fn courbe_du_solde() {
             p("2026-11-04", 248_000),
             p("2026-11-20", 228_000),
             p("2026-11-25", -172_000),
-            p("2026-11-30", -172_000),
         ]
     );
     assert!(points(&h, true).is_empty());
     assert_eq!(h.overdraft, Some(-100_000));
-    assert_eq!(h.days_below, 6, "du 25 au 30 novembre");
+    assert_eq!(
+        h.days_below, 1,
+        "la courbe s'arrête à la dernière opération, le 25 novembre"
+    );
     assert_eq!(h.lowest.as_ref().unwrap().balance, -172_000);
 
     // Deux mois de prévision : le loyer du 2 décembre et du 2 janvier.
@@ -2607,11 +2609,7 @@ fn courbe_du_solde() {
         .unwrap();
     assert_eq!(
         points(&h, false),
-        [
-            p("2026-11-19", 748_000),
-            p("2026-11-25", 348_000),
-            p("2026-11-30", 348_000)
-        ]
+        [p("2026-11-19", 748_000), p("2026-11-25", 348_000),]
     );
     assert_eq!(h.overdraft, None);
 }
