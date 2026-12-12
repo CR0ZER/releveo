@@ -224,7 +224,7 @@ En plus, venus de l'usage : de **vrais boutons** pour toutes les actions (PR #31
 
 **Finitions de l'application**, juste avant la v1.0 (décidé le 12/12/2026) : des **infobulles personnalisées** partout, à la place des infobulles natives de Windows (`title`). ✅ PR #35.
 
-Puis le **README complet** pour la sortie de la v1.0 : captures d'écran (portefeuille d'exemple fictif, jamais les vrais comptes), téléchargement et installation (avertissement SmartScreen), fonctionnalités, données locales et sauvegardes, feuille de route (IA présentée comme à venir et optionnelle), section « Publier une version ».
+Puis le **README complet** pour la sortie de la v1.0 : captures d'écran (portefeuille d'exemple fictif, jamais les vrais comptes), téléchargement et installation (avertissement SmartScreen), fonctionnalités, données locales et sauvegardes, feuille de route (IA présentée comme à venir et optionnelle), section « Publier une version ». ✅ PR #36 : portefeuille vitrine inventé (`?apercu=vitrine`), captures refaites par `scripts/captures.mjs`, bannière et bouton de téléchargement faits avec Claude Design.
 
 ## Étape 7 — v2.0, le mode IA et l'IA légère
 

@@ -161,6 +161,14 @@ npx tauri build      # installeur Windows dans target/release/bundle/
 - **Captures du README** : `npm run dev`, puis `node scripts/captures.mjs`. Le script pilote Edge sans fenêtre et écrit `docs/captures/*.webp`.
 - **Avant chaque push**, le hook `.githooks/pre-push` lance `npm run verify` : types, lint, format et tests de l'interface, format, clippy et tests Rust, bindings à jour. Si une étape échoue, le push est annulé. Cette vérification locale remplace la CI GitHub, qui ne se lance qu'à la main.
 
+### Publier une version
+
+GitHub Actions n'étant pas disponible, une version se prépare depuis le PC :
+
+1. Sur `main`, changer le numéro de version dans `package.json`, `src-tauri/tauri.conf.json` et `Cargo.toml` (puis `npm install` et `cargo check` pour les fichiers de verrouillage), et le commiter.
+2. `npm run release` construit l'installeur, le signe avec la clé des mises à jour et écrit `latest.json`. La clé n'est jamais dans le dépôt : `%USERPROFILE%\.tauri\releveo.key`, son mot de passe est demandé pendant la construction.
+3. `npm run release -- --brouillon` crée la version en **brouillon** sur GitHub. Elle reste invisible jusqu'à sa publication à la main depuis la page des releases ; les apps installées la proposent ensuite d'elles-mêmes.
+
 ### Données
 
 La base de l'application est dans `%APPDATA%\com.releveo.desktop\releveo.db`.
