@@ -3,7 +3,7 @@ import { useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { CategoryPicker } from "@/features/releves/category-picker";
-import { PAYMENTS } from "@/features/releves/payments";
+import { paymentsFor } from "@/features/reglages/preferences";
 import {
   Feedback,
   InlineName,
@@ -184,11 +184,13 @@ export function PayeesManager() {
               className="h-8 rounded-md border border-transparent bg-transparent px-1 text-sm text-muted-foreground hover:border-input focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
             >
               <option value="">Aucun</option>
-              {PAYMENTS.filter((m) => m.value !== "none").map((m) => (
-                <option key={m.value} value={m.value}>
-                  {m.label}
-                </option>
-              ))}
+              {paymentsFor(p.defaultPayment)
+                .filter((m) => m.value !== "none")
+                .map((m) => (
+                  <option key={m.value} value={m.value}>
+                    {m.label}
+                  </option>
+                ))}
             </select>
             <span className="text-right text-xs text-muted-foreground tabular">
               {usageLabel(p.usage)}

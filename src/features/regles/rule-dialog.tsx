@@ -16,7 +16,7 @@ import { Label } from "@/components/ui/label";
 import { MODES } from "@/features/regles/describe";
 import { PayeePicker } from "@/features/regles/payee-picker";
 import { CategoryPicker } from "@/features/releves/category-picker";
-import { PAYMENTS } from "@/features/releves/payments";
+import { paymentsFor } from "@/features/reglages/preferences";
 import {
   useAccounts,
   useCategories,
@@ -379,11 +379,13 @@ export function RuleDialog({
                     className={selectClass}
                   >
                     <option value="">Aucun</option>
-                    {PAYMENTS.filter((m) => m.value !== "none").map((m) => (
-                      <option key={m.value} value={m.value}>
-                        {m.label}
-                      </option>
-                    ))}
+                    {paymentsFor(form.payment)
+                      .filter((m) => m.value !== "none")
+                      .map((m) => (
+                        <option key={m.value} value={m.value}>
+                          {m.label}
+                        </option>
+                      ))}
                   </select>
                   <ModeSelect
                     label="Remplir le paiement"

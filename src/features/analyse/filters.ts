@@ -1,3 +1,4 @@
+import { analysePeriod } from "@/features/reglages/preferences";
 import type { TransactionFilterInput_Deserialize as FilterInput } from "@/lib/bindings";
 
 /** Périodes toutes prêtes. */
@@ -120,8 +121,14 @@ export function activeCount(f: FilterState) {
   ].filter(Boolean).length;
 }
 
-/** Le filtre est gardé quand on change de page. */
-let remembered: FilterState = EMPTY_FILTER;
+/** Le filtre est gardé quand on change de page ; au départ, la période
+ * choisie dans les Réglages. */
+let remembered: FilterState = {
+  ...EMPTY_FILTER,
+  period: (PERIODS.some((p) => p.value === analysePeriod())
+    ? analysePeriod()
+    : EMPTY_FILTER.period) as Period,
+};
 export const rememberedFilter = () => remembered;
 export const rememberFilter = (f: FilterState) => {
   remembered = f;

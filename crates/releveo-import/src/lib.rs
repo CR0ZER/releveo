@@ -9,6 +9,7 @@
 pub mod csv;
 pub mod export;
 pub mod homebank;
+pub mod lists;
 pub mod ofx;
 pub mod qif;
 pub mod report;

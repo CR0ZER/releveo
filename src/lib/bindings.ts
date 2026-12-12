@@ -244,6 +244,16 @@ export const commands = {
 	 */
 	exportReportCsv: (path: string, rows: string[][], options?: InvokeOptions) => __TAURI_INVOKE<number>("export_report_csv", { path, rows }, options),
 	/**
+	 *  Exporte une liste en CSV : `categories`, `payees` ou `budget`. Renvoie le
+	 *  nombre de lignes.
+	 */
+	exportListCsv: (list: string, path: string, options?: InvokeOptions) => __TAURI_INVOKE<number>("export_list_csv", { list, path }, options),
+	/**
+	 *  Importe une liste depuis un CSV : ajoute ce qui manque, sans rien
+	 *  supprimer ni écraser (le budget du fichier est fixé tel quel).
+	 */
+	importListCsv: (list: string, path: string, options?: InvokeOptions) => __TAURI_INVOKE<ListImport>("import_list_csv", { list, path }, options),
+	/**
 	 *  Prépare l'import d'un relevé. `accounts[i]` force le compte du relevé `i`
 	 *  (sinon, compte reconnu ou proposé). `csv` : correspondance des colonnes
 	 *  choisie par l'utilisateur, pour un CSV.
@@ -1159,6 +1169,16 @@ export type LineAction =
 "matched" | 
 /**  Déjà importée : ignorée. */
 "duplicate";
+
+/**  Ce qu'un import a fait. */
+export type ListImport = {
+	/**  Éléments ajoutés (ou budgets fixés). */
+	added: number,
+	/**  Éléments déjà présents, ou complétés. */
+	existing: number,
+	/**  Lignes ignorées, avec la raison (« ligne 4 : … »). */
+	skipped: string[],
+};
 
 /**  Les montants retenus d'un mois. */
 export type MonthBucket = {

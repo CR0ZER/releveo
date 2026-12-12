@@ -15,7 +15,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { CategoryPicker } from "@/features/releves/category-picker";
-import { PAYMENTS } from "@/features/releves/payments";
+import { paymentsFor } from "@/features/reglages/preferences";
 import { type SplitDraft, splitRemainder } from "@/features/releves/split-draft";
 import { SplitEditor } from "@/features/releves/split-editor";
 import {
@@ -547,7 +547,7 @@ function TransactionForm({
                     onChange={(e) => set("payment", e.target.value)}
                     className={selectClass}
                   >
-                    {PAYMENTS.map((p) => (
+                    {paymentsFor(form.payment).map((p) => (
                       <option key={p.value} value={p.value}>
                         {p.label}
                       </option>
