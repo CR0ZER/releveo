@@ -1,3 +1,4 @@
+import { Button } from "@/components/ui/button";
 import { ChevronRight } from "lucide-react";
 import { useState } from "react";
 import { Amount } from "@/components/money/amount";
@@ -289,25 +290,29 @@ export function Breakdown({
         <div className="flex flex-col gap-2">
           {parent && (
             <nav aria-label="Catégorie affichée" className="flex items-center gap-1 text-sm">
-              <button
+              <Button
                 type="button"
+                size="sm"
+                variant="outline"
                 onClick={() => setParent(null)}
-                className="text-muted-foreground underline-offset-2 hover:text-foreground hover:underline"
+                className="h-7 px-2.5 text-[12.5px]"
               >
                 Toutes les catégories
-              </button>
+              </Button>
               <ChevronRight className="size-3.5 text-muted-foreground" aria-hidden="true" />
               <span className="font-medium">{parent.name}</span>
               <span className="ml-2 text-muted-foreground">
                 <Amount cents={parent[side]} />
               </span>
-              <button
+              <Button
                 type="button"
+                size="sm"
+                variant="outline"
                 onClick={() => onCategory(parent.id)}
-                className="ml-auto text-xs text-muted-foreground underline-offset-2 hover:text-foreground hover:underline"
+                className="ml-auto h-7 px-2.5 text-[12.5px]"
               >
                 Filtrer sur {parent.name}
-              </button>
+              </Button>
             </nav>
           )}
           <BarList

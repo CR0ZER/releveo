@@ -204,7 +204,7 @@ export function BudgetDialog({
             {line ? (
               <Button
                 type="button"
-                variant="ghost"
+                variant="outline"
                 className="text-expense hover:text-expense"
                 disabled={remove.isPending}
                 onClick={() =>

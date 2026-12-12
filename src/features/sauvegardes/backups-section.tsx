@@ -102,12 +102,7 @@ export function BackupsSection() {
               </span>
             </div>
             <span className="text-xs text-muted-foreground tabular">{size(b.size)}</span>
-            <Button
-              size="sm"
-              variant="ghost"
-              onClick={() => setRestoring(b)}
-              className="opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
-            >
+            <Button size="sm" variant="outline" onClick={() => setRestoring(b)}>
               Restaurer…
             </Button>
           </li>
@@ -138,8 +133,8 @@ export function BackupsSection() {
             </span>
             <Button
               size="sm"
-              variant="link"
-              className="h-auto p-0 text-xs"
+              variant="outline"
+              className="h-7 px-2.5 text-xs"
               disabled={choose.isPending}
               onClick={() =>
                 choose.mutate(undefined, {
@@ -156,8 +151,8 @@ export function BackupsSection() {
             {data.chosen && (
               <Button
                 size="sm"
-                variant="link"
-                className="h-auto p-0 text-xs"
+                variant="outline"
+                className="h-7 px-2.5 text-xs"
                 disabled={reset.isPending}
                 onClick={() =>
                   reset.mutate(undefined, {

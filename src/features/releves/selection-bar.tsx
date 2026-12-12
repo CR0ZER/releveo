@@ -110,7 +110,7 @@ export function SelectionBar({
         {(actions.remove || actions.removeBlocked) && (
           <Button
             size="sm"
-            variant="ghost"
+            variant="outline"
             onClick={actions.remove}
             disabled={!actions.remove}
             title={actions.removeBlocked ?? "Supprimer (Suppr)"}

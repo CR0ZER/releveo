@@ -266,7 +266,7 @@ export function FilterBar({
 
         {count > 0 && (
           <Button
-            variant="ghost"
+            variant="outline"
             size="sm"
             onClick={() => {
               setText("");

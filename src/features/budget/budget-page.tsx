@@ -253,7 +253,7 @@ export function BudgetPage() {
                   {u.categoryId !== null ? (
                     <Button
                       size="sm"
-                      variant="ghost"
+                      variant="outline"
                       className="h-7"
                       onClick={() => setEditing({ categoryId: u.categoryId })}
                     >

@@ -52,9 +52,10 @@ export function HomebankImport({ onImported }: { onImported: (report: ImportRepo
             Choisir le fichier HomeBank
           </Button>
           <Button
-            variant="link"
+            size="lg"
+            variant="outline"
             onClick={() => setCreating(true)}
-            className="px-0 text-[14px] text-muted-foreground"
+            className="h-11 rounded-lg px-5 text-[15px]"
           >
             Ou partir de zéro : créer un compte
           </Button>

@@ -67,7 +67,7 @@ function DeleteButton({ op, onDelete }: { op: CheckOp; onDelete: () => void }) {
   return (
     <Button
       size="sm"
-      variant={armed ? "destructive" : "ghost"}
+      variant={armed ? "destructive" : "outline"}
       className="h-7 w-28 shrink-0 text-[12.5px]"
       onClick={() => (armed ? onDelete() : setArmed(true))}
       onBlur={() => setArmed(false)}
@@ -172,8 +172,8 @@ export function CheckDialog({
                       <div className="flex justify-end border-t border-border/50 px-3 py-1.5">
                         <Button
                           size="sm"
-                          variant="ghost"
-                          className="h-7 text-[12.5px] text-muted-foreground"
+                          variant="outline"
+                          className="h-7 text-[12.5px]"
                           onClick={() =>
                             ignoreDuplicate.mutate({ first: p.first.id, second: p.second.id })
                           }
@@ -232,8 +232,8 @@ export function CheckDialog({
                         </CategoryPicker>
                         <Button
                           size="sm"
-                          variant="ghost"
-                          className="h-7 shrink-0 text-[12.5px] text-muted-foreground"
+                          variant="outline"
+                          className="h-7 shrink-0 text-[12.5px]"
                           onClick={() => ignoreSign.mutate(op.id)}
                         >
                           C'est normal
@@ -326,8 +326,8 @@ function TransferIssueItem({
         {i.kind !== "amount" && (
           <Button
             size="sm"
-            variant="ghost"
-            className={`${action} text-muted-foreground`}
+            variant="outline"
+            className={`${action}`}
             onClick={() => onUnlink(i.op.id)}
           >
             {i.kind === "broken" ? "Défaire le lien" : "En faire une opération normale"}

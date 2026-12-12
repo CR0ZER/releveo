@@ -153,7 +153,7 @@ export function TableauDeBordPage() {
         <Section
           title={monthTitle(month)}
           action={
-            <Button variant="ghost" size="sm" onClick={() => open({ month, accountId: null })}>
+            <Button variant="outline" size="sm" onClick={() => open({ month, accountId: null })}>
               Ouvrir le relevé
               <ArrowRight />
             </Button>
@@ -265,7 +265,7 @@ export function TableauDeBordPage() {
               title="Échéances à venir"
               action={
                 <Button
-                  variant="ghost"
+                  variant="outline"
                   size="sm"
                   onClick={() => void navigate({ to: "/echeances" })}
                 >
