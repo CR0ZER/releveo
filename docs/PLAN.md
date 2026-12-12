@@ -226,6 +226,8 @@ En plus, venus de l'usage : de **vrais boutons** pour toutes les actions (PR #31
 
 Puis le **README complet** pour la sortie de la v1.0 : captures d'écran (portefeuille d'exemple fictif, jamais les vrais comptes), téléchargement et installation (avertissement SmartScreen), fonctionnalités, données locales et sauvegardes, feuille de route (IA présentée comme à venir et optionnelle), section « Publier une version ». ✅ PR #36 : portefeuille vitrine inventé (`?apercu=vitrine`), captures refaites par `scripts/captures.mjs`, bannière et bouton de téléchargement faits avec Claude Design.
 
+**Étape 6 terminée.** Numéro de version passé à **1.0.0** le 13/12/2026. Pas encore publiée.
+
 ## Étape 7 — v2.0, le mode IA et l'IA légère
 
 Voir [IA_LOCALE.md](IA_LOCALE.md). Dans cet ordre :
