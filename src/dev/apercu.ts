@@ -6,8 +6,13 @@
  * Actif uniquement en développement, hors de l'app Tauri, et seulement si
  * l'URL contient `?apercu` (`?apercu=vide` pour l'écran d'import). Le relevé
  * bancaire proposé à l'import est l'OFX, ou `&releve=csv` / `&releve=qif`.
+ *
+ * `?apercu=vitrine` : le portefeuille inventé des captures du README
+ * (`vitrine.json`, quinze mois sur trois comptes), au lieu de celui des tests.
  */
-import data from "./apercu.json";
+import apercuData from "./apercu.json";
+// En texte : TypeScript n'a pas à typer ce gros fichier, qui a la même forme.
+import vitrineJson from "./vitrine.json?raw";
 
 type Args = Record<string, unknown> | undefined;
 
@@ -15,6 +20,9 @@ export function installApercu() {
   const params = new URLSearchParams(window.location.search);
   const mode = params.get("apercu");
   if (mode === null) return;
+  const vitrine = mode === "vitrine";
+  const data: typeof apercuData = vitrine ? JSON.parse(vitrineJson) : apercuData;
+  const today = (data as { today?: string }).today ?? "2026-11-30";
   const bankFile =
     ({ csv: "banque-a.csv", qif: "money.qif" } as Record<string, keyof typeof data.bankImport>)[
       params.get("releve") ?? ""
@@ -210,45 +218,79 @@ export function installApercu() {
     upcomingCount: 1,
     ...s,
   });
-  let schedules: Schedule[] = [
-    schedule({
-      id: 1,
-      amount: -65_000,
-      payee: "Agence du Centre",
-      category: "Logement",
-      memo: "Loyer",
-      nextDate: "2026-12-05",
-      nextEffective: "2026-12-07",
-      weekend: "after",
-    }),
-    schedule({
-      id: 2,
-      amount: -3_999,
-      payee: "Orange",
-      category: "Logement",
-      memo: "Box internet",
-      nextDate: "2026-12-08",
-    }),
-    schedule({
-      id: 3,
-      amount: 245_000,
-      payee: "Employeur",
-      category: "Salaire",
-      payment: "bank_transfer",
-      nextDate: "2026-12-25",
-      ordinal: -1,
-      weekday: 5,
-    }),
-    schedule({
-      id: 4,
-      amount: -12_000,
-      memo: "Assurance auto",
-      every: 3,
-      nextDate: "2027-01-15",
-      upcomingCount: 0,
-      remaining: 4,
-    }),
-  ];
+  let schedules: Schedule[] = vitrine
+    ? [
+        schedule({
+          id: 1,
+          amount: 253_140,
+          payee: "Atelier Lumen",
+          category: "Revenus:Salaire",
+          memo: "Salaire",
+          payment: "bank_transfer",
+          nextDate: "2026-12-02",
+        }),
+        schedule({
+          id: 2,
+          amount: -78_000,
+          payee: "Résidence Les Tilleuls",
+          category: "Logement:Loyer",
+          memo: "Loyer",
+          nextDate: "2026-12-05",
+        }),
+        schedule({
+          id: 3,
+          amount: -1_740,
+          payee: "Assurances du Lac",
+          category: "Logement:Assurance habitation",
+          nextDate: "2026-12-12",
+        }),
+        schedule({
+          id: 4,
+          amount: -1_349,
+          payee: "StreamFlix",
+          category: "Loisirs:Abonnements",
+          nextDate: "2026-12-15",
+        }),
+      ]
+    : [
+        schedule({
+          id: 1,
+          amount: -65_000,
+          payee: "Agence du Centre",
+          category: "Logement",
+          memo: "Loyer",
+          nextDate: "2026-12-05",
+          nextEffective: "2026-12-07",
+          weekend: "after",
+        }),
+        schedule({
+          id: 2,
+          amount: -3_999,
+          payee: "Orange",
+          category: "Logement",
+          memo: "Box internet",
+          nextDate: "2026-12-08",
+        }),
+        schedule({
+          id: 3,
+          amount: 245_000,
+          payee: "Employeur",
+          category: "Salaire",
+          payment: "bank_transfer",
+          nextDate: "2026-12-25",
+          ordinal: -1,
+          weekday: 5,
+        }),
+        schedule({
+          id: 4,
+          amount: -12_000,
+          memo: "Assurance auto",
+          every: 3,
+          nextDate: "2027-01-15",
+          upcomingCount: 0,
+          remaining: 4,
+        }),
+      ];
   const fullName = (c: Cat) => {
     const parent = cats.find((p) => p.id === c.parentId);
     return parent ? `${parent.name}:${c.name}` : c.name;
@@ -278,15 +320,21 @@ export function installApercu() {
       // Pour l'aperçu : un drapeau sur les courses, une opération en attente.
       const detail = raw && {
         ...raw,
-        transactions: raw.transactions?.map((t) =>
-          t.id === 7 ? { ...t, flag: "orange" } : t.id === 13 ? { ...t, pending: true } : t,
-        ),
+        transactions: vitrine
+          ? raw.transactions
+          : raw.transactions?.map((t) =>
+              t.id === 7 ? { ...t, flag: "orange" } : t.id === 13 ? { ...t, pending: true } : t,
+            ),
       };
       // Un relevé de la banque importé pour novembre, sur le compte courant.
       return a?.month === "2026-11" && a?.accountId === 1
         ? {
             ...detail,
-            bankCheck: { date: "2026-11-30", bankBalance: 212_166, pointedBalance: 223_666 },
+            bankCheck: (data as { bankCheck?: unknown }).bankCheck ?? {
+              date: "2026-11-30",
+              bankBalance: 212_166,
+              pointedBalance: 223_666,
+            },
           }
         : detail;
     },
@@ -426,8 +474,11 @@ export function installApercu() {
     // échéance fictive de loyer chaque mois pour la prévision.
     balance_history: (a) => {
       const accountId = a?.accountId as number | null;
-      const today = "2026-11-30";
-      const ids = accountId === null ? [1, 2] : [accountId];
+      // Tous les comptes en euros, ouverts (le portefeuille des tests en a un en dollars).
+      const ids =
+        accountId === null
+          ? data.accountsAdmin.filter((x) => !x.closed && x.currency === "EUR").map((x) => x.id)
+          : [accountId];
       const acc = data.accountsAdmin.filter((x) => ids.includes(x.id));
       const initial = acc.reduce((n, x) => n + x.initialBalance, 0);
       const overdraft = accountId === null ? null : (acc[0]?.overdraftLimit ?? null);

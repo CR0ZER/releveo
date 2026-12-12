@@ -25,6 +25,14 @@ Dans l'app, il est dessiné par le composant `Logo` (`src/components/brand/logo.
 
 Lisibilité vérifiée de 128 px à 16 px.
 
+**Images du README** ([`assets/brand/readme/`](../assets/brand/readme/)), faites avec Claude Design, textes vectorisés (aucune police à charger) :
+
+| Fichier | Usage |
+|---|---|
+| `banner-light.svg`, `banner-dark.svg` | Bannière en tête du README (1760 × 400), selon le thème du lecteur |
+| `download-light.svg`, `download-dark.svg` | Bouton « Télécharger pour Windows » (640 × 144) |
+| `social-preview.png` (et sa source `.svg`) | Image des liens partagés (1280 × 640), à déposer dans *Settings → General → Social preview* sur GitHub |
+
 ## Couleurs
 
 | Nom | Hex | Rôle dans le logo | Rôle dans l'app |
