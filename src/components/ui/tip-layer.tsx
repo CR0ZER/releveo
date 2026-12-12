@@ -50,13 +50,16 @@ export function TipLayer() {
     let lastHidden = 0;
     let described = false;
 
-    const observer = new MutationObserver(() => {
+    // Suit l'élément survolé : retiré de la page, ou texte changé. Ne réagit
+    // qu'à lui : l'infobulle elle-même s'ajoute à la page et ne doit pas
+    // relancer son propre affichage.
+    const observer = new MutationObserver((records) => {
       if (!current) return;
       if (!current.isConnected) return hide();
-      if (!shown) return;
+      if (!shown || !records.some((r) => r.type === "attributes" && r.target === current)) return;
       const next = read(current);
-      if (next) setTip(next);
-      else hide();
+      if (!next) return hide();
+      setTip((t) => (t ? { ...t, text: next.text, keys: next.keys } : t));
     });
 
     const hide = () => {
