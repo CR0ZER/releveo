@@ -36,13 +36,15 @@ export function SplitEditor({
     <div className="flex flex-col gap-2 rounded-xl border border-border p-3">
       <div className="flex items-center justify-between">
         <span className="text-sm font-medium">Ventilation</span>
-        <button
+        <Button
           type="button"
+          size="sm"
+          variant="outline"
           onClick={onStop}
-          className="text-xs text-muted-foreground underline-offset-2 hover:text-foreground hover:underline"
+          className="h-7 px-2.5 text-[12.5px]"
         >
           Ne plus ventiler
-        </button>
+        </Button>
       </div>
       <ul className="flex flex-col gap-2">
         {splits.map((s, i) => {

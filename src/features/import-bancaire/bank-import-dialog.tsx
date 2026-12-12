@@ -106,24 +106,28 @@ function LineRow({
               {(line.existing.payee ?? line.existing.memo) &&
                 ` · ${line.existing.payee ?? line.existing.memo}`}
             </span>
-            <button
+            <Button
               type="button"
+              size="sm"
+              variant="outline"
               onClick={onForce}
-              className="self-start text-muted-foreground underline-offset-2 hover:text-foreground hover:underline"
+              className="h-7 self-start px-2.5 text-[12.5px]"
             >
               C'est une autre opération
-            </button>
+            </Button>
           </span>
         ) : forced ? (
           <span className="flex flex-col">
             <span>Sera importée à part</span>
-            <button
+            <Button
               type="button"
+              size="sm"
+              variant="outline"
               onClick={onForce}
-              className="self-start text-muted-foreground underline-offset-2 hover:text-foreground hover:underline"
+              className="h-7 self-start px-2.5 text-[12.5px]"
             >
               Non, c'est la même
-            </button>
+            </Button>
           </span>
         ) : (
           <span className="flex flex-col">
@@ -272,14 +276,16 @@ function StatementSection({
           {st.matchedCount > 1 ? "s" : ""}, à relier
         </span>
         {st.duplicateCount > 0 && (
-          <button
+          <Button
             type="button"
+            size="sm"
+            variant="outline"
             onClick={() => setShowDuplicates((v) => !v)}
-            className="text-muted-foreground underline-offset-2 hover:text-foreground hover:underline"
+            className="h-7 px-2.5 text-[12.5px]"
           >
             {st.duplicateCount} déjà importée{st.duplicateCount > 1 ? "s" : ""},{" "}
             {showDuplicates ? "masquer" : "afficher"}
-          </button>
+          </Button>
         )}
       </p>
 

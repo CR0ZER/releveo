@@ -770,7 +770,7 @@ function MonthsView() {
                     {accountId !== null && (
                       <Button
                         size="sm"
-                        variant="ghost"
+                        variant="outline"
                         onClick={() => setChecking(true)}
                         title="Doublons probables, catégories dans le mauvais sens et virements"
                         className="h-7 gap-1.5 rounded-md px-2.5 text-[12.5px]"
@@ -801,13 +801,15 @@ function MonthsView() {
                 counts={{ all: rows.length, uncategorized: toCategorize, unchecked: toCheck }}
               />
               {query.trim() && (
-                <button
+                <Button
                   type="button"
+                  size="sm"
+                  variant="outline"
                   onClick={() => setSearching(query.trim())}
-                  className="self-start text-sm text-muted-foreground underline-offset-2 hover:text-foreground hover:underline"
+                  className="h-7 self-start px-2.5 text-[12.5px]"
                 >
                   Chercher « {query.trim()} » dans tous les mois et tous les comptes →
-                </button>
+                </Button>
               )}
               {selectedRows.length > 0 && (
                 <SelectionBar
