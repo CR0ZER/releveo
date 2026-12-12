@@ -103,7 +103,7 @@ function BarList({
                 </span>
               </span>
               <span className="shrink-0 tabular">
-                {formatMoney(i.cents)}
+                <span data-amount>{formatMoney(i.cents)}</span>
                 <span className="ml-2 inline-block w-10 text-right text-xs text-muted-foreground">
                   {total > 0 ? `${Math.round((i.cents / total) * 100)} %` : ""}
                 </span>

@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import { ChevronDown, Download, LoaderCircle, Printer } from "lucide-react";
+import { ChevronDown, Download, EyeOff, LoaderCircle, Printer } from "lucide-react";
 import { useState } from "react";
 import { Amount } from "@/components/money/amount";
 import { Button } from "@/components/ui/button";
@@ -206,9 +206,13 @@ export function AnalysePage() {
                 Totaux par mois (CSV)
               </DropdownMenuItem>
               <DropdownMenuSeparator />
-              <DropdownMenuItem onSelect={printPage}>
+              <DropdownMenuItem onSelect={() => printPage()}>
                 <Printer />
                 Imprimer ou enregistrer en PDF
+              </DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => printPage({ hideAmounts: true })}>
+                <EyeOff />
+                Imprimer sans les montants
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>

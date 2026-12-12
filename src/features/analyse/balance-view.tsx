@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { Download, LoaderCircle, Printer } from "lucide-react";
+import { Download, EyeOff, LoaderCircle, Printer } from "lucide-react";
 import { useId, useMemo, useState } from "react";
 import { Amount } from "@/components/money/amount";
 import { Button } from "@/components/ui/button";
@@ -183,9 +183,13 @@ export function BalanceView() {
               <DropdownMenuItem onSelect={exportPoints}>
                 Le solde jour par jour (CSV)
               </DropdownMenuItem>
-              <DropdownMenuItem onSelect={printPage}>
+              <DropdownMenuItem onSelect={() => printPage()}>
                 <Printer />
                 Imprimer ou enregistrer en PDF
+              </DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => printPage({ hideAmounts: true })}>
+                <EyeOff />
+                Imprimer sans les montants
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
@@ -250,8 +254,9 @@ function Summary({ history: h, currency }: { history: BalanceHistory; currency: 
       {overdraft !== null && (
         <p className={cn(h.daysBelow > 0 ? "font-medium text-expense" : "")}>
           {h.daysBelow > 0
-            ? `${h.daysBelow} jour${h.daysBelow > 1 ? "s" : ""} sous le découvert (${formatMoney(overdraft, { currency })})`
-            : `Jamais sous le découvert (${formatMoney(overdraft, { currency })})`}
+            ? `${h.daysBelow} jour${h.daysBelow > 1 ? "s" : ""} sous le découvert`
+            : "Jamais sous le découvert"}{" "}
+          (<span data-amount>{formatMoney(overdraft, { currency })}</span>)
         </p>
       )}
       {forecastEnd && (
@@ -339,6 +344,7 @@ function BalanceChart({ history: h, currency }: { history: BalanceHistory; curre
         {ticks.map((t) => (
           <span
             key={t}
+            data-amount
             className="absolute right-0 -translate-y-1/2"
             style={{ top: `${(y(t) / H) * 100}%` }}
           >
@@ -458,7 +464,7 @@ function BalanceChart({ history: h, currency }: { history: BalanceHistory; curre
             className="pointer-events-none absolute left-1 -translate-y-full pb-0.5 text-[11px] text-expense"
             style={{ top: `${(y(h.overdraft) / H) * 100}%` }}
           >
-            Découvert {formatMoney(h.overdraft, { currency })}
+            Découvert <span data-amount>{formatMoney(h.overdraft, { currency })}</span>
           </span>
         )}
         {forecast.length > 0 && today >= firstDay && (
