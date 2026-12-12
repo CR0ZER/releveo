@@ -59,7 +59,7 @@ function Row({
             <span
               className="absolute -top-1 -bottom-1 w-0.5 rounded-full bg-foreground/60"
               style={{ left: `${(line.budgetToDate / scale) * 100}%` }}
-              title={`À ce jour : ${formatMoney(line.budgetToDate)}`}
+              data-tip={`À ce jour : ${formatMoney(line.budgetToDate)}`}
             />
           )}
         </span>

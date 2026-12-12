@@ -308,7 +308,8 @@ export function CsvMappingPanel({
                           "max-w-56 truncate px-2 py-1 whitespace-nowrap",
                           roleOf(m, i) ? "text-foreground" : "text-muted-foreground",
                         )}
-                        title={row[i]}
+                        data-tip={row[i]}
+                        data-tip-overflow
                       >
                         {row[i]}
                       </td>

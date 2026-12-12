@@ -45,7 +45,7 @@ export function UpdateBanner() {
             variant="ghost"
             className="size-7"
             aria-label="Plus tard"
-            title="Plus tard"
+            data-tip="Plus tard"
             onClick={() => setDismissed(true)}
           >
             <X />

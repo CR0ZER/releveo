@@ -652,7 +652,12 @@ function MonthsView() {
               </p>
             </div>
             <div className="flex flex-wrap gap-2">
-              <Button size="sm" onClick={() => void startImport()} title="Importer un relevé (I)">
+              <Button
+                size="sm"
+                onClick={() => void startImport()}
+                data-tip="Importer un relevé"
+                data-tip-key="I"
+              >
                 <FileDown />
                 Importer un relevé
               </Button>
@@ -660,7 +665,8 @@ function MonthsView() {
                 size="sm"
                 variant="outline"
                 onClick={startEntry}
-                title="Ajouter une opération (N)"
+                data-tip="Ajouter une opération"
+                data-tip-key="N"
               >
                 <Plus />
                 Ajouter une opération
@@ -733,7 +739,7 @@ function MonthsView() {
                 onClick={toggleDiscreet}
                 aria-pressed={discreet}
                 aria-label={discreet ? "Afficher les soldes" : "Masquer les soldes"}
-                title={discreet ? "Afficher les soldes" : "Masquer les soldes"}
+                data-tip={discreet ? "Afficher les soldes" : "Masquer les soldes"}
                 className={cn(
                   "size-10 rounded-lg p-0",
                   discreet && "border-primary/40 bg-primary/[0.06] text-primary",
@@ -745,7 +751,8 @@ function MonthsView() {
                 size="lg"
                 variant="outline"
                 onClick={() => void startImport()}
-                title="Importer un relevé bancaire (I)"
+                data-tip="Importer un relevé bancaire"
+                data-tip-key="I"
                 className="h-10 rounded-lg px-4"
               >
                 <FileDown />
@@ -755,7 +762,7 @@ function MonthsView() {
                 size="lg"
                 onClick={() => setStatementOpen(true)}
                 disabled={accountId === null}
-                title={
+                data-tip={
                   accountId === null
                     ? "Choisis un compte pour rapprocher son relevé"
                     : "Comparer les soldes d'un relevé et rapprocher toute sa période"
@@ -805,7 +812,7 @@ function MonthsView() {
                         size="sm"
                         variant="outline"
                         onClick={() => setChecking(true)}
-                        title="Doublons probables, catégories dans le mauvais sens et virements"
+                        data-tip="Doublons probables, catégories dans le mauvais sens et virements"
                         className="h-7 gap-1.5 rounded-md px-2.5 text-[12.5px]"
                       >
                         <ShieldCheck className="size-3.5" />
@@ -816,7 +823,8 @@ function MonthsView() {
                       size="sm"
                       variant="outline"
                       onClick={startEntry}
-                      title="Ajouter une opération (N)"
+                      data-tip="Ajouter une opération"
+                      data-tip-key="N"
                       className="h-7 gap-1.5 rounded-md px-2.5 text-[12.5px]"
                     >
                       <Plus className="size-3.5" />

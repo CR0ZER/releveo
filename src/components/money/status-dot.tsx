@@ -44,7 +44,7 @@ export function StatusDot({ status, className }: { status: Status; className?: s
   );
 
   return (
-    <span role="img" aria-label={LABELS[status]} title={LABELS[status]} className={className}>
+    <span role="img" aria-label={LABELS[status]} data-tip={LABELS[status]} className={className}>
       {glyph}
     </span>
   );

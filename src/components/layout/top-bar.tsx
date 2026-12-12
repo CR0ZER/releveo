@@ -26,7 +26,7 @@ function SettingsMenu() {
     <DropdownMenu>
       <DropdownMenuTrigger
         aria-label="Réglages et thème"
-        title="Réglages et thème"
+        data-tip="Réglages et thème"
         className="flex size-8 items-center justify-center rounded-lg text-foreground/60 transition-colors hover:bg-foreground/[0.07] hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
       >
         <Settings className="size-4" strokeWidth={1.6} />

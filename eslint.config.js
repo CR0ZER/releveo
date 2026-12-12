@@ -22,6 +22,15 @@ export default tseslint.config(
     rules: {
       ...reactHooks.configs.recommended.rules,
       "react-refresh/only-export-components": ["warn", { allowConstantExport: true }],
+      // Pas d'infobulle native de Windows : `data-tip` (voir components/ui/tip-layer.tsx).
+      "no-restricted-syntax": [
+        "error",
+        {
+          selector:
+            "JSXOpeningElement[name.name=/^([a-z]|Button$|DropdownMenuTrigger$)/] > JSXAttribute[name.name='title']",
+          message: "Infobulle native : utiliser data-tip (voir components/ui/tip-layer.tsx).",
+        },
+      ],
     },
   },
   {
