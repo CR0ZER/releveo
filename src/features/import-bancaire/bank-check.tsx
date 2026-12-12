@@ -14,7 +14,7 @@ export function BankCheckLine({ check, currency }: { check: BankCheck; currency:
       <p className="-mt-4 flex items-center gap-2 text-[13.5px] text-income">
         <Check className="size-4" strokeWidth={2.5} aria-hidden="true" />
         Ton solde pointé correspond au solde de la banque au {formatShortDay(check.date)} :{" "}
-        <Amount cents={check.bankBalance} currency={currency} className="font-medium" />
+        <Amount cents={check.bankBalance} currency={currency} className="discret font-medium" />
       </p>
     );
   }
@@ -22,15 +22,24 @@ export function BankCheckLine({ check, currency }: { check: BankCheck; currency:
     <p className="-mt-4 flex flex-wrap items-baseline gap-x-5 gap-y-1 text-[13.5px] text-muted-foreground">
       <span>
         Solde de la banque au {formatShortDay(check.date)} :{" "}
-        <Amount cents={check.bankBalance} currency={currency} className="text-foreground" />
+        <Amount cents={check.bankBalance} currency={currency} className="discret text-foreground" />
       </span>
       <span>
         Ton solde pointé :{" "}
-        <Amount cents={check.pointedBalance} currency={currency} className="text-foreground" />
+        <Amount
+          cents={check.pointedBalance}
+          currency={currency}
+          className="discret text-foreground"
+        />
       </span>
       <span>
         Écart :{" "}
-        <Amount cents={gap} currency={currency} signed className="font-medium text-expense" />
+        <Amount
+          cents={gap}
+          currency={currency}
+          signed
+          className="discret font-medium text-expense"
+        />
       </span>
     </p>
   );

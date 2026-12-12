@@ -52,11 +52,14 @@ export function MonthRail({
   months,
   selected,
   label = "Relevés par mois",
+  discreet = false,
   onSelect,
 }: {
   months: RailMonth[];
   selected: string | null;
   label?: string;
+  /** Mode discret : pas de montant dans les infobulles. */
+  discreet?: boolean;
   onSelect: (month: string) => void;
 }) {
   const max = Math.max(1, ...months.map((m) => Math.abs(m.income - m.expense)));
@@ -74,9 +77,10 @@ export function MonthRail({
         const h = silent ? 0 : Math.max(2, (Math.abs(net) / max) * BAR_MAX);
         const isSelected = m.month === selected;
         const year = yearMarker(m.month);
-        const label = silent
-          ? `${monthTitle(m.month)} : ${STATE_LABEL[m.state]}`
-          : `${monthTitle(m.month)} : ${formatMoney(net, { signed: true })}, ${STATE_LABEL[m.state]}`;
+        const label =
+          silent || discreet
+            ? `${monthTitle(m.month)} : ${STATE_LABEL[m.state]}`
+            : `${monthTitle(m.month)} : ${formatMoney(net, { signed: true })}, ${STATE_LABEL[m.state]}`;
         // Animation d'ouverture limitée aux 12 derniers mois.
         const delay = Math.max(0, i - Math.max(0, months.length - 12)) * 35;
 

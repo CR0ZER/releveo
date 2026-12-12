@@ -240,6 +240,13 @@
   }
 }
 
+/* Mode discret (page Relevés) : soldes, totaux du mois, écart et répartition
+   sont floutés (classe `discret`), couleurs gardées, mise en page intacte. */
+.mode-discret .discret {
+  filter: blur(7px);
+  user-select: none;
+}
+
 /* Impression (et « Enregistrer en PDF ») : la page seule, sur plusieurs
    feuilles, sans la barre du haut ni les boutons. */
 @media print {

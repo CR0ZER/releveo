@@ -1,4 +1,4 @@
-import { Check, FileDown, Plus, Scale, ShieldCheck } from "lucide-react";
+import { Check, Eye, EyeOff, FileDown, Plus, Scale, ShieldCheck } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { Amount } from "@/components/money/amount";
 import { Button } from "@/components/ui/button";
@@ -128,7 +128,7 @@ function AccountsStrip({
           <Amount
             cents={a.balanceToday}
             currency={a.currency}
-            className={cn("text-foreground/80", a.balanceToday < 0 && "text-expense")}
+            className={cn("discret text-foreground/80", a.balanceToday < 0 && "text-expense")}
           />
         </button>
       ))}
@@ -164,7 +164,25 @@ function todayIso() {
   return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
 }
 
+const DISCREET_KEY = "releveo.mode-discret";
+
+/**
+ * Mode discret : les soldes des comptes sont floutés (pour montrer une
+ * opération sans montrer ce qu'il y a sur le compte). Retenu d'un lancement
+ * à l'autre.
+ */
+function useDiscreet() {
+  const [on, setOn] = useState(() => localStorage.getItem(DISCREET_KEY) === "oui");
+  const toggle = () =>
+    setOn((v) => {
+      localStorage.setItem(DISCREET_KEY, v ? "non" : "oui");
+      return !v;
+    });
+  return [on, toggle] as const;
+}
+
 function MonthsView() {
+  const [discreet, toggleDiscreet] = useDiscreet();
   const accounts = useAccounts();
   const open = useMemo(() => (accounts.data ?? []).filter((a) => !a.closed), [accounts.data]);
   const [chosenAccount, setChosenAccount] = useState<number | null | undefined>(undefined);
@@ -609,12 +627,13 @@ function MonthsView() {
   const confirmError = reconcile.error ?? remove.error ?? setStatus.error;
 
   return (
-    <div className="flex flex-col">
+    <div className={cn("flex flex-col", discreet && "mode-discret")}>
       <div className="border-b border-border/70 bg-sidebar/60 px-8 pt-4 pb-3">
         <MonthRail
           months={byYear ? yearRail : rail}
           selected={shown}
           label={byYear ? "Relevés par année" : "Relevés par mois"}
+          discreet={discreet}
           onSelect={(m) => {
             if (byYear) setChosenYear(m);
             else setChosenMonth(m);
@@ -661,7 +680,7 @@ function MonthsView() {
                     currency={currency}
                     signed
                     tone
-                    className="font-display text-[22px] font-semibold"
+                    className="discret font-display text-[22px] font-semibold"
                   />{" "}
                   {byYear ? "sur l'année" : "sur le mois"}
                 </span>
@@ -670,7 +689,7 @@ function MonthsView() {
                   <Amount
                     cents={d.summary.income}
                     currency={currency}
-                    className="font-medium text-foreground"
+                    className="discret font-medium text-foreground"
                   />
                 </span>
                 <span>
@@ -678,7 +697,7 @@ function MonthsView() {
                   <Amount
                     cents={d.summary.expense}
                     currency={currency}
-                    className="font-medium text-foreground"
+                    className="discret font-medium text-foreground"
                   />
                 </span>
               </p>
@@ -708,6 +727,20 @@ function MonthsView() {
                   </button>
                 ))}
               </div>
+              <Button
+                size="lg"
+                variant="outline"
+                onClick={toggleDiscreet}
+                aria-pressed={discreet}
+                aria-label={discreet ? "Afficher les soldes" : "Masquer les soldes"}
+                title={discreet ? "Afficher les soldes" : "Masquer les soldes"}
+                className={cn(
+                  "size-10 rounded-lg p-0",
+                  discreet && "border-primary/40 bg-primary/[0.06] text-primary",
+                )}
+              >
+                {discreet ? <EyeOff /> : <Eye />}
+              </Button>
               <Button
                 size="lg"
                 variant="outline"
