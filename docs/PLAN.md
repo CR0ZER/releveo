@@ -204,6 +204,7 @@ Avancement :
 | **v1.0** | Étape 6 : le reste des fonctionnalités de HomeBank, **sans IA** |
 | **v2.0** | Étape 7 : le **mode IA**, désactivé par défaut, avec l'**IA légère** |
 | **v2.x** | Étape 8 : l'**IA complète** (modèle de langage) |
+| **après** | Étape 9 : **langues et devises** (anglais, multi-devises) |
 
 **Principe** (décidé le 30/11/2026) : l'app fonctionne entièrement sans IA, et l'installeur reste léger. L'IA est une mise à niveau que l'utilisateur active lui-même dans Réglages → IA. L'app vérifie d'abord que le PC peut la faire tourner, puis télécharge et installe tout elle-même, en local. Rien n'est téléchargé tant qu'on ne l'a pas demandé.
 
@@ -216,7 +217,7 @@ Le reste des fonctionnalités **[V1]** de l'inventaire, regroupé le 08/12/2026 
 2. **Registre** : **drapeaux** de couleur et filtre, statut **« en attente »** (approuver ou rejeter), **détecteur de doublons**, **vérification du sens des catégories**. ✅ PR #29.
 3. **Virements** : **contrepartie existante** proposée à la saisie, outil **« Vérifier les virements »**. ✅ PR #30.
 4. **Filtres favoris** et **export des rapports** (CSV, PDF, avec ou sans les montants). ✅ PR #32.
-5. **Multi-devises** : taux de change mis à jour en ligne, virements entre devises.
+5. ~~**Multi-devises**~~ : déplacé à l'étape 9, avec la traduction (décidé le 12/12/2026 : tout est en euros, et l'app n'existe qu'en français).
 6. **Préférences** manquantes (moyens de paiement masqués, période par défaut…) ; import et export CSV des catégories, tiers et budget.
 
 En plus, venus de l'usage : de **vrais boutons** pour toutes les actions (PR #31) ; le **mode discret** dans Relevés, qui floute les soldes (PR #33).
@@ -238,6 +239,15 @@ Voir [IA_LOCALE.md](IA_LOCALE.md). Dans cet ordre :
 - Moteur **llama-server** téléchargé dans la bonne version (NVIDIA, AMD, Intel ou processeur seul), modèle de langage local (≈ 6 à 8 Go), choisi au dernier moment par le banc d'essai.
 - Nettoyage des libellés, import CSV universel, **chat avec outils typés**, simulations « et si… », bilan mensuel.
 - Ensuite, import de relevés **PDF**.
+
+## Étape 9 — Langues et devises, après l'IA
+
+Décidé le 12/12/2026 : le multi-devises n'a de sens qu'avec une interface traduite. Les deux vont ensemble, la traduction d'abord.
+- **Interface traduite**, au moins en anglais ; choix de la langue dans Réglages.
+- **Formats** selon la langue : dates, séparateur décimal, symbole de la devise avant ou après.
+- **Multi-devises** complet : devise du portefeuille au choix, taux de change mis à jour en ligne, virements entre deux devises.
+
+D'ici là, une seule précaution : pas de devise écrite « en dur » dans le nouveau code.
 
 ## Plus tard
 
