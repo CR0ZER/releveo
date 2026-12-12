@@ -212,12 +212,16 @@ Avancement :
 ## Étape 6 — v1.0, sans IA
 
 Le reste des fonctionnalités **[V1]** de l'inventaire, regroupé le 08/12/2026 en 6 branches (en restant simple) :
-1. **Rapports** : vue **Solde** dans Analyse (courbe d'un compte ou de tous, jours sous le découvert en rouge) ; répartition **dans le temps** par intervalle (semaine, mois, trimestre, année), **cumulée**, et **comparaison** entrées/sorties. La **prévision** du solde est reportée à l'IA légère (v2.0, voir `IA_LOCALE.md`).
-2. **Registre** : **drapeaux** de couleur et filtre, statut **« en attente »** (approuver ou rejeter), **détecteur de doublons**, **vérification du sens des catégories**.
-3. **Virements** : **contrepartie existante** proposée à la saisie, outil **« Vérifier les virements »**.
-4. **Filtres favoris** et **export des rapports** (CSV, PDF).
+1. **Rapports** : vue **Solde** dans Analyse (courbe d'un compte ou de tous, jours sous le découvert en rouge) ; répartition **dans le temps** par intervalle (semaine, mois, trimestre, année), **cumulée**, et **comparaison** entrées/sorties. La **prévision** du solde est reportée à l'IA légère (v2.0, voir `IA_LOCALE.md`). ✅ PR #27, #28.
+2. **Registre** : **drapeaux** de couleur et filtre, statut **« en attente »** (approuver ou rejeter), **détecteur de doublons**, **vérification du sens des catégories**. ✅ PR #29.
+3. **Virements** : **contrepartie existante** proposée à la saisie, outil **« Vérifier les virements »**. ✅ PR #30.
+4. **Filtres favoris** et **export des rapports** (CSV, PDF, avec ou sans les montants). ✅ PR #32.
 5. **Multi-devises** : taux de change mis à jour en ligne, virements entre devises.
 6. **Préférences** manquantes (moyens de paiement masqués, période par défaut…) ; import et export CSV des catégories, tiers et budget.
+
+En plus, venus de l'usage : de **vrais boutons** pour toutes les actions (PR #31) ; le **mode discret** dans Relevés, qui floute les soldes (PR #33).
+
+**Finitions de l'application**, juste avant la v1.0 (décidé le 12/12/2026) : des **infobulles personnalisées** partout, à la place des infobulles natives de Windows (`title`).
 
 Puis le **README complet** pour la sortie de la v1.0 : captures d'écran (portefeuille d'exemple fictif, jamais les vrais comptes), téléchargement et installation (avertissement SmartScreen), fonctionnalités, données locales et sauvegardes, feuille de route (IA présentée comme à venir et optionnelle), section « Publier une version ».
 
