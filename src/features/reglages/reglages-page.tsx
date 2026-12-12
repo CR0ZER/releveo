@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
+import { PreferencesSection } from "@/features/reglages/preferences-section";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import {
@@ -224,6 +225,7 @@ const SECTIONS = [
   { id: "tiers", label: "Tiers", render: () => <PayeesManager /> },
   { id: "tags", label: "Tags", render: () => <TagsManager /> },
   { id: "regles", label: "Règles", render: () => <RulesManager /> },
+  { id: "preferences", label: "Préférences", render: () => <PreferencesSection /> },
   { id: "sauvegardes", label: "Sauvegardes", render: () => <BackupsSection /> },
   { id: "a-propos", label: "À propos", render: () => <AboutSection /> },
 ] as const;

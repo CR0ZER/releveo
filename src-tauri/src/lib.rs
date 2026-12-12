@@ -172,6 +172,8 @@ pub fn specta_builder() -> Builder<tauri::Wry> {
         commands::saved_filters,
         commands::set_saved_filters,
         commands::export_report_csv,
+        commands::export_list_csv,
+        commands::import_list_csv,
         commands::bank_import_preview,
         commands::import_bank_file,
     ])

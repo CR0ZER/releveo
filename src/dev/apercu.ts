@@ -692,6 +692,12 @@ export function installApercu() {
       savedFilters = String(a?.json ?? "[]");
       return null;
     },
+    export_list_csv: () => 12,
+    import_list_csv: () => ({
+      added: 3,
+      existing: 9,
+      skipped: ["ligne 7 : catégorie « Vacances » inconnue"],
+    }),
     export_report_csv: (a) => Math.max(0, ((a?.rows as unknown[] | undefined)?.length ?? 1) - 1),
     unlink_transfer: () => null,
     align_transfer_amount: () => null,
