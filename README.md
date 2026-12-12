@@ -1,18 +1,24 @@
 <p align="center">
-  <img src="assets/brand/icone.svg" width="84" alt="">
-</p>
-
-<h1 align="center">Releveo</h1>
-
-<p align="center">
-  <strong>Tes comptes, un relevé après l'autre.</strong><br>
-  Une application Windows pour tenir ses comptes personnels, pensée pour le rituel du mois :<br>
-  importer le relevé de la banque, vérifier, rapprocher. Tes données restent sur ton PC.
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/brand/readme/banner-dark.svg">
+    <img src="assets/brand/readme/banner-light.svg" alt="Releveo, tes comptes personnels tenus sur ton PC" width="100%">
+  </picture>
 </p>
 
 <p align="center">
-  <a href="https://github.com/CR0ZER/releveo/releases/latest"><strong>Télécharger pour Windows</strong></a>
-  &nbsp;·&nbsp; Windows 11, 64 bits &nbsp;·&nbsp; gratuit et libre (MIT)
+  Une application Windows pour tenir ses comptes, pensée pour le rituel du mois :<br>
+  importer le relevé de la banque, vérifier, rapprocher.
+</p>
+
+<p align="center">
+  <a href="https://github.com/CR0ZER/releveo/releases/latest">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="assets/brand/readme/download-dark.svg">
+      <img src="assets/brand/readme/download-light.svg" alt="Télécharger Releveo pour Windows" width="320">
+    </picture>
+  </a>
+  <br>
+  <sub>Gratuit et libre, sous licence MIT</sub>
 </p>
 
 <p align="center">
