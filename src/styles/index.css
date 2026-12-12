@@ -240,6 +240,13 @@
   }
 }
 
+/* Mode discret (page Relevés) : les soldes sont floutés, couleurs gardées,
+   mise en page intacte. */
+.mode-discret .solde {
+  filter: blur(7px);
+  user-select: none;
+}
+
 /* Impression (et « Enregistrer en PDF ») : la page seule, sur plusieurs
    feuilles, sans la barre du haut ni les boutons. */
 @media print {

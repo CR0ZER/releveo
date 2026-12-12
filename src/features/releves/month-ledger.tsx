@@ -349,7 +349,7 @@ export function MonthLedger({
                         <Amount
                           cents={t.runningBalance}
                           currency={currency}
-                          className="pr-2 text-right text-muted-foreground"
+                          className="solde pr-2 text-right text-muted-foreground"
                         />
                       )}
                     </li>
