@@ -222,7 +222,7 @@ Le reste des fonctionnalités **[V1]** de l'inventaire, regroupé le 08/12/2026 
 
 En plus, venus de l'usage : de **vrais boutons** pour toutes les actions (PR #31) ; le **mode discret** dans Relevés, qui floute les soldes (PR #33).
 
-**Finitions de l'application**, juste avant la v1.0 (décidé le 12/12/2026) : des **infobulles personnalisées** partout, à la place des infobulles natives de Windows (`title`).
+**Finitions de l'application**, juste avant la v1.0 (décidé le 12/12/2026) : des **infobulles personnalisées** partout, à la place des infobulles natives de Windows (`title`). ✅ PR #35.
 
 Puis le **README complet** pour la sortie de la v1.0 : captures d'écran (portefeuille d'exemple fictif, jamais les vrais comptes), téléchargement et installation (avertissement SmartScreen), fonctionnalités, données locales et sauvegardes, feuille de route (IA présentée comme à venir et optionnelle), section « Publier une version ».
 
