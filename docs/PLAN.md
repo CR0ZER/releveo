@@ -218,7 +218,7 @@ Le reste des fonctionnalités **[V1]** de l'inventaire, regroupé le 08/12/2026 
 3. **Virements** : **contrepartie existante** proposée à la saisie, outil **« Vérifier les virements »**. ✅ PR #30.
 4. **Filtres favoris** et **export des rapports** (CSV, PDF, avec ou sans les montants). ✅ PR #32.
 5. ~~**Multi-devises**~~ : déplacé à l'étape 9, avec la traduction (décidé le 12/12/2026 : tout est en euros, et l'app n'existe qu'en français).
-6. **Préférences** manquantes (moyens de paiement masqués, période par défaut…) ; import et export CSV des catégories, tiers et budget.
+6. **Préférences** manquantes (moyens de paiement masqués, période par défaut…) ; import et export CSV des catégories, tiers et budget. ✅ PR #34.
 
 En plus, venus de l'usage : de **vrais boutons** pour toutes les actions (PR #31) ; le **mode discret** dans Relevés, qui floute les soldes (PR #33).
 
