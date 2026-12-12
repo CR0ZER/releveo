@@ -91,7 +91,7 @@ export function MonthRail({
             type="button"
             aria-label={label}
             aria-current={isSelected ? "page" : undefined}
-            title={label}
+            data-tip={label}
             disabled={m.state === "awaiting"}
             onClick={() => onSelect(m.month)}
             className={cn(

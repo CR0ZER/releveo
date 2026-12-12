@@ -451,7 +451,7 @@ export function RuleDialog({
                       >
                         <span className="tabular">{formatShortDay(l.date)}</span>
                         <span className="min-w-0">
-                          <span className="block truncate" title={l.label}>
+                          <span className="block truncate" data-tip={l.label} data-tip-overflow>
                             {l.label || l.payee || "Sans libellé"}
                           </span>
                           <span className="block truncate text-xs text-muted-foreground">

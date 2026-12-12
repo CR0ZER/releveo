@@ -162,7 +162,7 @@ export function TimeColumns({
               key={c.from}
               type="button"
               onClick={() => onPick(c.from, c.to)}
-              title={label}
+              data-tip={label}
               aria-label={label}
               disabled={empty}
               className="group flex h-full items-end justify-center gap-[2px] rounded-md hover:bg-foreground/[0.04] focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:hover:bg-transparent"

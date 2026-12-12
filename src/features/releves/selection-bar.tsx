@@ -67,12 +67,18 @@ export function SelectionBar({
 
       <div className="flex flex-wrap items-center gap-1.5">
         {actions.point && (
-          <Button size="sm" onClick={actions.point} title="Pointer (P)">
+          <Button size="sm" onClick={actions.point} data-tip="Pointer" data-tip-key="P">
             Pointer
           </Button>
         )}
         {actions.unpoint && (
-          <Button size="sm" variant="outline" onClick={actions.unpoint} title="Dé-pointer (P)">
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={actions.unpoint}
+            data-tip="Dé-pointer"
+            data-tip-key="P"
+          >
             Dé-pointer
           </Button>
         )}
@@ -82,7 +88,7 @@ export function SelectionBar({
             variant="outline"
             onClick={actions.reconcile}
             disabled={!actions.reconcile}
-            title={actions.reconcileBlocked}
+            data-tip={actions.reconcileBlocked}
           >
             Rapprocher…
           </Button>
@@ -93,7 +99,13 @@ export function SelectionBar({
           </Button>
         )}
         {actions.edit && (
-          <Button size="sm" variant="outline" onClick={actions.edit} title="Modifier (Entrée)">
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={actions.edit}
+            data-tip="Modifier"
+            data-tip-key="Entrée"
+          >
             Modifier
           </Button>
         )}
@@ -102,7 +114,7 @@ export function SelectionBar({
             size="sm"
             variant="outline"
             onClick={actions.applyRules}
-            title="Donner tiers et catégorie d'après les règles"
+            data-tip="Donner tiers et catégorie d'après les règles"
           >
             Appliquer les règles
           </Button>
@@ -113,7 +125,8 @@ export function SelectionBar({
             variant="outline"
             onClick={actions.remove}
             disabled={!actions.remove}
-            title={actions.removeBlocked ?? "Supprimer (Suppr)"}
+            data-tip={actions.removeBlocked ?? "Supprimer"}
+            data-tip-key={actions.removeBlocked ? undefined : "Suppr"}
             className={cn(actions.remove && "text-expense hover:text-expense")}
           >
             Supprimer…
@@ -125,7 +138,8 @@ export function SelectionBar({
           variant="ghost"
           onClick={onClear}
           aria-label="Tout désélectionner (Échap)"
-          title="Tout désélectionner (Échap)"
+          data-tip="Tout désélectionner"
+          data-tip-key="Échap"
           className="size-8"
         >
           <X />

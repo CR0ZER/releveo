@@ -50,7 +50,7 @@ function ControlButton({
     <button
       type="button"
       aria-label={label}
-      title={label}
+      data-tip={label}
       onClick={onClick}
       className={cn(
         "flex size-8 items-center justify-center rounded-lg text-foreground/60 transition-colors duration-150",

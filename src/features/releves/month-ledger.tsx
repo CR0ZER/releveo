@@ -293,7 +293,11 @@ export function MonthLedger({
                       <span className="text-muted-foreground tabular">
                         {formatShortDay(t.date).replace(/^\S+ /, "")}
                       </span>
-                      <span className="min-w-0 truncate pr-3" title={t.payee ?? undefined}>
+                      <span
+                        className="min-w-0 truncate pr-3"
+                        data-tip={t.payee ?? undefined}
+                        data-tip-overflow
+                      >
                         <FlagMark flag={t.flag} className="-mt-0.5 mr-1.5" />
                         {t.payee ? (
                           <span
@@ -320,7 +324,8 @@ export function MonthLedger({
                           !t.payee && "text-foreground",
                           t.payee && !muted && "text-foreground/80",
                         )}
-                        title={t.memo ?? undefined}
+                        data-tip={t.memo ?? undefined}
+                        data-tip-overflow
                       >
                         {t.pending && (
                           <span className="mr-2 rounded-full bg-foreground/[0.07] px-1.5 py-px text-[11px] text-muted-foreground">
