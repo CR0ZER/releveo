@@ -11,7 +11,7 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { CategoryPicker } from "@/features/releves/category-picker";
-import { PAYMENTS } from "@/features/releves/payments";
+import { paymentsFor } from "@/features/reglages/preferences";
 import {
   type TransactionRow,
   useCategories,
@@ -189,7 +189,7 @@ export function BulkEditDialog({
                 }}
                 className={selectClass}
               >
-                {PAYMENTS.map((p) => (
+                {paymentsFor(form.payment).map((p) => (
                   <option key={p.value} value={p.value}>
                     {p.label}
                   </option>

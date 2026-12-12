@@ -1437,6 +1437,53 @@ mod report_tests {
     }
 }
 
+// --- Listes : catégories, tiers, budget en CSV ------------------------------------
+
+/// Exporte une liste en CSV : `categories`, `payees` ou `budget`. Renvoie le
+/// nombre de lignes.
+#[tauri::command]
+#[specta::specta]
+pub fn export_list_csv(
+    state: State<'_, AppState>,
+    list: String,
+    path: String,
+) -> CommandResult<u32> {
+    use releveo_import::lists::{budget_csv, categories_csv, payees_csv};
+    let snapshot = db(&state)?.snapshot()?;
+    let content = match list.as_str() {
+        "categories" => categories_csv(&snapshot),
+        "payees" => payees_csv(&snapshot),
+        "budget" => budget_csv(&snapshot),
+        _ => return Err(CommandError::new("liste inconnue")),
+    };
+    write_export(&path, &content)?;
+    Ok(content.lines().count().saturating_sub(1) as u32)
+}
+
+/// Importe une liste depuis un CSV : ajoute ce qui manque, sans rien
+/// supprimer ni écraser (le budget du fichier est fixé tel quel).
+#[tauri::command]
+#[specta::specta]
+pub fn import_list_csv(
+    state: State<'_, AppState>,
+    list: String,
+    path: String,
+) -> CommandResult<releveo_import::lists::ListImport> {
+    use releveo_import::lists::{import_budget, import_categories, import_payees};
+    let bytes = std::fs::read(&path)
+        .map_err(|e| CommandError::new(format!("impossible de lire le fichier : {e}")))?;
+    let text = String::from_utf8_lossy(&bytes);
+    let mut db = db(&state)?;
+    let categories = db.category_options()?;
+    let payees = db.payee_options()?;
+    Ok(match list.as_str() {
+        "categories" => db.write(|w| import_categories(w, &text, &categories))?,
+        "payees" => db.write(|w| import_payees(w, &text, &payees, &categories))?,
+        "budget" => db.write(|w| import_budget(w, &text, &categories))?,
+        _ => return Err(CommandError::new("liste inconnue")),
+    })
+}
+
 /// Exporte tout le portefeuille au format HomeBank (`.xhb`), pour revenir à
 /// HomeBank ou garder une copie lisible ailleurs. Renvoie le nombre d'opérations.
 #[tauri::command]

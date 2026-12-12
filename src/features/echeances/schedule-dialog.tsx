@@ -13,7 +13,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { ORDINALS, UNITS, WEEKDAYS, WEEKEND_RULES } from "@/features/echeances/describe";
 import { CategoryPicker } from "@/features/releves/category-picker";
-import { PAYMENTS } from "@/features/releves/payments";
+import { paymentsFor } from "@/features/reglages/preferences";
 import {
   type TransactionRow,
   useAccounts,
@@ -333,7 +333,7 @@ export function ScheduleDialog({
                 onChange={(e) => set("payment", e.target.value)}
                 className={selectClass}
               >
-                {PAYMENTS.map((p) => (
+                {paymentsFor(form.payment).map((p) => (
                   <option key={p.value} value={p.value}>
                     {p.label}
                   </option>

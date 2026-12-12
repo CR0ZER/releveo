@@ -9,7 +9,13 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { EMPTY_FILTER, PERIODS, type Period, periodRange } from "@/features/analyse/filters";
+import {
+  EMPTY_FILTER,
+  PERIODS,
+  type Period,
+  periodRange,
+  rememberedFilter,
+} from "@/features/analyse/filters";
 import { decimal, exportReport, printPage } from "@/features/analyse/report-export";
 import { useAccounts } from "@/features/wallet/queries";
 import {
@@ -47,7 +53,7 @@ let remembered: {
   to: string;
 } = {
   accountId: undefined,
-  period: "12-months",
+  period: rememberedFilter().period,
   from: "",
   to: "",
 };
