@@ -128,7 +128,7 @@ function AccountsStrip({
           <Amount
             cents={a.balanceToday}
             currency={a.currency}
-            className={cn("solde text-foreground/80", a.balanceToday < 0 && "text-expense")}
+            className={cn("discret text-foreground/80", a.balanceToday < 0 && "text-expense")}
           />
         </button>
       ))}
@@ -633,6 +633,7 @@ function MonthsView() {
           months={byYear ? yearRail : rail}
           selected={shown}
           label={byYear ? "Relevés par année" : "Relevés par mois"}
+          discreet={discreet}
           onSelect={(m) => {
             if (byYear) setChosenYear(m);
             else setChosenMonth(m);
@@ -679,7 +680,7 @@ function MonthsView() {
                     currency={currency}
                     signed
                     tone
-                    className="font-display text-[22px] font-semibold"
+                    className="discret font-display text-[22px] font-semibold"
                   />{" "}
                   {byYear ? "sur l'année" : "sur le mois"}
                 </span>
@@ -688,7 +689,7 @@ function MonthsView() {
                   <Amount
                     cents={d.summary.income}
                     currency={currency}
-                    className="font-medium text-foreground"
+                    className="discret font-medium text-foreground"
                   />
                 </span>
                 <span>
@@ -696,7 +697,7 @@ function MonthsView() {
                   <Amount
                     cents={d.summary.expense}
                     currency={currency}
-                    className="font-medium text-foreground"
+                    className="discret font-medium text-foreground"
                   />
                 </span>
               </p>

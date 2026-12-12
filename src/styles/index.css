@@ -240,9 +240,9 @@
   }
 }
 
-/* Mode discret (page Relevés) : les soldes sont floutés, couleurs gardées,
-   mise en page intacte. */
-.mode-discret .solde {
+/* Mode discret (page Relevés) : soldes, totaux du mois, écart et répartition
+   sont floutés (classe `discret`), couleurs gardées, mise en page intacte. */
+.mode-discret .discret {
   filter: blur(7px);
   user-select: none;
 }

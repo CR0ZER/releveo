@@ -43,7 +43,7 @@ export function CategoryBreakdown({
               <li key={c.name} className="flex flex-col gap-1.5">
                 <div className="flex items-baseline justify-between gap-3 text-[13.5px]">
                   <span className="min-w-0 truncate font-medium">{c.name}</span>
-                  <span className="shrink-0 tabular">
+                  <span className="discret shrink-0 tabular">
                     {formatMoney(c.spent)}
                     {c.average > 0 && (
                       <span
