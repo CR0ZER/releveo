@@ -14,6 +14,7 @@ export function UpdateBanner() {
 
   return (
     <div
+      data-print="hide"
       role="status"
       className="flex items-center gap-3 border-b border-border bg-primary/[0.06] px-5 py-2 text-[13px]"
     >

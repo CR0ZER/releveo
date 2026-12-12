@@ -1,10 +1,19 @@
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import { ChevronDown, Download, LoaderCircle } from "lucide-react";
+import { ChevronDown, Download, LoaderCircle, Printer } from "lucide-react";
 import { useState } from "react";
 import { Amount } from "@/components/money/amount";
 import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { BalanceView } from "@/features/analyse/balance-view";
+import { FavoritesMenu } from "@/features/analyse/favorites";
+import { decimal, exportReport, printPage } from "@/features/analyse/report-export";
 import { Breakdown } from "@/features/analyse/breakdown";
 import { FilterBar } from "@/features/analyse/filter-bar";
 import {
@@ -19,11 +28,46 @@ import { useExportFiltered } from "@/features/sauvegardes/export";
 import { commands } from "@/lib/bindings";
 import { errorMessage } from "@/lib/errors";
 import { parseIsoDate } from "@/lib/format";
+import { monthTitle } from "@/lib/months";
 import { cn } from "@/lib/utils";
 
 const DAY = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "short", year: "numeric" });
 
 type Tab = "operations" | "balance";
+
+type Result = Awaited<ReturnType<typeof commands.filterTransactions>>;
+const HEADER = ["Entrées", "Sorties", "Bilan"];
+const money = (b: { income: number; expense: number }) => [
+  decimal(b.income),
+  decimal(b.expense),
+  decimal(b.income - b.expense),
+];
+
+/** Les totaux par catégorie : principales, puis leurs sous-catégories. */
+function categoryRows(r: Result): string[][] {
+  const names = new Map(r.categories.map((c) => [c.id, c.name ?? "Sans catégorie"]));
+  return [
+    ["Catégorie", ...HEADER, "Opérations"],
+    ...r.categories.map((c) => [
+      c.parentId !== null
+        ? `${names.get(c.parentId) ?? ""} / ${c.name ?? ""}`
+        : (c.name ?? "Sans catégorie"),
+      ...money(c),
+      String(c.count),
+    ]),
+  ];
+}
+
+function payeeRows(r: Result): string[][] {
+  return [
+    ["Tiers", ...HEADER, "Opérations"],
+    ...r.payees.map((p) => [p.name ?? "Sans tiers", ...money(p), String(p.count)]),
+  ];
+}
+
+function monthRows(r: Result): string[][] {
+  return [["Mois", ...HEADER], ...r.months.map((m) => [monthTitle(m.month), ...money(m)])];
+}
 /** L'onglet est gardé quand on change de page. */
 let rememberedTab: Tab = "operations";
 
@@ -88,6 +132,12 @@ export function AnalysePage() {
   // La liste des opérations est repliée par défaut : la page reste courte.
   const [showRows, setShowRows] = useState(false);
   const net = r ? r.income - r.expense : 0;
+  const report = (name: string, rows: string[][]) => {
+    setExported(null);
+    exportReport(name, rows)
+      .then((message) => message && setExported(message))
+      .catch((e: unknown) => setExported(errorMessage(e)));
+  };
 
   const title = (
     <div className="flex items-center gap-5">
@@ -111,7 +161,7 @@ export function AnalysePage() {
     <div className="mx-auto flex w-full max-w-[1240px] flex-col gap-6 px-8 pt-10 pb-12">
       <div className="flex flex-wrap items-end justify-between gap-4">
         {title}
-        <div className="flex items-center gap-3">
+        <div data-print="hide" className="flex items-center gap-3">
           {exporter.error != null ? (
             <span role="alert" className="text-sm text-expense">
               {errorMessage(exporter.error)}
@@ -123,22 +173,51 @@ export function AnalysePage() {
               </span>
             )
           )}
-          <Button
-            size="sm"
-            variant="outline"
-            disabled={!r || r.count === 0 || exporter.isPending}
-            onClick={() => {
-              setExported(null);
-              exporter.mutate(input, { onSuccess: (message) => message && setExported(message) });
-            }}
-          >
-            <Download />
-            Exporter en CSV
-          </Button>
+          <FavoritesMenu current={filter} onApply={setFilter} onNotice={setExported} />
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button size="sm" variant="outline" disabled={!r || r.count === 0}>
+                <Download />
+                Exporter
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="w-64">
+              <DropdownMenuItem
+                disabled={exporter.isPending}
+                onSelect={() => {
+                  setExported(null);
+                  exporter.mutate(input, {
+                    onSuccess: (message) => message && setExported(message),
+                  });
+                }}
+              >
+                Les opérations (CSV)
+              </DropdownMenuItem>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem
+                onSelect={() => r && report("totaux par catégorie", categoryRows(r))}
+              >
+                Totaux par catégorie (CSV)
+              </DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => r && report("totaux par tiers", payeeRows(r))}>
+                Totaux par tiers (CSV)
+              </DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => r && report("totaux par mois", monthRows(r))}>
+                Totaux par mois (CSV)
+              </DropdownMenuItem>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem onSelect={printPage}>
+                <Printer />
+                Imprimer ou enregistrer en PDF
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
         </div>
       </div>
 
-      <FilterBar value={filter} onChange={setFilter} />
+      <div data-print="hide">
+        <FilterBar value={filter} onChange={setFilter} />
+      </div>
 
       {result.error ? (
         <p role="alert" className="text-sm text-expense">

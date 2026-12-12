@@ -1365,6 +1365,78 @@ fn write_export(path: &str, content: &str) -> CommandResult<()> {
         .map_err(|e| CommandError::new(format!("impossible d'écrire le fichier : {e}")))
 }
 
+// --- Filtres favoris et export des rapports ----------------------------------------
+
+/// Clé des filtres favoris de l'analyse, dans le portefeuille.
+const SAVED_FILTERS: &str = "analyse.filtres-favoris";
+/// Au plus tant de filtres favoris.
+const SAVED_FILTERS_MAX: usize = 50;
+
+/// Les filtres favoris de l'analyse : une liste JSON `[{ name, filter }]`,
+/// gérée par l'interface (`[]` s'il n'y en a pas).
+#[tauri::command]
+#[specta::specta]
+pub fn saved_filters(state: State<'_, AppState>) -> CommandResult<String> {
+    Ok(db(&state)?
+        .meta(SAVED_FILTERS)?
+        .unwrap_or_else(|| "[]".to_owned()))
+}
+
+/// Enregistre les filtres favoris (liste JSON).
+#[tauri::command]
+#[specta::specta]
+pub fn set_saved_filters(state: State<'_, AppState>, json: String) -> CommandResult<()> {
+    let list: Vec<serde_json::Value> =
+        serde_json::from_str(&json).map_err(|_| CommandError::new("liste de filtres illisible"))?;
+    if list.len() > SAVED_FILTERS_MAX {
+        return Err(CommandError::new(format!(
+            "au plus {SAVED_FILTERS_MAX} filtres favoris"
+        )));
+    }
+    Ok(db(&state)?.write(|w| w.set_meta(SAVED_FILTERS, &json))?)
+}
+
+/// Un champ CSV : entre guillemets s'il contient un séparateur, un guillemet
+/// ou un retour à la ligne.
+fn csv_field(text: &str) -> String {
+    if text.contains([';', '"', '\n', '\r']) {
+        format!("\"{}\"", text.replace('"', "\"\""))
+    } else {
+        text.to_owned()
+    }
+}
+
+/// Écrit un rapport en CSV (lisible par Excel : `;`, UTF-8 avec BOM) : la
+/// première ligne est l'en-tête. Le fichier doit finir par `.csv`. Renvoie le
+/// nombre de lignes de données.
+#[tauri::command]
+#[specta::specta]
+pub fn export_report_csv(path: String, rows: Vec<Vec<String>>) -> CommandResult<u32> {
+    if !path.to_lowercase().ends_with(".csv") {
+        return Err(CommandError::new("le fichier doit finir par .csv"));
+    }
+    let mut out = String::from("\u{feff}");
+    for row in &rows {
+        let line: Vec<String> = row.iter().map(|f| csv_field(f)).collect();
+        out.push_str(&line.join(";"));
+        out.push_str("\r\n");
+    }
+    write_export(&path, &out)?;
+    Ok(rows.len().saturating_sub(1) as u32)
+}
+
+#[cfg(test)]
+mod report_tests {
+    use super::csv_field;
+
+    #[test]
+    fn champs_csv() {
+        assert_eq!(csv_field("Courses"), "Courses");
+        assert_eq!(csv_field("a;b"), "\"a;b\"");
+        assert_eq!(csv_field("dit \"oui\""), "\"dit \"\"oui\"\"\"");
+    }
+}
+
 /// Exporte tout le portefeuille au format HomeBank (`.xhb`), pour revenir à
 /// HomeBank ou garder une copie lisible ailleurs. Renvoie le nombre d'opérations.
 #[tauri::command]

@@ -239,3 +239,25 @@
     animation: none;
   }
 }
+
+/* Impression (et « Enregistrer en PDF ») : la page seule, sur plusieurs
+   feuilles, sans la barre du haut ni les boutons. */
+@media print {
+  html,
+  body,
+  #root,
+  main,
+  .h-full {
+    height: auto !important;
+    overflow: visible !important;
+  }
+  body {
+    background: white;
+  }
+  [data-print="hide"] {
+    display: none !important;
+  }
+  section {
+    break-inside: avoid;
+  }
+}

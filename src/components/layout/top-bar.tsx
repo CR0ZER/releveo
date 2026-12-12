@@ -59,6 +59,7 @@ function SettingsMenu() {
 export function TopBar({ onSearch }: { onSearch: () => void }) {
   return (
     <header
+      data-print="hide"
       data-tauri-drag-region
       className="flex h-12 shrink-0 items-center gap-6 border-b border-border/70 pr-2 pl-4 select-none"
     >

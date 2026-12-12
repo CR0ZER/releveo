@@ -37,6 +37,7 @@ export function installApercu() {
   const sortAccounts = () =>
     accounts.sort((a, b) => Number(a.closed) - Number(b.closed) || a.position - b.position);
   let backupsDir: string | null = null;
+  let savedFilters = "[]";
   const backups = [
     {
       fileName: "auto_2026-11-29.db",
@@ -686,6 +687,12 @@ export function installApercu() {
     approve_pending: (a) => (a?.transactionIds as unknown[] | undefined)?.length ?? 0,
     ignore_duplicate: () => null,
     link_as_transfer: () => null,
+    saved_filters: () => savedFilters,
+    set_saved_filters: (a) => {
+      savedFilters = String(a?.json ?? "[]");
+      return null;
+    },
+    export_report_csv: (a) => Math.max(0, ((a?.rows as unknown[] | undefined)?.length ?? 1) - 1),
     unlink_transfer: () => null,
     align_transfer_amount: () => null,
     // Contrepartie déjà présente : un versement du livret, pour un virement de 150 €.
