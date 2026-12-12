@@ -176,7 +176,9 @@ export function TipLayer() {
       style={{ left: pos?.left ?? 0, top: pos?.top ?? 0, visibility: pos ? "visible" : "hidden" }}
       className={cn(
         "pointer-events-none fixed z-[100] flex w-max items-center gap-2 rounded-md border border-border bg-popover px-2.5 py-1.5 text-[12.5px] leading-snug text-popover-foreground shadow-sm",
-        "animate-in duration-100 fade-in-0 zoom-in-95 motion-reduce:animate-none",
+        // Pas de `duration-*` : il réglerait aussi les transitions, et
+        // l'infobulle glisserait depuis le coin de la fenêtre jusqu'à sa place.
+        "animate-in fade-in-0 zoom-in-95 motion-reduce:animate-none",
         tip.el.hasAttribute("data-tip-overflow") ? "max-w-md" : "max-w-xs",
       )}
     >
