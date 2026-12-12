@@ -21,6 +21,7 @@ export function Amount({
 }) {
   return (
     <span
+      data-amount
       className={cn(
         "whitespace-nowrap tabular",
         tone && cents > 0 && "text-income",
@@ -41,6 +42,7 @@ export function DisplayAmount({ cents, className }: { cents: number; className?:
   const { units, fraction, currency } = splitMoney(cents);
   return (
     <span
+      data-amount
       className={cn(
         "font-display leading-none font-semibold tracking-[-0.035em] tabular",
         className,

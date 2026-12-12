@@ -231,6 +231,19 @@ export const commands = {
 	 */
 	exportCsv: (path: string, filter: TransactionFilterInput_Deserialize | null, options?: InvokeOptions) => __TAURI_INVOKE<number>("export_csv", { path, filter }, options),
 	/**
+	 *  Les filtres favoris de l'analyse : une liste JSON `[{ name, filter }]`,
+	 *  gérée par l'interface (`[]` s'il n'y en a pas).
+	 */
+	savedFilters: (options?: InvokeOptions) => __TAURI_INVOKE<string>("saved_filters", undefined, options),
+	/**  Enregistre les filtres favoris (liste JSON). */
+	setSavedFilters: (json: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("set_saved_filters", { json }, options),
+	/**
+	 *  Écrit un rapport en CSV (lisible par Excel : `;`, UTF-8 avec BOM) : la
+	 *  première ligne est l'en-tête. Le fichier doit finir par `.csv`. Renvoie le
+	 *  nombre de lignes de données.
+	 */
+	exportReportCsv: (path: string, rows: string[][], options?: InvokeOptions) => __TAURI_INVOKE<number>("export_report_csv", { path, rows }, options),
+	/**
 	 *  Prépare l'import d'un relevé. `accounts[i]` force le compte du relevé `i`
 	 *  (sinon, compte reconnu ou proposé). `csv` : correspondance des colonnes
 	 *  choisie par l'utilisateur, pour un CSV.

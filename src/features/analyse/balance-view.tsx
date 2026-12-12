@@ -1,8 +1,16 @@
 import { useQuery } from "@tanstack/react-query";
-import { LoaderCircle } from "lucide-react";
+import { Download, EyeOff, LoaderCircle, Printer } from "lucide-react";
 import { useId, useMemo, useState } from "react";
 import { Amount } from "@/components/money/amount";
+import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { EMPTY_FILTER, PERIODS, type Period, periodRange } from "@/features/analyse/filters";
+import { decimal, exportReport, printPage } from "@/features/analyse/report-export";
 import { useAccounts } from "@/features/wallet/queries";
 import {
   type BalanceHistory_Serialize as BalanceHistory,
@@ -90,6 +98,22 @@ export function BalanceView() {
   });
   const h = history.data;
   const ids = useId();
+  const [notice, setNotice] = useState<string | null>(null);
+  const accountName =
+    accountId === null ? "tous les comptes" : (open.find((a) => a.id === accountId)?.name ?? "");
+  const exportPoints = () => {
+    if (!h) return;
+    setNotice(null);
+    const rows = [
+      ["Date", "Solde"],
+      ...h.points
+        .filter((p) => !p.forecast)
+        .map((p) => [p.date.split("-").reverse().join("/"), decimal(p.balance)]),
+    ];
+    exportReport(`solde ${accountName}`, rows)
+      .then((message) => message && setNotice(message))
+      .catch((e: unknown) => setNotice(errorMessage(e)));
+  };
 
   return (
     <section
@@ -142,6 +166,34 @@ export function BalanceView() {
             />
           </>
         )}
+        <span data-print="hide" className="ml-auto flex items-center gap-3">
+          {notice && (
+            <span role="status" className="text-sm text-muted-foreground">
+              {notice}
+            </span>
+          )}
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button size="sm" variant="outline" disabled={!h || h.points.length === 0}>
+                <Download />
+                Exporter
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="w-64">
+              <DropdownMenuItem onSelect={exportPoints}>
+                Le solde jour par jour (CSV)
+              </DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => printPage()}>
+                <Printer />
+                Imprimer ou enregistrer en PDF
+              </DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => printPage({ hideAmounts: true })}>
+                <EyeOff />
+                Imprimer sans les montants
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </span>
         {history.isFetching && (
           <LoaderCircle
             className="size-4 animate-spin text-muted-foreground"
@@ -202,8 +254,9 @@ function Summary({ history: h, currency }: { history: BalanceHistory; currency: 
       {overdraft !== null && (
         <p className={cn(h.daysBelow > 0 ? "font-medium text-expense" : "")}>
           {h.daysBelow > 0
-            ? `${h.daysBelow} jour${h.daysBelow > 1 ? "s" : ""} sous le découvert (${formatMoney(overdraft, { currency })})`
-            : `Jamais sous le découvert (${formatMoney(overdraft, { currency })})`}
+            ? `${h.daysBelow} jour${h.daysBelow > 1 ? "s" : ""} sous le découvert`
+            : "Jamais sous le découvert"}{" "}
+          (<span data-amount>{formatMoney(overdraft, { currency })}</span>)
         </p>
       )}
       {forecastEnd && (
@@ -291,6 +344,7 @@ function BalanceChart({ history: h, currency }: { history: BalanceHistory; curre
         {ticks.map((t) => (
           <span
             key={t}
+            data-amount
             className="absolute right-0 -translate-y-1/2"
             style={{ top: `${(y(t) / H) * 100}%` }}
           >
@@ -410,7 +464,7 @@ function BalanceChart({ history: h, currency }: { history: BalanceHistory; curre
             className="pointer-events-none absolute left-1 -translate-y-full pb-0.5 text-[11px] text-expense"
             style={{ top: `${(y(h.overdraft) / H) * 100}%` }}
           >
-            Découvert {formatMoney(h.overdraft, { currency })}
+            Découvert <span data-amount>{formatMoney(h.overdraft, { currency })}</span>
           </span>
         )}
         {forecast.length > 0 && today >= firstDay && (

@@ -239,3 +239,34 @@
     animation: none;
   }
 }
+
+/* Impression (et « Enregistrer en PDF ») : la page seule, sur plusieurs
+   feuilles, sans la barre du haut ni les boutons. */
+@media print {
+  html,
+  body,
+  #root,
+  main,
+  .h-full {
+    height: auto !important;
+    overflow: visible !important;
+  }
+  body {
+    background: white;
+  }
+  [data-print="hide"] {
+    display: none !important;
+  }
+  /* « Imprimer sans les montants » : chaque montant devient une barre grise. */
+  .masquer-montants [data-amount] {
+    color: transparent !important;
+    background: #d4d4d8 !important;
+    border-radius: 3px;
+  }
+  .masquer-montants [data-amount] * {
+    color: transparent !important;
+  }
+  section {
+    break-inside: avoid;
+  }
+}
