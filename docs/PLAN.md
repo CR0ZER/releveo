@@ -202,11 +202,11 @@ Avancement :
 |---|---|
 | **v0.1.0** | Fin du MVP (étape 5) : Releveo remplace HomeBank |
 | **v1.0** | Étape 6 : le reste des fonctionnalités de HomeBank, **sans IA** ✅ publiée le 13/12/2026 |
-| **v2.0** | Étape 7 : l'**IA légère**, intégrée et active par défaut |
-| **v2.x** | Étape 8 : l'**IA complète** (modèle de langage), téléchargée à la demande |
+| **v2.0** | Étape 7 : l'**IA légère** (statistiques en Rust, sans le mot « IA » dans l'interface), intégrée et active par défaut |
+| **v3** | Étape 8 : l'**IA complète** (modèle de langage), après une phase de conception, téléchargée à la demande |
 | **après** | Étape 9 : **langues et devises** (anglais, multi-devises) |
 
-**Principe** (décidé le 30/11/2026, revu le 13/12/2026) : l'installeur reste léger. L'**IA légère** est intégrée à l'app et active par défaut (désactivable) : rien à télécharger, elle tourne sur tout PC sous Windows 11. L'**IA complète** est une mise à niveau que l'utilisateur demande lui-même dans Réglages → IA : l'app vérifie d'abord que le PC peut la faire tourner, puis télécharge et installe tout elle-même, en local. Rien de lourd n'est téléchargé tant qu'on ne l'a pas demandé.
+**Principe** (décidé le 30/11/2026, revu le 13/12/2026) : l'installeur reste léger. L'**IA légère** est intégrée à l'app et active par défaut, avec un interrupteur pour la couper : rien à télécharger, elle tourne sur tout PC sous Windows 11. Dans l'interface, elle ne s'appelle pas « IA » (nom à trouver), et elle ne modifie rien sans que l'utilisateur le voie. L'**IA complète** est une mise à niveau que l'utilisateur demande lui-même dans Réglages → IA : l'app vérifie d'abord que le PC peut la faire tourner, puis télécharge et installe tout elle-même, en local. Rien de lourd n'est téléchargé tant qu'on ne l'a pas demandé.
 
 ---
 
@@ -240,7 +240,9 @@ Voir [IA_LOCALE.md](IA_LOCALE.md). Intégrée à l'app, active par défaut, sur 
 | 4 | `feat/ia-categorisation` | Catégorisation par plus proches voisins avec niveau de confiance, apprentissage continu, règles proposées, fusion de tiers | Oui |
 | 5 | `feat/ia-budget` | Budget suggéré | Oui |
 
-## Étape 8 — v2.x, l'IA complète
+## Étape 8 — v3, l'IA complète
+
+D'abord une **phase de conception** à part entière (voir la section 9 d'[IA_LOCALE.md](IA_LOCALE.md)) : ce qu'elle fait, comment elle interagit, ses droits sur les comptes, l'infrastructure. Exigence déjà posée : le chat répond en détail et sans erreur sur l'utilisation de l'app, à partir d'une documentation ultra détaillée. Piste : les modèles à mélange d'experts (MoE). Les points ci-dessous sont des pistes à revoir à ce moment-là.
 
 - **Vérification du PC** : RAM, processeur (AVX2), carte graphique et mémoire vidéo, espace disque. Verdict par niveau : compatible, possible mais lent, ou non compatible, avec la raison et la configuration minimale. Un niveau incompatible n'est pas proposé.
 - **Installateur intégré** : écran d'avertissement (ce que ça fait, taille, temps estimé, tout reste en local, licences), téléchargement avec progression, pause et reprise, **empreinte SHA-256 de chaque fichier fixée dans l'app** (tout autre fichier est refusé), bouton « Désinstaller l'IA ». Il sert aussi au modèle d'embeddings facultatif, si le banc d'essai de la catégorisation l'a retenu.

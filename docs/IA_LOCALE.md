@@ -1,6 +1,6 @@
 # Intégration de l'IA 100 % locale
 
-> Proposition du 28/11/2026, **mise à jour le 13/12/2026** : l'IA légère devient **intégrée à l'app et active par défaut** ; seule l'IA complète se télécharge (sections 5 et 7). Méthode de travail pour l'IA : section 8. Aucune donnée ne quitte le PC.
+> Proposition du 28/11/2026, **mise à jour le 13/12/2026** (décisions validées) : l'IA légère devient **intégrée à l'app et active par défaut**, sans le mot « IA » dans l'interface ; l'**IA complète** passe en **v3**, après une phase de conception (sections 5, 7 et 9). Méthode de travail pour l'IA : section 8. Aucune donnée ne quitte le PC.
 > Les modèles cités sont les meilleurs candidats publics à cette date. On les départagera par un **banc d'essai sur tes vraies données** avant de figer le choix (voir section 6).
 
 ---
@@ -145,9 +145,12 @@ Avantage : le modèle **ne calcule jamais lui-même** un total ou un solde. Il c
 
 ### Deux niveaux : l'IA légère intégrée, l'IA complète téléchargée
 Décidé le 13/12/2026 (avant, les deux niveaux étaient désactivés par défaut et téléchargés à la demande) :
-- **IA légère** (v2.0) : étages 1 et 2, **dans l'app et active par défaut**, désactivable dans **Réglages → IA**. Rien à télécharger : algorithmes en Rust pur et catégorisation lexicale, quelques centaines de Ko de code. Elle tourne sur n'importe quel PC qui fait tourner Windows 11. Elle reste **hors de l'installeur** si elle a besoin d'un fichier lourd (le modèle d'embeddings facultatif, voir section 3) : chaque mise à jour de Releveo télécharge l'installeur entier, qui doit rester de quelques Mo.
-- **IA complète** (v2.x) : étage 3, **téléchargée à la demande** (≈ 6 à 8 Go), après la vérification du PC. Rien n'est téléchargé tant que l'utilisateur ne l'a pas demandé.
-- **Vérification du PC avant tout téléchargement** : RAM totale et disponible, processeur (nombre de cœurs, AVX2), carte graphique (marque et mémoire vidéo, lues via DXGI), espace disque libre. Une fois l'IA légère installée, un petit test mesure la vitesse réelle avant de proposer l'IA complète. Verdict par niveau : compatible, possible mais lent (avec le temps de réponse estimé), ou non compatible (avec la raison). Un niveau incompatible n'est pas proposé.
+- **IA légère** (v2.0) : étages 1 et 2, **dans l'app et active par défaut**, coupable par **un interrupteur** dans les réglages. Rien à télécharger : algorithmes en Rust pur et catégorisation lexicale, quelques centaines de Ko de code. Elle tourne sur n'importe quel PC qui fait tourner Windows 11. Elle reste **hors de l'installeur** si elle a besoin d'un fichier lourd (le modèle d'embeddings facultatif, voir section 3) : chaque mise à jour de Releveo télécharge l'installeur entier, qui doit rester de quelques Mo.
+  - **Pas le mot « IA » dans l'interface** : ce sont des statistiques, pas un modèle. « IA » est réservé à l'IA complète. Le nom à afficher reste à trouver (« Suggestions » est écarté : trop vague). « IA légère » n'est qu'un nom interne.
+  - **Rien ne change dans les données sans que l'utilisateur le voie** : une catégorie devinée ne remplit qu'une case vide, à l'import, comme une règle ; elle porte une pastille « auto », s'annule d'un clic et n'écrase jamais un choix manuel. Récurrences, anomalies et budget restent des propositions : rien n'est créé sans un clic.
+  - **Utilisateurs de la v1** : une carte affichée une seule fois après la mise à jour présente la nouveauté, avec l'interrupteur.
+- **IA complète** (v3) : étage 3, **téléchargée à la demande** (≈ 6 à 8 Go), après la vérification du PC. Rien n'est téléchargé tant que l'utilisateur ne l'a pas demandé.
+- **Vérification du PC avant tout téléchargement** : RAM totale et disponible, processeur (nombre de cœurs, AVX2), carte graphique (marque et mémoire vidéo, lues via DXGI), espace disque libre. Un petit test mesure aussi la vitesse réelle avant de proposer l'IA complète. Verdict par niveau : compatible, possible mais lent (avec le temps de réponse estimé), ou non compatible (avec la raison). Un niveau incompatible n'est pas proposé.
 - **Écran d'avertissement** avant de commencer : ce que ça fait, taille exacte, temps estimé, « tout reste sur ton PC, internet ne sert qu'au téléchargement », licences des modèles.
 - **Téléchargement** depuis Hugging Face (modèles ONNX et GGUF) et depuis les versions publiées de llama.cpp (moteur), avec progression, pause et reprise. **L'empreinte SHA-256 de chaque fichier est fixée dans l'app** : un fichier qui ne correspond pas est refusé, ce qui empêche d'installer autre chose que prévu.
 - Le moteur est choisi selon la carte graphique : CUDA (NVIDIA), Vulkan (AMD, Intel) ou processeur seul.
@@ -187,8 +190,8 @@ On compare Qwen3.5-9B, Gemma 4 12B et un modèle léger. Le banc d'essai reste d
 | **v0.1 (MVP)** | Aucune, mais un schéma de données prêt (libellé brut conservé, origine de la catégorie : manuelle, règle, IA) | — |
 | **v1.0** | Aucune : l'app complète, sans IA | — |
 | **v2.0** | **IA légère, intégrée et active par défaut** : étage 1 (récurrences, anomalies, prévision, budget suggéré) + étage 2 (catégorisation lexicale, fusion de tiers, règles proposées) | Aucune : Rust pur, rien à télécharger |
-| **v2.x** | **Vérification du PC** et **installateur intégré**, puis **IA complète** : étage 3 (nettoyage des libellés, import CSV universel, chat avec outils, simulations, bilan mensuel). Le modèle d'embeddings facultatif passe par le même installateur, si le banc d'essai l'a retenu | llama-server + Qwen3.5-9B ou Gemma 4 12B (~6-8 Go), téléchargés à la demande |
-| **v2.x+** | Import de relevés PDF (texte, puis scannés) | Gemma 4 12B (vision) ou PaddleOCR-VL |
+| **v3** | Phase de conception (section 9), puis **vérification du PC**, **installateur intégré** et **IA complète** : étage 3 (nettoyage des libellés, import CSV universel, chat avec outils, simulations, bilan mensuel). Le modèle d'embeddings facultatif passe par le même installateur, si le banc d'essai l'a retenu | llama-server + Qwen3.5-9B ou Gemma 4 12B (~6-8 Go), téléchargés à la demande |
+| **v3.x** | Import de relevés PDF (texte, puis scannés) | Gemma 4 12B (vision) ou PaddleOCR-VL |
 
 ---
 
@@ -201,6 +204,16 @@ Décidée le 13/12/2026. Je code toute l'IA en Rust, comme le reste de l'app (pa
 3. **Après le code**, des **résultats chiffrés** : sur le portefeuille vitrine, où tout peut se montrer, et sur tes vraies données par le banc d'essai (section 6). Puis, comme d'habitude, tes tests dans l'app, ta validation et le merge.
 
 Les briques sans choix d'IA (socle, vérification du PC, installateur) n'ont pas de fiche.
+
+---
+
+## 9. IA complète (v3) : à concevoir
+
+Décidé le 13/12/2026 : l'IA complète est une **v3**, pas la suite de la v2. Avant toute fiche technique, une **phase de conception** à part entière : ce qu'on veut qu'elle fasse, comment elle interagit (panneau de chat, actions dans le registre…), **ses droits sur les comptes** (point de départ à discuter : lecture par des outils typés, toute modification proposée avec un aperçu et confirmée), l'infrastructure (vérification du PC, téléchargement, choix du modèle). Les sections 3 à 5 ci-dessus sont des pistes, pas des décisions.
+
+Déjà acquis :
+- **Exigence imposée : l'aide sur l'application.** Le chat doit répondre **en détail et sans erreur** à toute question sur l'utilisation de Releveo (où se trouve chaque élément, comment s'en servir). Il s'appuie sur une **documentation de l'app ultra détaillée**, écrite pour ça, et non sur la mémoire du modèle.
+- **Piste à étudier : les modèles à mélange d'experts (MoE)**, qui n'activent qu'une petite partie de leurs paramètres à chaque token.
 
 ---
 
