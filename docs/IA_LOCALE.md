@@ -212,8 +212,12 @@ Les briques sans choix d'IA (socle, vérification du PC, installateur) n'ont pas
 Décidé le 13/12/2026 : l'IA complète est une **v3**, pas la suite de la v2. Avant toute fiche technique, une **phase de conception** à part entière : ce qu'on veut qu'elle fasse, comment elle interagit (panneau de chat, actions dans le registre…), **ses droits sur les comptes** (point de départ à discuter : lecture par des outils typés, toute modification proposée avec un aperçu et confirmée), l'infrastructure (vérification du PC, téléchargement, choix du modèle). Les sections 3 à 5 ci-dessus sont des pistes, pas des décisions.
 
 Déjà acquis :
-- **Exigence imposée : l'aide sur l'application.** Le chat doit répondre **en détail et sans erreur** à toute question sur l'utilisation de Releveo (où se trouve chaque élément, comment s'en servir). Il s'appuie sur une **documentation de l'app ultra détaillée**, écrite pour ça, et non sur la mémoire du modèle.
-- **Piste à étudier : les modèles à mélange d'experts (MoE)**, qui n'activent qu'une petite partie de leurs paramètres à chaque token.
+- **Exigence imposée : l'aide sur l'application.** Le chat doit répondre **en détail et sans erreur** à toute question sur l'utilisation de Releveo (où se trouve chaque élément, comment s'en servir). Il s'appuie sur une **documentation de l'app ultra détaillée**, écrite pour ça, et non sur la mémoire du modèle :
+  - **« Sans erreur » est vérifié par le code**, pas promis par le modèle : chaque réponse cite les passages de la documentation sur lesquels elle s'appuie, et le code vérifie que chaque citation existe bien, telle quelle, dans les passages fournis au modèle. Une réponse dont une citation ne se retrouve pas est rejetée (nouvelle tentative, sinon « je ne trouve pas cette information dans l'aide »).
+  - La documentation est **découpée par écran et par fonction**, une partie générée depuis le code (raccourcis, réglages, menus) pour qu'elle ne puisse pas mentir sur l'app.
+  - Un **jeu de 100 à 200 questions** avec leurs réponses attendues, et un **taux de réussite minimum** à atteindre avant chaque version.
+- **Contrainte matérielle : moins de 16 Go de RAM.** L'IA complète doit tourner sur un PC de 16 Go de RAM, la configuration courante des PC capables de faire tourner de l'IA ; viser plus limiterait énormément le public. La RAM prise par l'IA doit donc laisser la place à Windows et aux autres applications.
+- **Piste à étudier : les modèles à mélange d'experts (MoE)**, qui n'activent qu'une petite partie de leurs paramètres à chaque token : moins de calcul par token, mais **tous les paramètres restent en mémoire**. Les gros MoE (un 30B-A3B pèse environ 17 Go en 4 bits) sortent donc du cadre des 16 Go ; seuls des MoE compacts, tenant pour l'essentiel en mémoire vidéo, restent candidats.
 
 ---
 
