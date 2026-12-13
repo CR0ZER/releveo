@@ -242,7 +242,12 @@ Voir [IA_LOCALE.md](IA_LOCALE.md). Intégrée à l'app, active par défaut, sur 
 
 ## Étape 8 — v3, l'IA complète
 
-D'abord une **phase de conception** à part entière (voir la section 9 d'[IA_LOCALE.md](IA_LOCALE.md)) : ce qu'elle fait, comment elle interagit, ses droits sur les comptes, l'infrastructure. Exigence déjà posée : le chat répond en détail et sans erreur sur l'utilisation de l'app, à partir d'une documentation ultra détaillée. Piste : les modèles à mélange d'experts (MoE). Les points ci-dessous sont des pistes à revoir à ce moment-là.
+D'abord une **phase de conception** à part entière (voir la section 9 d'[IA_LOCALE.md](IA_LOCALE.md)) : ce qu'elle fait, comment elle interagit, ses droits sur les comptes, l'infrastructure. Déjà posé (13/12/2026) :
+- **Exigence** : le chat répond en détail et sans erreur sur l'utilisation de l'app, à partir d'une documentation ultra détaillée, découpée par écran et par fonction. « Sans erreur » est **vérifié par le code** : chaque citation de la réponse doit se retrouver telle quelle dans les passages fournis au modèle, sinon la réponse est rejetée. Un jeu de 100 à 200 questions, avec un taux de réussite minimum, sert de barrière avant chaque version.
+- **Contrainte** : l'IA complète doit tourner sur un PC de **16 Go de RAM** ; viser plus limiterait énormément le public. Cible : 16 Go de RAM et une carte graphique, avec un modèle qui tient pour l'essentiel en mémoire vidéo.
+- **Piste** : les modèles à mélange d'experts (MoE), mais seulement des MoE compacts : ils réduisent le calcul, pas la mémoire, et les gros (un 30B-A3B ≈ 17 Go) sortent du cadre des 16 Go.
+
+Les points ci-dessous sont des pistes à revoir à ce moment-là.
 
 - **Vérification du PC** : RAM, processeur (AVX2), carte graphique et mémoire vidéo, espace disque. Verdict par niveau : compatible, possible mais lent, ou non compatible, avec la raison et la configuration minimale. Un niveau incompatible n'est pas proposé.
 - **Installateur intégré** : écran d'avertissement (ce que ça fait, taille, temps estimé, tout reste en local, licences), téléchargement avec progression, pause et reprise, **empreinte SHA-256 de chaque fichier fixée dans l'app** (tout autre fichier est refusé), bouton « Désinstaller l'IA ». Il sert aussi au modèle d'embeddings facultatif, si le banc d'essai de la catégorisation l'a retenu.
