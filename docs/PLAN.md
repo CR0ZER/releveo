@@ -201,7 +201,7 @@ Avancement :
 | Version | Contenu |
 |---|---|
 | **v0.1.0** | Fin du MVP (étape 5) : Releveo remplace HomeBank |
-| **v1.0** | Étape 6 : le reste des fonctionnalités de HomeBank, **sans IA** |
+| **v1.0** | Étape 6 : le reste des fonctionnalités de HomeBank, **sans IA** ✅ publiée le 13/12/2026 |
 | **v2.0** | Étape 7 : le **mode IA**, désactivé par défaut, avec l'**IA légère** |
 | **v2.x** | Étape 8 : l'**IA complète** (modèle de langage) |
 | **après** | Étape 9 : **langues et devises** (anglais, multi-devises) |
@@ -226,7 +226,7 @@ En plus, venus de l'usage : de **vrais boutons** pour toutes les actions (PR #31
 
 Puis le **README complet** pour la sortie de la v1.0 : captures d'écran (portefeuille d'exemple fictif, jamais les vrais comptes), téléchargement et installation (avertissement SmartScreen), fonctionnalités, données locales et sauvegardes, feuille de route (IA présentée comme à venir et optionnelle), section « Publier une version ». ✅ PR #36 : portefeuille vitrine inventé (`?apercu=vitrine`), captures refaites par `scripts/captures.mjs`, bannière et bouton de téléchargement faits avec Claude Design.
 
-**Étape 6 terminée.** Numéro de version passé à **1.0.0** le 13/12/2026. Pas encore publiée.
+**Étape 6 terminée.** 🎉 **v1.0.0 publiée le 13 décembre 2026** ; la mise à jour automatique depuis la 0.3.2 fonctionne.
 
 ## Étape 7 — v2.0, le mode IA et l'IA légère
 
