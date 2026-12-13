@@ -1,6 +1,6 @@
 # Intégration de l'IA 100 % locale
 
-> Proposition du 28/11/2026. Aucune donnée ne quitte le PC.
+> Proposition du 28/11/2026, **mise à jour le 13/12/2026** : l'IA légère devient **intégrée à l'app et active par défaut** ; seule l'IA complète se télécharge (sections 5 et 7). Méthode de travail pour l'IA : section 8. Aucune donnée ne quitte le PC.
 > Les modèles cités sont les meilleurs candidats publics à cette date. On les départagera par un **banc d'essai sur tes vraies données** avant de figer le choix (voir section 6).
 
 ---
@@ -28,9 +28,9 @@ Chaque étage ne sert que là où il est utile. L'app fonctionne parfaitement **
 │  chat, nettoyage de libellés, import CSV/PDF, bilans         │
 │  → llama-server (llama.cpp) lancé par l'app, en local        │
 ├──────────────────────────────────────────────────────────────┤
-│  Étage 2 — Petit modèle d'embeddings (CPU, toujours dispo)   │
+│  Étage 2 — Catégorisation (CPU, intégrée)                    │
 │  catégorisation intelligente, tiers similaires               │
-│  → ONNX Runtime directement dans le code Rust                │
+│  → vecteurs de libellés en Rust pur ; modèle ONNX en option  │
 ├──────────────────────────────────────────────────────────────┤
 │  Étage 1 — Algorithmes classiques (Rust pur, instantané)     │
 │  récurrences, anomalies, prévision, suggestions de budget    │
@@ -49,7 +49,9 @@ Chaque étage ne sert que là où il est utile. L'app fonctionne parfaitement **
 | **Par défaut** | `multilingual-e5-small` | ~120 M de paramètres, ~120 Mo | La référence éprouvée, multilingue (français inclus), très rapide sur CPU |
 | Alternative | `jina-embeddings-v5-text-small` | ~0,6 Md de paramètres | Annoncé meilleur modèle de moins de 1 Md (MTEB multilingue, février 2026), mais 5× plus lourd |
 
-Exécution : crate Rust **`ort`** (ONNX Runtime), ou **`fastembed-rs`** qui l'enveloppe. Pas de GPU, pas de serveur : environ une milliseconde par libellé.
+Exécution : crate Rust **`ort`** (ONNX Runtime), ou **`fastembed-rs`** qui l'enveloppe. Pas de GPU, pas de serveur : quelques millisecondes par libellé.
+
+**Proposé le 13/12/2026, à trancher dans la fiche technique de la catégorisation** : par défaut, une représentation **lexicale** des libellés (n-grammes de caractères pondérés TF-IDF, en Rust pur, aucun fichier à télécharger) avec les plus proches voisins. Les libellés bancaires sont courts et pleins de codes (`CB LECLERC 12/11`), un terrain où cette méthode est solide. Le modèle d'embeddings (~120 Mo en int8, plus ~15 Mo pour ONNX Runtime) ne s'ajoute, en téléchargement facultatif, **que si le banc d'essai montre un gain net**, en particulier au démarrage, quand l'historique est vide : un modèle sémantique sait qu'une « pharmacie » va dans Santé sans l'avoir jamais vu.
 
 ### Étage 3 : modèle de langage (GPU)
 
@@ -141,11 +143,10 @@ Avantage : le modèle **ne calcule jamais lui-même** un total ou un solde. Il c
   - **Ollama** : il faut l'installer à part, et on maîtrise moins le cycle de vie du modèle.
   - **Exécution dans le même processus** (crates `llama-cpp-2`, `tauri-plugin-llm`) : compilation CUDA plus pénible, et un plantage ferait tomber toute l'app.
 
-### Mode IA : désactivé par défaut, installé à la demande
-- L'app fonctionne entièrement **sans IA**. Les modèles et le moteur **ne sont pas dans l'installeur**, qui reste léger, et rien n'est téléchargé tant que l'utilisateur ne l'a pas demandé.
-- Deux niveaux, activés dans **Réglages → IA** :
-  - **IA légère** (v2.0) : étages 1 et 2, ≈ 120 Mo, sur le processeur ;
-  - **IA complète** (v2.x) : étage 3 en plus, ≈ 6 à 8 Go.
+### Deux niveaux : l'IA légère intégrée, l'IA complète téléchargée
+Décidé le 13/12/2026 (avant, les deux niveaux étaient désactivés par défaut et téléchargés à la demande) :
+- **IA légère** (v2.0) : étages 1 et 2, **dans l'app et active par défaut**, désactivable dans **Réglages → IA**. Rien à télécharger : algorithmes en Rust pur et catégorisation lexicale, quelques centaines de Ko de code. Elle tourne sur n'importe quel PC qui fait tourner Windows 11. Elle reste **hors de l'installeur** si elle a besoin d'un fichier lourd (le modèle d'embeddings facultatif, voir section 3) : chaque mise à jour de Releveo télécharge l'installeur entier, qui doit rester de quelques Mo.
+- **IA complète** (v2.x) : étage 3, **téléchargée à la demande** (≈ 6 à 8 Go), après la vérification du PC. Rien n'est téléchargé tant que l'utilisateur ne l'a pas demandé.
 - **Vérification du PC avant tout téléchargement** : RAM totale et disponible, processeur (nombre de cœurs, AVX2), carte graphique (marque et mémoire vidéo, lues via DXGI), espace disque libre. Une fois l'IA légère installée, un petit test mesure la vitesse réelle avant de proposer l'IA complète. Verdict par niveau : compatible, possible mais lent (avec le temps de réponse estimé), ou non compatible (avec la raison). Un niveau incompatible n'est pas proposé.
 - **Écran d'avertissement** avant de commencer : ce que ça fait, taille exacte, temps estimé, « tout reste sur ton PC, internet ne sert qu'au téléchargement », licences des modèles.
 - **Téléchargement** depuis Hugging Face (modèles ONNX et GGUF) et depuis les versions publiées de llama.cpp (moteur), avec progression, pause et reprise. **L'empreinte SHA-256 de chaque fichier est fixée dans l'app** : un fichier qui ne correspond pas est refusé, ce qui empêche d'installer autre chose que prévu.
@@ -154,8 +155,9 @@ Avantage : le modèle **ne calcule jamais lui-même** un total ou un solde. Il c
 - Une mise à jour de Releveo peut **proposer** un nouveau modèle, jamais l'imposer.
 
 ### Côté Rust
-- Un module `ai/` avec un trait `LlmClient` (client HTTP vers llama-server, API compatible OpenAI), un trait `Embedder` (ONNX) et un `ToolRegistry` (les outils ci-dessus, typés avec `serde` + `schemars`, qui génère le schéma JSON envoyé au modèle).
+- Une crate `releveo-ai`, avec un trait `LlmClient` (client HTTP vers llama-server, API compatible OpenAI), un trait `Embedder` (ONNX) et un `ToolRegistry` (les outils ci-dessus, typés avec `serde` + `schemars`, qui génère le schéma JSON envoyé au modèle).
 - Un index de vecteurs **en mémoire** : quelques dizaines de milliers d'opérations × 384 dimensions, c'est quelques dizaines de Mo, et une recherche exhaustive suffit (pas besoin de base vectorielle). Les vecteurs sont persistés dans SQLite (colonne BLOB).
+- Les calculs ne bloquent jamais l'interface : ils tournent dans un fil à part, au fil des imports et des saisies (incrémental), et une fois au démarrage.
 
 ### Côté interface
 - Un panneau de chat latéral (raccourci `Ctrl+K` ou `Ctrl+J`), avec la réponse en streaming, des graphiques intégrés à la réponse et des cartes « Appliquer / Annuler » pour les propositions.
@@ -166,6 +168,8 @@ Avantage : le modèle **ne calcule jamais lui-même** un total ou un solde. Il c
 ## 6. Banc d'essai avant de figer le modèle
 
 On choisit le modèle sur **tes données**, pas sur des classements marketing :
+
+Le banc d'essai est une **commande Rust** lancée par toi sur une **copie** de ta base. Elle n'affiche que des **métriques agrégées**, jamais d'opérations : tu me transmets les chiffres, et je ne lis toujours pas tes données.
 
 1. **Catégorisation** : 200 opérations de ton historique avec leur vraie catégorie. On mesure la précision des embeddings seuls, du modèle de langage seul, et de la combinaison.
 2. **Nettoyage des libellés** : 100 libellés bruts avec le tiers attendu.
@@ -182,9 +186,21 @@ On compare Qwen3.5-9B, Gemma 4 12B et un modèle léger. Le banc d'essai reste d
 |---|---|---|
 | **v0.1 (MVP)** | Aucune, mais un schéma de données prêt (libellé brut conservé, origine de la catégorie : manuelle, règle, IA) | — |
 | **v1.0** | Aucune : l'app complète, sans IA | — |
-| **v2.0** | Mode IA (désactivé par défaut), vérification du PC, installateur intégré, puis **IA légère** : étage 1 (récurrences, anomalies, prévision, budget suggéré) + étage 2 (catégorisation par embeddings, fusion de tiers, règles proposées) | ONNX Runtime + e5-small (~120 Mo), téléchargés à la demande |
-| **v2.x** | **IA complète** : étage 3 (nettoyage des libellés, import CSV universel, chat avec outils, simulations, bilan mensuel) | llama-server + Qwen3.5-9B ou Gemma 4 12B (~6-8 Go), téléchargés à la demande |
+| **v2.0** | **IA légère, intégrée et active par défaut** : étage 1 (récurrences, anomalies, prévision, budget suggéré) + étage 2 (catégorisation lexicale, fusion de tiers, règles proposées) | Aucune : Rust pur, rien à télécharger |
+| **v2.x** | **Vérification du PC** et **installateur intégré**, puis **IA complète** : étage 3 (nettoyage des libellés, import CSV universel, chat avec outils, simulations, bilan mensuel). Le modèle d'embeddings facultatif passe par le même installateur, si le banc d'essai l'a retenu | llama-server + Qwen3.5-9B ou Gemma 4 12B (~6-8 Go), téléchargés à la demande |
 | **v2.x+** | Import de relevés PDF (texte, puis scannés) | Gemma 4 12B (vision) ou PaddleOCR-VL |
+
+---
+
+## 8. Méthode de travail pour l'IA
+
+Décidée le 13/12/2026. Je code toute l'IA en Rust, comme le reste de l'app (pas de labo Python ni de travail en double). L'IA étant ton domaine, chaque brique d'IA suit trois temps :
+
+1. **Une fiche technique avant tout code**, à discuter : le problème formalisé (entrées, sorties), les méthodes candidates et pourquoi, les variables, les métriques et le protocole d'évaluation (backtests, calibration des seuils), les cas d'échec connus, le coût en calcul et en mémoire. Je ne code qu'après ton accord.
+2. **Pendant le code**, une question technique (un seuil, un choix de méthode) t'est soumise au lieu d'être tranchée seul.
+3. **Après le code**, des **résultats chiffrés** : sur le portefeuille vitrine, où tout peut se montrer, et sur tes vraies données par le banc d'essai (section 6). Puis, comme d'habitude, tes tests dans l'app, ta validation et le merge.
+
+Les briques sans choix d'IA (socle, vérification du PC, installateur) n'ont pas de fiche.
 
 ---
 

@@ -202,11 +202,11 @@ Avancement :
 |---|---|
 | **v0.1.0** | Fin du MVP (étape 5) : Releveo remplace HomeBank |
 | **v1.0** | Étape 6 : le reste des fonctionnalités de HomeBank, **sans IA** ✅ publiée le 13/12/2026 |
-| **v2.0** | Étape 7 : le **mode IA**, désactivé par défaut, avec l'**IA légère** |
-| **v2.x** | Étape 8 : l'**IA complète** (modèle de langage) |
+| **v2.0** | Étape 7 : l'**IA légère**, intégrée et active par défaut |
+| **v2.x** | Étape 8 : l'**IA complète** (modèle de langage), téléchargée à la demande |
 | **après** | Étape 9 : **langues et devises** (anglais, multi-devises) |
 
-**Principe** (décidé le 30/11/2026) : l'app fonctionne entièrement sans IA, et l'installeur reste léger. L'IA est une mise à niveau que l'utilisateur active lui-même dans Réglages → IA. L'app vérifie d'abord que le PC peut la faire tourner, puis télécharge et installe tout elle-même, en local. Rien n'est téléchargé tant qu'on ne l'a pas demandé.
+**Principe** (décidé le 30/11/2026, revu le 13/12/2026) : l'installeur reste léger. L'**IA légère** est intégrée à l'app et active par défaut (désactivable) : rien à télécharger, elle tourne sur tout PC sous Windows 11. L'**IA complète** est une mise à niveau que l'utilisateur demande lui-même dans Réglages → IA : l'app vérifie d'abord que le PC peut la faire tourner, puis télécharge et installe tout elle-même, en local. Rien de lourd n'est téléchargé tant qu'on ne l'a pas demandé.
 
 ---
 
@@ -228,18 +228,24 @@ Puis le **README complet** pour la sortie de la v1.0 : captures d'écran (portef
 
 **Étape 6 terminée.** 🎉 **v1.0.0 publiée le 13 décembre 2026** ; la mise à jour automatique depuis la 0.3.2 fonctionne.
 
-## Étape 7 — v2.0, le mode IA et l'IA légère
+## Étape 7 — v2.0, l'IA légère
 
-Voir [IA_LOCALE.md](IA_LOCALE.md). Dans cet ordre :
-1. **Vérification du PC** : RAM, processeur (AVX2), carte graphique et mémoire vidéo, espace disque. Verdict par niveau : compatible, possible mais lent, ou non compatible, avec la raison. Un niveau incompatible n'est pas proposé.
-2. **Installateur intégré** : écran d'avertissement (ce que ça fait, taille, temps estimé, tout reste en local, licences), téléchargement avec progression, pause et reprise, **empreinte SHA-256 de chaque fichier fixée dans l'app** (tout autre fichier est refusé), bouton « Désinstaller l'IA ».
-3. **IA légère** (≈ 120 Mo, sur le processeur) : récurrences, alertes d'anomalies, abonnement qui augmente, prévision réaliste de fin de mois, budget suggéré, **catégorisation par embeddings** avec niveau de confiance, fusion de tiers, règles proposées.
-4. **Banc d'essai** sur tes données, sans lecture de leur contenu.
+Voir [IA_LOCALE.md](IA_LOCALE.md). Intégrée à l'app, active par défaut, sur le processeur, rien à télécharger. Chaque branche d'IA commence par une **fiche technique** discutée avec toi avant tout code, et finit par des résultats chiffrés (méthode : section 8 d'IA_LOCALE.md).
+
+| # | Branche | Contenu | Fiche technique |
+|---|---|---|---|
+| 1 | `feat/ia-socle` | Crate `releveo-ai`, réglage pour désactiver l'IA, tables des suggestions et des vecteurs, calculs dans un fil à part, **banc d'essai** (commande lancée par toi sur une copie de ta base, qui n'affiche que des métriques) | — |
+| 2 | `feat/ia-recurrences` | Récurrences (« créer une échéance ? »), abonnement qui augmente, montants inhabituels, centre de suggestions | Oui |
+| 3 | `feat/ia-prevision` | Prévision de fin de mois avec fourchette, retour de la prévision dans l'onglet Solde | Oui |
+| 4 | `feat/ia-categorisation` | Catégorisation par plus proches voisins avec niveau de confiance, apprentissage continu, règles proposées, fusion de tiers | Oui |
+| 5 | `feat/ia-budget` | Budget suggéré | Oui |
 
 ## Étape 8 — v2.x, l'IA complète
 
+- **Vérification du PC** : RAM, processeur (AVX2), carte graphique et mémoire vidéo, espace disque. Verdict par niveau : compatible, possible mais lent, ou non compatible, avec la raison et la configuration minimale. Un niveau incompatible n'est pas proposé.
+- **Installateur intégré** : écran d'avertissement (ce que ça fait, taille, temps estimé, tout reste en local, licences), téléchargement avec progression, pause et reprise, **empreinte SHA-256 de chaque fichier fixée dans l'app** (tout autre fichier est refusé), bouton « Désinstaller l'IA ». Il sert aussi au modèle d'embeddings facultatif, si le banc d'essai de la catégorisation l'a retenu.
 - Moteur **llama-server** téléchargé dans la bonne version (NVIDIA, AMD, Intel ou processeur seul), modèle de langage local (≈ 6 à 8 Go), choisi au dernier moment par le banc d'essai.
-- Nettoyage des libellés, import CSV universel, **chat avec outils typés**, simulations « et si… », bilan mensuel.
+- Nettoyage des libellés, import CSV universel, **chat avec outils typés**, simulations « et si… », bilan mensuel. Chaque brique a sa fiche technique.
 - Ensuite, import de relevés **PDF**.
 
 ## Étape 9 — Langues et devises, après l'IA
