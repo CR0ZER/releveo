@@ -6,6 +6,7 @@
 
 use std::sync::MutexGuard;
 
+use releveo_ai::view::VeilleView;
 use releveo_core::model::{Id, YearMonth};
 use releveo_db::{AccountSummary, Database, MonthDetail, MonthSummary, WalletStats};
 use serde::Serialize;
@@ -1754,4 +1755,65 @@ pub fn import_bank_file(
         }
         Ok(outcomes)
     })?)
+}
+
+// --- Veille : abonnements et signalements (fiche technique 1) -------------
+
+/// Signalements déjà vus (pour la pastille de l'onglet), et récurrences
+/// écartées (« ce n'est pas un abonnement ») : des listes dans `meta`.
+const VEILLE_SEEN: &str = "veille.vus";
+const VEILLE_DISMISSED: &str = "veille.ecartes";
+
+fn meta_keys(db: &Database, key: &str) -> CommandResult<Vec<String>> {
+    Ok(db
+        .meta(key)?
+        .unwrap_or_default()
+        .split(',')
+        .filter(|s| !s.is_empty())
+        .map(str::to_owned)
+        .collect())
+}
+
+/// Abonnements et signalements de l'onglet Veille, calculés à la volée
+/// (quelques millisecondes).
+#[tauri::command]
+#[specta::specta]
+pub fn veille(state: State<'_, AppState>) -> CommandResult<VeilleView> {
+    let db = db(&state)?;
+    let dismissed = meta_keys(&db, VEILLE_DISMISSED)?;
+    let seen = meta_keys(&db, VEILLE_SEEN)?;
+    Ok(releveo_ai::view::veille_view(
+        &db,
+        today(),
+        &dismissed,
+        &seen,
+    )?)
+}
+
+/// Les signalements affichés sont vus : la liste remplace la précédente, ce
+/// qui oublie d'elle-même les signalements disparus.
+#[tauri::command]
+#[specta::specta]
+pub fn set_veille_seen(state: State<'_, AppState>, keys: Vec<String>) -> CommandResult<()> {
+    let mut keys = keys;
+    keys.retain(|k| !k.contains(','));
+    keys.sort();
+    keys.dedup();
+    Ok(db(&state)?.write(|w| w.set_meta(VEILLE_SEEN, &keys.join(",")))?)
+}
+
+/// « Ce n'est pas un abonnement » : ne plus le montrer.
+#[tauri::command]
+#[specta::specta]
+pub fn dismiss_subscription(state: State<'_, AppState>, key: String) -> CommandResult<()> {
+    if key.is_empty() || key.contains(',') {
+        return Err(CommandError::new("abonnement inconnu"));
+    }
+    let mut db = db(&state)?;
+    let mut list = meta_keys(&db, VEILLE_DISMISSED)?;
+    if !list.contains(&key) {
+        list.push(key);
+    }
+    list.sort();
+    Ok(db.write(|w| w.set_meta(VEILLE_DISMISSED, &list.join(",")))?)
 }

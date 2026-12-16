@@ -10,6 +10,7 @@
  * `?apercu=vitrine` : le portefeuille inventé des captures du README
  * (`vitrine.json`, quinze mois sur trois comptes), au lieu de celui des tests.
  */
+import type { VeilleView_Serialize as VeilleView } from "@/lib/bindings";
 import apercuData from "./apercu.json";
 // En texte : TypeScript n'a pas à typer ce gros fichier, qui a la même forme.
 import vitrineJson from "./vitrine.json?raw";
@@ -45,6 +46,8 @@ export function installApercu() {
   const sortAccounts = () =>
     accounts.sort((a, b) => Number(a.closed) - Number(b.closed) || a.position - b.position);
   let backupsDir: string | null = null;
+  let veilleSeen = new Set<string>();
+  const veilleDismissed = new Set<string>();
   let savedFilters = "[]";
   const backups = [
     {
@@ -337,6 +340,31 @@ export function installApercu() {
             },
           }
         : detail;
+    },
+    // Veille : la vue calculée par le Rust, avec les choix de la session.
+    veille: () => {
+      const view = (data as unknown as { veille: VeilleView }).veille;
+      const subscriptions = view.subscriptions.filter((s) => !veilleDismissed.has(s.key));
+      const signals = view.signals
+        .filter((s) => !s.subscriptionKey || !veilleDismissed.has(s.subscriptionKey))
+        .map((s) => ({ ...s, seen: veilleSeen.has(s.key) }));
+      const active = subscriptions.filter((s) => s.active);
+      return {
+        ...view,
+        subscriptions,
+        signals,
+        monthlyTotal: active.reduce((n, s) => n + s.monthly, 0),
+        yearlyTotal: active.reduce((n, s) => n + s.yearly, 0),
+        unseen: signals.filter((s) => !s.seen).length,
+      };
+    },
+    set_veille_seen: (a) => {
+      veilleSeen = new Set(a?.keys as string[]);
+      return null;
+    },
+    dismiss_subscription: (a) => {
+      veilleDismissed.add(a?.key as string);
+      return null;
     },
     "plugin:dialog|open": (a) => {
       const options = JSON.stringify(a ?? {});

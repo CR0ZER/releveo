@@ -3134,6 +3134,7 @@ name = "releveo"
 version = "1.0.0"
 dependencies = [
  "chrono",
+ "releveo-ai",
  "releveo-core",
  "releveo-db",
  "releveo-import",
@@ -3159,6 +3160,9 @@ dependencies = [
  "releveo-core",
  "releveo-db",
  "releveo-import",
+ "serde",
+ "specta",
+ "specta-typescript",
 ]
 
 [[package]]
@@ -3193,6 +3197,7 @@ version = "1.0.0"
 dependencies = [
  "chrono",
  "quick-xml",
+ "releveo-ai",
  "releveo-core",
  "releveo-db",
  "serde",

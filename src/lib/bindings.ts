@@ -254,6 +254,18 @@ export const commands = {
 	 */
 	importListCsv: (list: string, path: string, options?: InvokeOptions) => __TAURI_INVOKE<ListImport>("import_list_csv", { list, path }, options),
 	/**
+	 *  Abonnements et signalements de l'onglet Veille, calculés à la volée
+	 *  (quelques millisecondes).
+	 */
+	veille: (options?: InvokeOptions) => __TAURI_INVOKE<VeilleView_Serialize>("veille", undefined, options),
+	/**
+	 *  Les signalements affichés sont vus : la liste remplace la précédente, ce
+	 *  qui oublie d'elle-même les signalements disparus.
+	 */
+	setVeilleSeen: (keys: string[], options?: InvokeOptions) => __TAURI_INVOKE<null>("set_veille_seen", { keys }, options),
+	/**  « Ce n'est pas un abonnement » : ne plus le montrer. */
+	dismissSubscription: (key: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("dismiss_subscription", { key }, options),
+	/**
 	 *  Prépare l'import d'un relevé. `accounts[i]` force le compte du relevé `i`
 	 *  (sinon, compte reconnu ou proposé). `csv` : correspondance des colonnes
 	 *  choisie par l'utilisateur, pour un CSV.
@@ -1276,6 +1288,12 @@ export type PayeeOption_Serialize = {
 	usage: number,
 };
 
+export type PriceChangeDto = {
+	date: string,
+	before: number,
+	after: number,
+};
+
 /**  Une règle dans l'écran de gestion. */
 export type RuleAdmin = RuleAdmin_Serialize | RuleAdmin_Deserialize;
 
@@ -1606,6 +1624,83 @@ export type SearchResult_Serialize = {
 	total: number,
 };
 
+/**
+ *  Un signalement. Les champs remplis dépendent de `kind` :
+ *  `price_change`, `unusual_op`, `category_spike`, `new_subscription`,
+ *  `stopped`.
+ */
+export type SignalDto = SignalDto_Serialize | SignalDto_Deserialize;
+
+/**
+ *  Un signalement. Les champs remplis dépendent de `kind` :
+ *  `price_change`, `unusual_op`, `category_spike`, `new_subscription`,
+ *  `stopped`.
+ */
+export type SignalDto_Deserialize = {
+	key: string,
+	kind: string,
+	date: string,
+	seen: boolean,
+	accountId?: number | null,
+	accountName?: string | null,
+	payee?: string | null,
+	category?: string | null,
+	/**  Le montant constaté (nouveau prix, opération, total du mois), positif. */
+	amount?: number | null,
+	/**  Le montant habituel (ancien prix, montant fixe, médiane), positif. */
+	typical?: number | null,
+	transactionId?: number | null,
+	subscriptionKey?: string | null,
+	/**
+	 *  Mois concerné (`category_spike`), compté jusqu'au jour `to_day` s'il
+	 *  est en cours.
+	 */
+	month?: string | null,
+	toDay?: number | null,
+	/**  Nombre de mois (catégorie) ou d'opérations (tiers) comparés. */
+	compared?: number | null,
+	/**  `fixed`, `payee`, `small_sample` ou `robust_z`. */
+	method?: string | null,
+	z?: number | null,
+	/**  Confiance de l'abonnement concerné. */
+	confidence?: number | null,
+};
+
+/**
+ *  Un signalement. Les champs remplis dépendent de `kind` :
+ *  `price_change`, `unusual_op`, `category_spike`, `new_subscription`,
+ *  `stopped`.
+ */
+export type SignalDto_Serialize = {
+	key: string,
+	kind: string,
+	date: string,
+	seen: boolean,
+	accountId: number | null,
+	accountName: string | null,
+	payee: string | null,
+	category: string | null,
+	/**  Le montant constaté (nouveau prix, opération, total du mois), positif. */
+	amount: number | null,
+	/**  Le montant habituel (ancien prix, montant fixe, médiane), positif. */
+	typical: number | null,
+	transactionId: number | null,
+	subscriptionKey: string | null,
+	/**
+	 *  Mois concerné (`category_spike`), compté jusqu'au jour `to_day` s'il
+	 *  est en cours.
+	 */
+	month: string | null,
+	toDay: number | null,
+	/**  Nombre de mois (catégorie) ou d'opérations (tiers) comparés. */
+	compared: number | null,
+	/**  `fixed`, `payee`, `small_sample` ou `robust_z`. */
+	method: string | null,
+	z: number | null,
+	/**  Confiance de l'abonnement concerné. */
+	confidence: number | null,
+};
+
 /**  Ligne de ventilation saisie. */
 export type SplitInput = SplitInput_Serialize | SplitInput_Deserialize;
 
@@ -1794,6 +1889,75 @@ export type StatementStart_Serialize = {
 	startOn: string | null,
 	/**  Le solde de fin du dernier relevé rapproché dans Releveo. */
 	startBalance: number | null,
+};
+
+/**  Un abonnement : une récurrence de sortie à montant fixe. */
+export type SubscriptionDto = SubscriptionDto_Serialize | SubscriptionDto_Deserialize;
+
+/**  Un abonnement : une récurrence de sortie à montant fixe. */
+export type SubscriptionDto_Deserialize = {
+	key: string,
+	accountId: number,
+	accountName: string,
+	payee?: string | null,
+	/**  Libellé reconnu, quand l'abonnement n'a pas de tiers. */
+	label?: string | null,
+	categoryId?: number | null,
+	category?: string | null,
+	/**
+	 *  `weekly`, `biweekly`, `monthly`, `bimonthly`, `quarterly`,
+	 *  `semiannual` ou `annual`.
+	 */
+	period: string,
+	dayOfMonth?: number | null,
+	/**  Montant actuel, positif, en centimes. */
+	amount: number,
+	monthly: number,
+	yearly: number,
+	first: string,
+	last: string,
+	next: string,
+	active: boolean,
+	/**  Une échéance existe déjà pour lui. */
+	tracked: boolean,
+	occurrences: number,
+	regularity: number | null,
+	confidence: number | null,
+	payment: string,
+	priceChange?: PriceChangeDto | null,
+};
+
+/**  Un abonnement : une récurrence de sortie à montant fixe. */
+export type SubscriptionDto_Serialize = {
+	key: string,
+	accountId: number,
+	accountName: string,
+	payee: string | null,
+	/**  Libellé reconnu, quand l'abonnement n'a pas de tiers. */
+	label: string | null,
+	categoryId: number | null,
+	category: string | null,
+	/**
+	 *  `weekly`, `biweekly`, `monthly`, `bimonthly`, `quarterly`,
+	 *  `semiannual` ou `annual`.
+	 */
+	period: string,
+	dayOfMonth: number | null,
+	/**  Montant actuel, positif, en centimes. */
+	amount: number,
+	monthly: number,
+	yearly: number,
+	first: string,
+	last: string,
+	next: string,
+	active: boolean,
+	/**  Une échéance existe déjà pour lui. */
+	tracked: boolean,
+	occurrences: number,
+	regularity: number | null,
+	confidence: number | null,
+	payment: string,
+	priceChange: PriceChangeDto | null,
 };
 
 /**  Une opération à vérifier. */
@@ -2102,6 +2266,32 @@ export type UnbudgetedLine_Serialize = {
 	spent: number,
 	/**  Moyenne mensuelle des 12 mois précédents, pour proposer un budget. */
 	monthlyAverage: number,
+};
+
+export type VeilleView = VeilleView_Serialize | VeilleView_Deserialize;
+
+export type VeilleView_Deserialize = {
+	/**  Dernière opération du portefeuille : les analyses raisonnent à cette date. */
+	referenceDate?: string | null,
+	subscriptions: SubscriptionDto_Deserialize[],
+	/**  Coût des abonnements actifs. */
+	monthlyTotal: number,
+	yearlyTotal: number,
+	signals: SignalDto_Deserialize[],
+	/**  Signalements pas encore vus. */
+	unseen: number,
+};
+
+export type VeilleView_Serialize = {
+	/**  Dernière opération du portefeuille : les analyses raisonnent à cette date. */
+	referenceDate: string | null,
+	subscriptions: SubscriptionDto_Serialize[],
+	/**  Coût des abonnements actifs. */
+	monthlyTotal: number,
+	yearlyTotal: number,
+	signals: SignalDto_Serialize[],
+	/**  Signalements pas encore vus. */
+	unseen: number,
 };
 
 /**  Nombre d'éléments par type, pour le rapport d'import et les réglages. */

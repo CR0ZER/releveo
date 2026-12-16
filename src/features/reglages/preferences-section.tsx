@@ -7,8 +7,10 @@ import { PERIODS } from "@/features/analyse/filters";
 import {
   setAnalysePeriod,
   setHiddenPayments,
+  setVeilleEnabled,
   useAnalysePeriod,
   useHiddenPayments,
+  useVeilleEnabled,
 } from "@/features/reglages/preferences";
 import { PAYMENTS } from "@/features/releves/payments";
 import { commands, type ListImport } from "@/lib/bindings";
@@ -71,6 +73,7 @@ function Section({
 export function PreferencesSection() {
   const hidden = useHiddenPayments();
   const period = useAnalysePeriod();
+  const veille = useVeilleEnabled();
   const client = useQueryClient();
   const [notices, setNotices] = useState<
     Record<string, { text: string; error?: boolean; details?: string[] }>
@@ -136,6 +139,22 @@ export function PreferencesSection() {
             </label>
           ))}
         </div>
+      </Section>
+
+      <Section
+        id="veille"
+        title="Veille"
+        description="L'onglet Veille repère tes abonnements, leurs hausses de prix et les dépenses inhabituelles. Tout est calculé sur ton PC, et rien ne change dans tes opérations sans toi. Le couper fait disparaître l'onglet."
+      >
+        <label className="flex items-center gap-2.5 text-sm">
+          <input
+            type="checkbox"
+            checked={veille}
+            onChange={(e) => setVeilleEnabled(e.target.checked)}
+            className="size-4 accent-primary"
+          />
+          Afficher l'onglet Veille
+        </label>
       </Section>
 
       <Section

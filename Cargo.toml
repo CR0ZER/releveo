@@ -10,6 +10,7 @@ authors = ["Florian Huillet"]
 repository = "https://github.com/CR0ZER/releveo"
 
 [workspace.dependencies]
+releveo-ai = { path = "crates/releveo-ai" }
 releveo-core = { path = "crates/releveo-core" }
 releveo-db = { path = "crates/releveo-db" }
 releveo-import = { path = "crates/releveo-import" }

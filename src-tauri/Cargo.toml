@@ -20,6 +20,7 @@ doctest = false
 tauri-build = { version = "2", features = [] }
 
 [dependencies]
+releveo-ai.workspace = true
 releveo-core.workspace = true
 releveo-db.workspace = true
 releveo-import.workspace = true

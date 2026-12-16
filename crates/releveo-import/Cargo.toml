@@ -17,6 +17,7 @@ thiserror.workspace = true
 quick-xml = "0.42.0"
 
 [dev-dependencies]
+releveo-ai.workspace = true
 serde_json.workspace = true
 
 [lints]

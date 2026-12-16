@@ -5,6 +5,7 @@ import { CommandPalette } from "@/components/layout/command-palette";
 import { TopBar } from "@/components/layout/top-bar";
 import { StartupProblemScreen } from "@/features/mises-a-jour/startup-problem";
 import { UpdateBanner } from "@/features/mises-a-jour/update-banner";
+import { VeilleIntro } from "@/features/veille/veille-intro";
 import { useCommandPaletteShortcut } from "@/hooks/use-command-palette-shortcut";
 import { commands } from "@/lib/bindings";
 
@@ -25,7 +26,7 @@ export function AppShell() {
   if (startup.data) {
     return (
       <div className="flex h-full flex-col">
-        <TopBar onSearch={() => {}} />
+        <TopBar onSearch={() => {}} live={false} />
         <main className="min-h-0 flex-1 overflow-auto">
           <StartupProblemScreen problem={startup.data} />
         </main>
@@ -37,6 +38,7 @@ export function AppShell() {
     <div className="flex h-full flex-col">
       <TopBar onSearch={() => setPaletteOpen(true)} />
       <UpdateBanner />
+      <VeilleIntro />
       <main className="min-h-0 flex-1 overflow-auto">
         <Outlet />
       </main>

@@ -3,11 +3,13 @@ import { PAYMENTS } from "@/features/releves/payments";
 
 /**
  * Préférences d'affichage, gardées sur ce PC (stockage local de l'app) :
- * les moyens de paiement proposés à la saisie et la période par défaut
- * d'Analyse.
+ * les moyens de paiement proposés à la saisie, la période par défaut
+ * d'Analyse, et l'onglet Veille (actif par défaut, présenté une fois).
  */
 const HIDDEN_PAYMENTS = "releveo.paiements-masques";
 const ANALYSE_PERIOD = "releveo.periode-analyse";
+const VEILLE = "releveo.veille";
+const VEILLE_PRESENTED = "releveo.veille.presentee";
 
 const listeners = new Set<() => void>();
 const notify = () => listeners.forEach((l) => l());
@@ -28,6 +30,8 @@ function readHidden(): string[] {
 // Instantané stable pour useSyncExternalStore : relu seulement après un changement.
 let hiddenSnapshot = readHidden();
 let periodSnapshot = localStorage.getItem(ANALYSE_PERIOD) ?? "12-months";
+let veilleSnapshot = localStorage.getItem(VEILLE) !== "non";
+let presentedSnapshot = localStorage.getItem(VEILLE_PRESENTED) === "oui";
 
 export function setHiddenPayments(values: string[]) {
   localStorage.setItem(HIDDEN_PAYMENTS, JSON.stringify(values));
@@ -39,6 +43,28 @@ export function setAnalysePeriod(value: string) {
   localStorage.setItem(ANALYSE_PERIOD, value);
   periodSnapshot = value;
   notify();
+}
+
+/** Onglet Veille : actif par défaut ; le couper le fait disparaître. */
+export function setVeilleEnabled(on: boolean) {
+  localStorage.setItem(VEILLE, on ? "oui" : "non");
+  veilleSnapshot = on;
+  notify();
+}
+
+export function useVeilleEnabled() {
+  return useSyncExternalStore(subscribe, () => veilleSnapshot);
+}
+
+/** La carte « Nouveau : Veille » ne s'affiche qu'une fois. */
+export function setVeillePresented() {
+  localStorage.setItem(VEILLE_PRESENTED, "oui");
+  presentedSnapshot = true;
+  notify();
+}
+
+export function useVeillePresented() {
+  return useSyncExternalStore(subscribe, () => presentedSnapshot);
 }
 
 /** Période par défaut d'Analyse (valeur de `PERIODS`). */

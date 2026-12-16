@@ -194,6 +194,7 @@ fn wallet(db: &Database, today: NaiveDate, report: Value, bank_import: Value) ->
         "tagsAdmin": db.tags_admin().unwrap(),
         "accountsAdmin": db.accounts_admin().unwrap(),
         "bankImport": bank_import,
+        "veille": releveo_ai::view::veille_view(db, today, &[], &[]).unwrap(),
     })
 }
 

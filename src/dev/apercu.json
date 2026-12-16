@@ -2284,6 +2284,14 @@
     }
   ],
   "today": "2026-11-30",
+  "veille": {
+    "monthlyTotal": 0,
+    "referenceDate": "2026-11-29",
+    "signals": [],
+    "subscriptions": [],
+    "unseen": 0,
+    "yearlyTotal": 0
+  },
   "walletStats": {
     "accounts": 4,
     "categories": 5,

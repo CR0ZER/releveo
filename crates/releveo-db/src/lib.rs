@@ -42,7 +42,7 @@ pub use checks::{AccountChecks, CheckOp, DUPLICATE_DAYS, DuplicatePair};
 pub use filter::{
     Bucket, DayBucket, FILTER_LIMIT, FilterResult, FlowKind, MonthBucket, TransactionFilter,
 };
-pub use history::HistoryOp;
+pub use history::{HistoryOp, HistorySplit};
 pub use read::{
     AVERAGE_MONTHS, AccountSummary, BankCheck, CategoryOption, CategorySpendingRow, MonthDetail,
     MonthStateDto, MonthSummary, PayeeOption, SEARCH_LIMIT, SearchResult, SplitLine,

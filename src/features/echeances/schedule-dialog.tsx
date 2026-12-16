@@ -73,9 +73,24 @@ function weekdayPosition(date: string) {
   return { ordinal, weekday };
 }
 
+/** Échéance proposée à partir d'un abonnement repéré par la Veille. */
+export type ScheduleDraft = {
+  /** Montant signé, en centimes. */
+  amount: number;
+  accountId: number;
+  payee: string | null;
+  categoryId: number | null;
+  payment: string;
+  /** Prochaine date attendue (ISO). */
+  nextDate: string;
+  every: number;
+  unit: "week" | "month" | "year";
+};
+
 function initialForm(
   schedule: ScheduleRow | undefined,
   from: TransactionRow | undefined,
+  draft: ScheduleDraft | undefined,
   categoryIdOf: (name: string) => number | null,
   defaultAccount: number,
 ): Form {
@@ -118,6 +133,20 @@ function initialForm(
       remaining: String(schedule.remaining ?? 12),
     };
   }
+  if (draft) {
+    return {
+      ...base,
+      sign: draft.amount > 0 ? "income" : "expense",
+      amount: toInput(draft.amount),
+      accountId: draft.accountId,
+      payee: draft.payee ?? "",
+      categoryId: draft.categoryId,
+      payment: draft.payment,
+      nextDate: draft.nextDate,
+      every: String(draft.every),
+      unit: draft.unit,
+    };
+  }
   if (from) {
     return {
       ...base,
@@ -138,15 +167,18 @@ function initialForm(
 /**
  * Création ou modification d'une échéance. `from` : échéance proposée à
  * partir d'une opération (même montant, tiers et catégorie, le mois suivant).
+ * `draft` : à partir d'un abonnement repéré par la Veille.
  */
 export function ScheduleDialog({
   schedule,
   from,
+  draft,
   onClose,
   onSaved,
 }: {
   schedule?: ScheduleRow;
   from?: TransactionRow;
+  draft?: ScheduleDraft;
   onClose: () => void;
   onSaved: (message: string) => void;
 }) {
@@ -158,7 +190,7 @@ export function ScheduleDialog({
   const categoryIdOf = (name: string) =>
     categories.data?.find((c) => c.fullName === name)?.id ?? null;
   const [form, setForm] = useState<Form>(() =>
-    initialForm(schedule, from, categoryIdOf, open[0]?.id ?? 0),
+    initialForm(schedule, from, draft, categoryIdOf, open[0]?.id ?? 0),
   );
   const [showErrors, setShowErrors] = useState(false);
   const set = <K extends keyof Form>(key: K, value: Form[K]) =>
