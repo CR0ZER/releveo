@@ -13,8 +13,10 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Kbd } from "@/components/ui/kbd";
+import { useVeilleEnabled } from "@/features/reglages/preferences";
+import { useVeille } from "@/features/veille/queries";
 import { type Theme, useTheme } from "@/hooks/use-theme";
-import { MAIN_NAV } from "@/routes/nav";
+import { visibleNav } from "@/routes/nav";
 
 const THEME_ICONS: Record<Theme, typeof Sun> = { light: Sun, dark: Moon, system: Monitor };
 
@@ -56,7 +58,23 @@ function SettingsMenu() {
  * la fenêtre et on double-clique pour l'agrandir (`data-tauri-drag-region`).
  * Les liens et boutons restent cliquables.
  */
-export function TopBar({ onSearch }: { onSearch: () => void }) {
+/** Pastille de l'onglet Veille : les signalements pas encore vus. */
+function VeilleBadge() {
+  const unseen = useVeille().data?.unseen ?? 0;
+  if (unseen === 0) return null;
+  return (
+    <span
+      aria-label={`${unseen} signalement${unseen > 1 ? "s" : ""} pas encore vu${unseen > 1 ? "s" : ""}`}
+      className="ml-1.5 inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-primary px-1 text-[11px] leading-none font-semibold text-primary-foreground tabular dark:bg-dot-soft dark:text-background"
+    >
+      {unseen > 9 ? "9+" : unseen}
+    </span>
+  );
+}
+
+/** `live` : la base est ouverte (sinon, pas de pastille à calculer). */
+export function TopBar({ onSearch, live = true }: { onSearch: () => void; live?: boolean }) {
+  const veille = useVeilleEnabled();
   return (
     <header
       data-print="hide"
@@ -76,7 +94,7 @@ export function TopBar({ onSearch }: { onSearch: () => void }) {
       </Link>
 
       <nav aria-label="Navigation principale" className="flex items-center gap-1">
-        {MAIN_NAV.map((item) => (
+        {visibleNav(veille).map((item) => (
           <Link
             key={item.to}
             to={item.to}
@@ -84,6 +102,7 @@ export function TopBar({ onSearch }: { onSearch: () => void }) {
             className="relative flex h-8 items-center rounded-lg px-3 text-[13.5px] font-medium text-foreground/60 transition-colors hover:bg-foreground/[0.05] hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none data-[status=active]:text-foreground data-[status=active]:after:absolute data-[status=active]:after:inset-x-3 data-[status=active]:after:-bottom-2 data-[status=active]:after:h-0.5 data-[status=active]:after:rounded-full data-[status=active]:after:bg-primary dark:data-[status=active]:after:bg-dot-soft"
           >
             {item.label}
+            {item.to === "/veille" && live && <VeilleBadge />}
           </Link>
         ))}
       </nav>

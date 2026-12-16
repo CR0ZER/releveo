@@ -12,7 +12,7 @@
 use std::path::{Path, PathBuf};
 use std::time::Instant;
 
-use releveo_ai::{DatasetStats, History};
+use releveo_ai::{DatasetStats, History, VeilleMetrics};
 use releveo_db::Database;
 
 fn main() {
@@ -59,10 +59,22 @@ fn run(source: &Path, copy: &Path) -> Result<(), Box<dyn std::error::Error>> {
     let start = Instant::now();
     let stats = DatasetStats::compute(&history);
     let computed = start.elapsed();
+    let today = chrono::Local::now().date_naive();
+    let start = Instant::now();
+    let veille = releveo_ai::veille::analyse(&history, &[], today, &[]);
+    let analysed = start.elapsed();
+    let metrics = VeilleMetrics::compute(&history, today);
 
     println!("Banc d'essai Releveo — statistiques agrégées, aucune opération affichée");
     println!();
     print!("{stats}");
+    println!();
+    print!("{metrics}");
+    println!(
+        "  {:<38} {}",
+        "Signalements récents (aujourd'hui)",
+        veille.signals.len()
+    );
     println!();
     println!("Temps");
     println!(
@@ -71,6 +83,7 @@ fn run(source: &Path, copy: &Path) -> Result<(), Box<dyn std::error::Error>> {
         ms(loaded)
     );
     println!("  {:<38} {:.1} ms", "Calcul des statistiques", ms(computed));
+    println!("  {:<38} {:.1} ms", "Calcul de la Veille", ms(analysed));
     Ok(())
 }
 

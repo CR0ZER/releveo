@@ -262,9 +262,13 @@ impl Vitrine {
         } else {
             r.range(58_00, 72_00)
         };
+        // Pour la Veille : une facture d'électricité inhabituelle en octobre 2026,
+        // et StreamFlix qui augmente à partir d'octobre 2026.
+        let power = if (y, m) == (2026, 10) { 152_40 } else { power };
         self.push(d(10), -power, COURANT, "Volt Énergie", "");
         self.push(d(12), -17_40, COURANT, "Assurances du Lac", "");
-        self.push(d(15), -13_49, COURANT, "StreamFlix", "");
+        let streaming = if (y, m) >= (2026, 10) { 13_99 } else { 13_49 };
+        self.push(d(15), -streaming, COURANT, "StreamFlix", "");
         self.push(
             d(28),
             -2_50,
@@ -434,6 +438,15 @@ impl Vitrine {
         let op = self.ops.last_mut().unwrap();
         op.category = 31;
         op.paymode = 4;
+        // Pour la Veille : un gros achat en octobre 2026 (Shopping au-dessus de
+        // l'habitude).
+        self.push(
+            date(2026, 10, 18),
+            -189_00,
+            COURANT,
+            "Maison & Déco",
+            "Canapé d'appoint",
+        );
         self.push(
             date(2026, 3, 14),
             -286_40,
@@ -571,7 +584,7 @@ impl Vitrine {
             (1, 2_531_40, "Atelier Lumen", "Salaire", 2),
             (2, -780_00, "Résidence Les Tilleuls", "Loyer", 5),
             (3, -17_40, "Assurances du Lac", "", 12),
-            (4, -13_49, "StreamFlix", "", 15),
+            (4, -13_99, "StreamFlix", "", 15),
         ] {
             let p = payee(payee_name);
             let (_, category, paymode, _) = PAYEES[p as usize - 1];

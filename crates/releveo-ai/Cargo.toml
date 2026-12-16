@@ -11,6 +11,9 @@ repository.workspace = true
 chrono.workspace = true
 releveo-core.workspace = true
 releveo-db.workspace = true
+serde.workspace = true
+specta.workspace = true
+specta-typescript = "0.0.15"
 
 [dev-dependencies]
 releveo-import.workspace = true

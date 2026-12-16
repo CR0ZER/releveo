@@ -149,7 +149,7 @@ impl DatasetStats {
             debits: base.iter().filter(|o| o.cents < 0).count(),
             credits: base.iter().filter(|o| o.cents > 0).count(),
             categorized: base.iter().filter(|o| o.is_categorized()).count(),
-            split: base.iter().filter(|o| o.splits > 0).count(),
+            split: base.iter().filter(|o| !o.splits.is_empty()).count(),
             by_source,
             categories_used: base
                 .iter()
@@ -432,7 +432,12 @@ mod tests {
     #[test]
     fn le_rapport_ne_montre_aucun_nom_ni_libelle() {
         let (db, history) = example();
-        let report = DatasetStats::compute(&history).to_string();
+        let today = chrono::NaiveDate::from_ymd_opt(2026, 11, 30).unwrap();
+        let report = format!(
+            "{}{}",
+            DatasetStats::compute(&history),
+            crate::VeilleMetrics::compute(&history, today)
+        );
         let mut secrets: Vec<String> = db
             .payee_options()
             .unwrap()

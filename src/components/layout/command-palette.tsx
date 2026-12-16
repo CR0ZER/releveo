@@ -12,7 +12,8 @@ import {
 import { requestBankImport } from "@/features/import-bancaire/request";
 import { requestSearch } from "@/features/releves/search-request";
 import { type Theme, useTheme } from "@/hooks/use-theme";
-import { MAIN_NAV, SETTINGS_NAV } from "@/routes/nav";
+import { useVeilleEnabled } from "@/features/reglages/preferences";
+import { SETTINGS_NAV, visibleNav } from "@/routes/nav";
 
 const THEMES: { value: Theme; label: string; icon: typeof Sun }[] = [
   { value: "light", label: "Thème clair", icon: Sun },
@@ -29,6 +30,7 @@ export function CommandPalette({
 }) {
   const navigate = useNavigate();
   const { setTheme } = useTheme();
+  const veille = useVeilleEnabled();
 
   const run = (action: () => void) => {
     onOpenChange(false);
@@ -46,7 +48,7 @@ export function CommandPalette({
       <CommandList>
         <CommandEmpty>Aucun résultat.</CommandEmpty>
         <CommandGroup heading="Aller à">
-          {[...MAIN_NAV, SETTINGS_NAV].map((item) => (
+          {[...visibleNav(veille), SETTINGS_NAV].map((item) => (
             <CommandItem
               key={item.to}
               keywords={item.keywords}

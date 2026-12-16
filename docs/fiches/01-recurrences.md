@@ -1,6 +1,6 @@
 # Fiche technique 1 — Récurrences, hausses de prix, montants inhabituels
 
-> Branche `feat/ia-recurrences` (étape 7, v2.0). **Statut : toutes les questions tranchées** (16/12/2026, section 9). Le code attend ton feu vert.
+> Branche `feat/ia-recurrences` (étape 7, v2.0). **Statut : codée** (branche `feat/ia-recurrences`, 16/12/2026), à calibrer au banc sur tes données. Écarts avec la fiche : section 10.
 > Méthode : [IA_LOCALE.md, section 8](../IA_LOCALE.md). Les seuils chiffrés ci-dessous sont des **valeurs de départ**, validées le 16/12/2026, à calibrer au banc d'essai.
 
 ## 0. Ce que disent tes données (banc du 16/12/2026)
@@ -149,3 +149,11 @@ Tranchées le 16/12/2026 :
 3. **Montants inhabituels** : par tiers **et** par total mensuel de catégorie, avec deux méthodes selon le recul (section 3.1).
 4. **Où l'afficher** : un onglet à part, **« Veille »**, avec une pastille pour les signalements pas encore vus (section 8). Son nom est aussi celui de l'ensemble, dans les réglages.
 5. **Confiance** : affichée (section 8).
+
+## 10. Ce qui a changé au codage
+
+- **Occurrences trop différentes du montant fixe** : la séparation des montants (2.2) les écartait de la série, si bien qu'une facture de 142 € au lieu de 89 € n'était jamais vue comme une anomalie de l'abonnement. Une fois une récurrence mensuelle à montant fixe trouvée, les opérations du même groupe qui tombent à la date attendue d'un mois sans occurrence sont rattachées à la série comme **occurrences au montant inhabituel**.
+- **Rythme mensuel calé sur le calendrier** : le jour habituel est celui qui minimise la distance totale aux dates (médiane circulaire, robuste aux fins de mois), puis une seule opération par mois est gardée, la plus proche. Un achat ponctuel au même montant chez le même tiers ne casse donc pas la série.
+- **Date de référence** : les analyses raisonnent à la date de la dernière opération de chaque compte, pas à la date du jour. Un relevé pas encore importé ne fait pas croire que tous les abonnements se sont arrêtés.
+- **Pas de fil à part** : le calcul complet prend moins de 1 ms sur la vitrine (525 opérations). Il est fait à la demande par la commande `veille`, recalculée après chaque import ou saisie.
+- **Signalements « récents »** : ceux des 62 derniers jours avant la date de référence. Un abonnement n'est « nouveau » que si sa 3e occurrence est récente et sa première a moins de 120 jours : pas d'avalanche au premier calcul.
