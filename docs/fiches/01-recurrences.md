@@ -1,7 +1,7 @@
 # Fiche technique 1 — Récurrences, hausses de prix, montants inhabituels
 
-> Branche `feat/ia-recurrences` (étape 7, v2.0). **Statut : à discuter** (16/12/2026). Aucun code avant ton accord.
-> Méthode : [IA_LOCALE.md, section 8](../IA_LOCALE.md). Les seuils chiffrés ci-dessous sont des **valeurs de départ**, à calibrer au banc d'essai.
+> Branche `feat/ia-recurrences` (étape 7, v2.0). **Statut : en discussion** (16/12/2026) : seuils, récurrences affichées, totaux par catégorie et confiance tranchés (section 9) ; reste où afficher et le nom. Aucun code avant ton accord.
+> Méthode : [IA_LOCALE.md, section 8](../IA_LOCALE.md). Les seuils chiffrés ci-dessous sont des **valeurs de départ**, validées le 16/12/2026, à calibrer au banc d'essai.
 
 ## 0. Ce que disent tes données (banc du 16/12/2026)
 
@@ -19,7 +19,7 @@
 **Sorties** :
 1. **Récurrences** : des groupes d'opérations qui reviennent à intervalle régulier, avec leur rythme, leur profil de montant, leur prochaine date attendue et une confiance.
 2. **Changements de prix** d'une récurrence à montant fixe : « 10,99 € → 11,99 € (+9 %) ».
-3. **Montants inhabituels** : une opération dont le montant s'écarte nettement de ce qu'on voit d'habitude chez ce tiers.
+3. **Montants inhabituels** : une opération dont le montant s'écarte nettement de ce qu'on voit d'habitude chez ce tiers, et un **total mensuel de catégorie** nettement au-dessus de l'habitude.
 
 Tout est **recalculé à la volée** (quelques millisecondes), rien n'est stocké, sauf les choix de l'utilisateur (« ce n'est pas un abonnement », « vu ») : une liste dans la table `meta`, comme les doublons écartés de la vérification. **Pas de migration.**
 
@@ -64,6 +64,20 @@ Dans une récurrence à montant fixe : au moins **2 occurrences au même montant
 - **Tiers avec au moins 6 opérations** : **z-score modifié** (Iglewicz et Hoaglin) : `z = 0,6745 × (x − médiane) / MAD`. On alerte si `|z| > 3,5` **et** si l'écart dépasse à la fois 30 % et 10 €. Les deux garde-fous évitent d'alerter sur des cents. Si `MAD = 0` (montants identiques), seul le garde-fou relatif compte.
 - **Moins de 6 opérations** : pas d'alerte.
 - Seules les **sorties** sont examinées. Une rentrée inhabituelle (une prime) n'est pas un problème.
+
+### 3.1 Totaux mensuels par catégorie (décidé le 16/12/2026)
+Les totaux des catégories principales de dépense, mois par mois. **Deux méthodes, choisies selon le nombre de mois précédents** où la catégorie a des opérations :
+
+| Mois précédents | Méthode | Alerte si |
+|---|---|---|
+| moins de 4 | aucune | — (pas assez de recul) |
+| **4 à 7** | **Règle robuste aux petits échantillons** | le total dépasse **à la fois** le maximum de tous les mois précédents, 1,5 × leur médiane, et la médiane de **30 €** au moins |
+| **8 et plus** | **z-score modifié** sur les totaux mensuels (la MAD devient assez stable) | `z > 3,5` **et** un écart d'au moins **30 %** et **30 €** par rapport à la médiane |
+
+- Le passage d'une méthode à l'autre à **8 mois** est une valeur de départ, à vérifier au banc. Les seuils en euros gardent les petites catégories (quelques euros par mois) à l'abri des fausses alertes.
+- **Mois en cours** : on compare le total **à la date du jour** avec les totaux **au même jour** des mois précédents (au 10, contre les totaux au 10), jamais avec des mois complets. Un mois terminé est comparé aux mois complets.
+- Seules les hausses sont signalées.
+
 - Objectif d'ergonomie : **au plus 1 ou 2 alertes par mois**. Au-delà, plus personne ne les lit. C'est une métrique du banc (section 5).
 
 ## 4. Alternatives écartées (et pourquoi)
@@ -95,7 +109,7 @@ Mesures : **précision et rappel** des récurrences, rappel des changements de p
   - Une récurrence inventée par l'algorithme ne se réalise pas : ce taux est une mesure indirecte de la précision.
 - **Couverture** : part des sorties du mois (en nombre et en montant) expliquée par des récurrences.
 - **Répartition** des récurrences par rythme, par profil de montant et par confiance.
-- **Taux d'alerte** : montants inhabituels et changements de prix par mois.
+- **Taux d'alerte** : montants inhabituels (par tiers et par total de catégorie, avec la méthode appliquée) et changements de prix, par mois.
 - Tu regardes aussi la liste dans l'app : c'est le seul jugement « vrai / faux » possible, et il reste chez toi.
 
 Comme toujours, le banc n'affiche que des chiffres agrégés.
@@ -105,7 +119,7 @@ Comme toujours, le banc n'affiche que des chiffres agrégés.
 | Cas | Traitement |
 |---|---|
 | Prélèvement décalé par un week-end ou un jour férié | Tolérance de ±4 jours en mensuel, jour habituel par la médiane |
-| Courses dans le même magasin chaque semaine | Rythme irrégulier, rejeté par le seuil de 75 %. S'il passe : récurrence « variable », voir la question 2 |
+| Courses dans le même magasin chaque semaine | Rythme irrégulier, rejeté par le seuil de 75 %. S'il passe : récurrence « variable », gardée en coulisse pour la prévision |
 | Deux abonnements chez le même tiers | Séparation des montants (2.2) |
 | Hausse de prix | Écart < 25 % : la série n'est pas coupée, et le changement est signalé (2.5) |
 | Abonnement résilié | État « arrêtée », plus de prochaine date |
@@ -117,17 +131,21 @@ Comme toujours, le banc n'affiche que des chiffres agrégés.
 
 Tri et regroupement en O(n log n), puis des statistiques sur de petits groupes. Moins de **5 ms** pour ton historique et moins de **50 ms** pour 50 000 opérations, mémoire négligeable. Le calcul se fait **à la demande**, dans un fil à part : à l'ouverture de l'écran concerné et après un import.
 
-## 8. Ce que l'app en fait (à trancher avec toi)
+## 8. Ce que l'app en fait
 
-Tu ne te sers pas des échéances : « créer une échéance ? » ne peut pas être la seule sortie. Proposition :
-- **Une liste des dépenses récurrentes** : tiers, rythme, montant, prochaine date, coût mensuel et annuel, avec le total (« tes récurrences : 412 € par mois »). Pour chacune : « Ce n'est pas une récurrence », et « Créer une échéance » pour ceux qui en utilisent.
-- **Des signalements** : changement de prix, montant inhabituel, nouvelle récurrence repérée, récurrence arrêtée.
-- **La prévision (fiche 2)** s'appuiera sur ces récurrences.
+Décidé le 16/12/2026 :
+- **Les récurrences à montant fixe (ou presque) s'affichent en liste** : les abonnements (box, streaming, assurance, salle de sport…), avec tiers, rythme, montant, prochaine date, coût mensuel et annuel, et le total (« tes abonnements : 412 € par mois »). Pour chacune : « Ce n'est pas un abonnement », et « Créer une échéance » pour ceux qui utilisent les échéances.
+- **Les récurrences variables et fréquentes** (courses de la semaine…) restent **en coulisse** : elles servent à la prévision (fiche 2), sans être affichées.
+- **Des signalements** : changement de prix, montant inhabituel (tiers et total de catégorie), nouvel abonnement repéré, abonnement arrêté.
+- **Le score de confiance est affiché**, en pourcentage dans une pastille (« confiance 80 % »), avec une infobulle qui dit pourquoi (« 5 occurrences, dates régulières, montant fixe ») : l'utilisateur voit ce que fait l'app et où elle en est.
 
-## 9. Questions pour toi
+## 9. Questions
 
-1. **Seuils** : 3 occurrences minimum, 75 % d'écarts réguliers, ±4 jours en mensuel, coupure des montants à 25 %, z modifié > 3,5 avec 30 % et 10 € minimum. Des objections avant calibrage ?
-2. **Récurrences « variables » fréquentes** (courses hebdomadaires régulières) : les **afficher** comme récurrences, ou les garder **en coulisse** pour la prévision et ne montrer que les récurrences à montant fixe ou presque ?
-3. **Montants inhabituels** : on s'en tient au niveau du tiers (proposé), ou on ajoute plus tard les **totaux mensuels par catégorie** (« Restaurants : 240 € ce mois-ci contre 110 € d'habitude ») ? Ces totaux sont utiles, mais peu fiables avec 5 mois.
-4. **Où l'afficher** : un onglet dans Analyse, une carte dans le Tableau de bord, ou les deux ? Et le nom de l'ensemble (« IA » et « Suggestions » sont écartés) ?
-5. **Confiance** : afficher le score à l'utilisateur (pastille), ou seulement s'en servir pour trier et filtrer (par exemple, ne rien montrer sous 0,6) ?
+Tranchées le 16/12/2026 :
+1. **Seuils** : gardés tels quels pour démarrer (3 occurrences, 75 % d'écarts réguliers, ±4 jours en mensuel, coupure des montants à 25 %, z modifié > 3,5 avec 30 % et 10 €), calibrage au banc. Avec 3 à 5 occurrences, 75 % oblige tous les écarts à être réguliers : voulu, mieux vaut rater une récurrence que d'en inventer une.
+2. **Récurrences** : montant fixe affichées en liste, variables en coulisse pour la prévision (section 8).
+3. **Montants inhabituels** : par tiers **et** par total mensuel de catégorie, avec deux méthodes selon le recul (section 3.1).
+5. **Confiance** : affichée (section 8).
+
+Encore ouverte :
+4. **Où l'afficher** : la liste des abonnements et les signalements dans un onglet d'Analyse, une carte du Tableau de bord, ou les deux ? Et le nom de l'ensemble (« IA » et « Suggestions » sont écartés) ?
