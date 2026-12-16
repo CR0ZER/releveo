@@ -234,7 +234,7 @@ Voir [IA_LOCALE.md](IA_LOCALE.md). Intégrée à l'app, active par défaut, sur 
 
 | # | Branche | Contenu | Fiche technique |
 |---|---|---|---|
-| 1 | `feat/ia-socle` | Crate `releveo-ai`, réglage pour désactiver l'IA, tables des suggestions et des vecteurs, calculs dans un fil à part, **banc d'essai** (commande lancée par toi sur une copie de ta base, qui n'affiche que des métriques) | — |
+| 1 | `feat/ia-socle` | Crate `releveo-ai`, lecture de l'historique, **banc d'essai** (commande lancée par toi sur une sauvegarde de ta base, qui n'affiche que des statistiques agrégées). L'interrupteur, les tables des suggestions et le calcul en arrière-plan arrivent avec la première fonctionnalité qui les utilise : pas de migration ni de code sans usage | — |
 | 2 | `feat/ia-recurrences` | Récurrences (« créer une échéance ? »), abonnement qui augmente, montants inhabituels, centre de suggestions | Oui |
 | 3 | `feat/ia-prevision` | Prévision de fin de mois avec fourchette, retour de la prévision dans l'onglet Solde | Oui |
 | 4 | `feat/ia-categorisation` | Catégorisation par plus proches voisins avec niveau de confiance, apprentissage continu, règles proposées, fusion de tiers | Oui |

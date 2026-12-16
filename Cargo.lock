@@ -3152,6 +3152,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "releveo-ai"
+version = "1.0.0"
+dependencies = [
+ "chrono",
+ "releveo-core",
+ "releveo-db",
+ "releveo-import",
+]
+
+[[package]]
 name = "releveo-core"
 version = "1.0.0"
 dependencies = [

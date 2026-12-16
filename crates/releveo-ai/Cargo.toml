@@ -1,0 +1,19 @@
+[package]
+name = "releveo-ai"
+description = "Analyses automatiques de Releveo : statistiques en Rust, sans modèle à télécharger"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+
+[dependencies]
+chrono.workspace = true
+releveo-core.workspace = true
+releveo-db.workspace = true
+
+[dev-dependencies]
+releveo-import.workspace = true
+
+[lints]
+workspace = true
