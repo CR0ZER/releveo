@@ -206,7 +206,7 @@ Avancement :
 | **v3** | Étape 8 : l'**IA complète** (modèle de langage), après une phase de conception, téléchargée à la demande |
 | **après** | Étape 9 : **langues et devises** (anglais, multi-devises) |
 
-**Principe** (décidé le 30/11/2026, revu le 13/12/2026) : l'installeur reste léger. L'**IA légère** est intégrée à l'app et active par défaut, avec un interrupteur pour la couper : rien à télécharger, elle tourne sur tout PC sous Windows 11. Dans l'interface, elle ne s'appelle pas « IA » (nom à trouver), et elle ne modifie rien sans que l'utilisateur le voie. L'**IA complète** est une mise à niveau que l'utilisateur demande lui-même dans Réglages → IA : l'app vérifie d'abord que le PC peut la faire tourner, puis télécharge et installe tout elle-même, en local. Rien de lourd n'est téléchargé tant qu'on ne l'a pas demandé.
+**Principe** (décidé le 30/11/2026, revu le 13/12/2026) : l'installeur reste léger. L'**IA légère** est intégrée à l'app et active par défaut, avec un interrupteur pour la couper : rien à télécharger, elle tourne sur tout PC sous Windows 11. Dans l'interface, elle ne s'appelle pas « IA » mais **« Veille »**, un onglet à part (décidé le 16/12/2026), et elle ne modifie rien sans que l'utilisateur le voie. L'**IA complète** est une mise à niveau que l'utilisateur demande lui-même dans Réglages → IA : l'app vérifie d'abord que le PC peut la faire tourner, puis télécharge et installe tout elle-même, en local. Rien de lourd n'est téléchargé tant qu'on ne l'a pas demandé.
 
 ---
 

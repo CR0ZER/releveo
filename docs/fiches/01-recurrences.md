@@ -1,6 +1,6 @@
 # Fiche technique 1 — Récurrences, hausses de prix, montants inhabituels
 
-> Branche `feat/ia-recurrences` (étape 7, v2.0). **Statut : en discussion** (16/12/2026) : seuils, récurrences affichées, totaux par catégorie et confiance tranchés (section 9) ; reste où afficher et le nom. Aucun code avant ton accord.
+> Branche `feat/ia-recurrences` (étape 7, v2.0). **Statut : toutes les questions tranchées** (16/12/2026, section 9). Le code attend ton feu vert.
 > Méthode : [IA_LOCALE.md, section 8](../IA_LOCALE.md). Les seuils chiffrés ci-dessous sont des **valeurs de départ**, validées le 16/12/2026, à calibrer au banc d'essai.
 
 ## 0. Ce que disent tes données (banc du 16/12/2026)
@@ -129,7 +129,7 @@ Comme toujours, le banc n'affiche que des chiffres agrégés.
 
 ## 7. Coût
 
-Tri et regroupement en O(n log n), puis des statistiques sur de petits groupes. Moins de **5 ms** pour ton historique et moins de **50 ms** pour 50 000 opérations, mémoire négligeable. Le calcul se fait **à la demande**, dans un fil à part : à l'ouverture de l'écran concerné et après un import.
+Tri et regroupement en O(n log n), puis des statistiques sur de petits groupes. Moins de **5 ms** pour ton historique et moins de **50 ms** pour 50 000 opérations, mémoire négligeable. Le calcul se fait dans un fil à part, au démarrage (pour la pastille de l'onglet Veille), après un import ou une saisie, et à l'ouverture de Veille.
 
 ## 8. Ce que l'app en fait
 
@@ -137,6 +137,8 @@ Décidé le 16/12/2026 :
 - **Les récurrences à montant fixe (ou presque) s'affichent en liste** : les abonnements (box, streaming, assurance, salle de sport…), avec tiers, rythme, montant, prochaine date, coût mensuel et annuel, et le total (« tes abonnements : 412 € par mois »). Pour chacune : « Ce n'est pas un abonnement », et « Créer une échéance » pour ceux qui utilisent les échéances.
 - **Les récurrences variables et fréquentes** (courses de la semaine…) restent **en coulisse** : elles servent à la prévision (fiche 2), sans être affichées.
 - **Des signalements** : changement de prix, montant inhabituel (tiers et total de catégorie), nouvel abonnement repéré, abonnement arrêté.
+- **Un onglet à part, « Veille »**, dans la barre du haut, pour ne pas surcharger les écrans existants : en haut les **signalements** récents, en dessous la **liste des abonnements**. Une **pastille** sur le nom de l'onglet donne le nombre de signalements pas encore vus. Couper la fonction dans les réglages fait disparaître l'onglet. La prévision reste dans l'onglet Solde d'Analyse.
+- **Signalements vus** : chaque signalement a une clé stable (type, groupe, mois ou date), et la liste des clés déjà vues est gardée dans la table `meta`, comme les choix « ce n'est pas un abonnement ». Toujours pas de migration.
 - **Le score de confiance est affiché**, en pourcentage dans une pastille (« confiance 80 % »), avec une infobulle qui dit pourquoi (« 5 occurrences, dates régulières, montant fixe ») : l'utilisateur voit ce que fait l'app et où elle en est.
 
 ## 9. Questions
@@ -145,7 +147,5 @@ Tranchées le 16/12/2026 :
 1. **Seuils** : gardés tels quels pour démarrer (3 occurrences, 75 % d'écarts réguliers, ±4 jours en mensuel, coupure des montants à 25 %, z modifié > 3,5 avec 30 % et 10 €), calibrage au banc. Avec 3 à 5 occurrences, 75 % oblige tous les écarts à être réguliers : voulu, mieux vaut rater une récurrence que d'en inventer une.
 2. **Récurrences** : montant fixe affichées en liste, variables en coulisse pour la prévision (section 8).
 3. **Montants inhabituels** : par tiers **et** par total mensuel de catégorie, avec deux méthodes selon le recul (section 3.1).
+4. **Où l'afficher** : un onglet à part, **« Veille »**, avec une pastille pour les signalements pas encore vus (section 8). Son nom est aussi celui de l'ensemble, dans les réglages.
 5. **Confiance** : affichée (section 8).
-
-Encore ouverte :
-4. **Où l'afficher** : la liste des abonnements et les signalements dans un onglet d'Analyse, une carte du Tableau de bord, ou les deux ? Et le nom de l'ensemble (« IA » et « Suggestions » sont écartés) ?
