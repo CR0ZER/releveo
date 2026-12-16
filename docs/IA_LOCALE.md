@@ -172,7 +172,13 @@ Décidé le 13/12/2026 (avant, les deux niveaux étaient désactivés par défau
 
 On choisit le modèle sur **tes données**, pas sur des classements marketing :
 
-Le banc d'essai est une **commande Rust** lancée par toi sur une **copie** de ta base. Elle n'affiche que des **métriques agrégées**, jamais d'opérations : tu me transmets les chiffres, et je ne lis toujours pas tes données.
+Le banc d'essai est une **commande Rust** lancée par toi sur une **sauvegarde** de ta base (Réglages → Sauvegardes → « Sauvegarder maintenant »), qu'il copie avant de l'ouvrir. Il n'affiche que des **statistiques et métriques agrégées**, jamais d'opérations, de noms ni de montants (un test le vérifie) : tu me transmets les chiffres, et je ne lis toujours pas tes données.
+
+```powershell
+cargo run --release -p releveo-ai --example banc -- "<sauvegarde>.db"
+```
+
+Pour l'instant, il dresse le portrait de l'historique (profondeur, part classée, tiers réguliers, libellés de la banque) ; chaque analyse y ajoutera ses métriques.
 
 1. **Catégorisation** : 200 opérations de ton historique avec leur vraie catégorie. On mesure la précision des embeddings seuls, du modèle de langage seul, et de la combinaison.
 2. **Nettoyage des libellés** : 100 libellés bruts avec le tiers attendu.

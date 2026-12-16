@@ -12,6 +12,7 @@ mod bank_import;
 mod budget;
 mod checks;
 mod filter;
+mod history;
 mod read;
 mod rules;
 mod schedules;
@@ -41,6 +42,7 @@ pub use checks::{AccountChecks, CheckOp, DUPLICATE_DAYS, DuplicatePair};
 pub use filter::{
     Bucket, DayBucket, FILTER_LIMIT, FilterResult, FlowKind, MonthBucket, TransactionFilter,
 };
+pub use history::HistoryOp;
 pub use read::{
     AVERAGE_MONTHS, AccountSummary, BankCheck, CategoryOption, CategorySpendingRow, MonthDetail,
     MonthStateDto, MonthSummary, PayeeOption, SEARCH_LIMIT, SearchResult, SplitLine,
@@ -242,6 +244,11 @@ impl Database {
 
     pub fn stats(&self) -> Result<WalletStats> {
         read::stats(&self.conn)
+    }
+
+    /// Toutes les opérations, pour les analyses automatiques (`releveo-ai`).
+    pub fn history(&self) -> Result<Vec<HistoryOp>> {
+        history::history(&self.conn)
     }
 
     /// Les comptes et leurs 4 soldes à la date `today`.
