@@ -31,15 +31,21 @@ function toInput(cents: number | null | undefined) {
 }
 
 /**
- * Création ou modification d'un compte. `account` absent : création.
- * `onSaved` reçoit l'identifiant du compte.
+ * Création ou modification d'un compte. `account` absent : création, pré-remplie
+ * avec `preset`. `onSaved` reçoit l'identifiant du compte. `ownCategories` : le
+ * compte est créé pour un import qui apporte ses catégories, inutile d'ajouter
+ * celles de départ.
  */
 export function AccountDialog({
   account,
+  preset,
+  ownCategories = false,
   onClose,
   onSaved,
 }: {
   account?: AccountAdmin;
+  preset?: { name?: string; kind?: string; initialBalance?: number | null };
+  ownCategories?: boolean;
   onClose: () => void;
   onSaved?: (id: number) => void;
 }) {
@@ -49,12 +55,12 @@ export function AccountDialog({
     ...new Set((all.data ?? []).map((a) => a.groupName).filter((g): g is string => !!g)),
   ];
   const [form, setForm] = useState({
-    name: account?.name ?? "",
-    kind: account?.kind ?? "checking",
+    name: account?.name ?? preset?.name ?? "",
+    kind: account?.kind ?? preset?.kind ?? "checking",
     groupName: account?.groupName ?? "",
     institution: account?.institution ?? "",
     number: account?.number ?? "",
-    initialBalance: toInput(account?.initialBalance),
+    initialBalance: toInput(account?.initialBalance ?? preset?.initialBalance),
     // Saisi en positif (« 500 »), stocké en négatif.
     overdraft: toInput(account?.overdraftLimit ? Math.abs(account.overdraftLimit) : null),
     excludeReports: account?.excludeReports ?? false,
@@ -86,7 +92,7 @@ export function AccountDialog({
       await commands.updateAccount(account.id, input);
       return account.id;
     }
-    return commands.createAccount(input);
+    return commands.createAccount(input, !ownCategories);
   });
 
   const submit = () => {

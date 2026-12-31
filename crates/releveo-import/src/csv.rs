@@ -10,7 +10,7 @@
 //! Les lignes sans date lisible (titres, solde en bas du tableau) sont
 //! ignorées et comptées.
 
-use releveo_core::bank::{BankLine, BankStatement, normalize_label};
+use releveo_core::bank::{BankLine, BankStatement, LineExtra, normalize_label};
 use releveo_core::model::{Payment, StatementSource};
 use serde::{Deserialize, Serialize};
 use specta::Type;
@@ -527,6 +527,7 @@ impl CsvFile {
                 memo,
                 number: None,
                 category,
+                extra: LineExtra::default(),
             });
         }
         if lines.is_empty() {
@@ -543,6 +544,7 @@ impl CsvFile {
             start: None,
             end: None,
             closing: None,
+            software: None,
             lines,
         };
         statement.fill_missing_refs();

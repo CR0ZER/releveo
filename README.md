@@ -91,6 +91,8 @@ La vue **Solde** trace la courbe d'un compte ou de tous, et signale les jours pa
 
 Releveo reprend ton fichier `.xhb` en entier : comptes, opérations, catégories, tiers, tags, règles, échéances et budget. Un rapport compare les soldes de chaque compte, **identiques au centime** à ceux de HomeBank.
 
+**Depuis Microsoft Money**, exporte chaque compte en QIF (Fichier, puis Exporter) et importe les fichiers l'un après l'autre : opérations, soldes, catégories, tiers et virements entre comptes sont repris.
+
 La porte reste ouverte dans l'autre sens : Releveo exporte tout ton portefeuille au format HomeBank (vérifié par un aller-retour), en QIF par compte et en CSV pour Excel.
 
 ## Tes données restent chez toi

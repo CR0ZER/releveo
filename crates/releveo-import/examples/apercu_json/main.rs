@@ -92,6 +92,8 @@ fn bank_import(db: &Database, ofx_file: (&str, &[u8])) -> Value {
         .unwrap();
     let ofx = releveo_import::parse_ofx(ofx_file.1).unwrap();
     let qif = releveo_import::parse_qif(include_bytes!("../../tests/fixtures/money.qif")).unwrap();
+    let livret =
+        releveo_import::parse_qif(include_bytes!("../../tests/fixtures/money-livret.qif")).unwrap();
     let csv_file =
         releveo_import::csv::CsvFile::new(include_bytes!("../../tests/fixtures/banque-a.csv"));
     let detection = csv_file.detect().unwrap();
@@ -136,6 +138,10 @@ fn bank_import(db: &Database, ofx_file: (&str, &[u8])) -> Value {
         "money.qif": {
             "auto": preview("money.qif", "QIF", &qif, None, &Value::Null),
             "courant": preview("money.qif", "QIF", &qif, courant, &Value::Null),
+        },
+        "money-livret.qif": {
+            "auto": preview("money-livret.qif", "QIF", &livret, None, &Value::Null),
+            "courant": preview("money-livret.qif", "QIF", &livret, courant, &Value::Null),
         },
     })
 }

@@ -1180,13 +1180,38 @@ impl TryFrom<AccountInput> for releveo_db::AccountEdit {
     }
 }
 
-/// Crée un compte. Renvoie son identifiant.
+/// Crée un compte. Renvoie son identifiant. `default_categories` : si le
+/// portefeuille n'a encore aucune catégorie, y mettre celles de départ (pas
+/// quand le compte est créé pour un import qui apporte les siennes).
 #[tauri::command]
 #[specta::specta]
-pub fn create_account(state: State<'_, AppState>, input: AccountInput) -> CommandResult<u32> {
+pub fn create_account(
+    state: State<'_, AppState>,
+    input: AccountInput,
+    default_categories: bool,
+) -> CommandResult<u32> {
     let edit = input.try_into()?;
-    let id = db(&state)?.write(|w| w.create_account(&edit))?;
+    let mut db = db(&state)?;
+    let existing = db.category_options()?;
+    let id = db.write(|w| {
+        let id = w.create_account(&edit)?;
+        if default_categories && existing.is_empty() {
+            releveo_import::default_categories::add_default_categories(w, &existing)?;
+        }
+        Ok(id)
+    })?;
     u32::try_from(id).map_err(|_| CommandError::new("identifiant hors limites"))
+}
+
+/// Ajoute les catégories de départ (portefeuille commencé sans import).
+#[tauri::command]
+#[specta::specta]
+pub fn add_default_categories(
+    state: State<'_, AppState>,
+) -> CommandResult<releveo_import::lists::ListImport> {
+    let mut db = db(&state)?;
+    let existing = db.category_options()?;
+    Ok(db.write(|w| releveo_import::default_categories::add_default_categories(w, &existing))?)
 }
 
 #[tauri::command]
@@ -1706,6 +1731,9 @@ pub struct StatementPlanInput {
     pub remember: bool,
     pub skip: Vec<u32>,
     pub force_new: Vec<u32>,
+    /// Créer les tiers et les catégories du fichier qui manquent (export de
+    /// Money ou de Quicken).
+    pub create_missing: bool,
 }
 
 /// Importe les relevés choisis, en une seule fois : si l'un échoue, rien
@@ -1745,6 +1773,7 @@ pub fn import_bank_file(
                         remember: p.remember,
                         skip: p.skip.clone(),
                         force_new: p.force_new.clone(),
+                        create_missing: p.create_missing,
                     },
                 )
             })

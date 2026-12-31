@@ -156,6 +156,7 @@ pub fn specta_builder() -> Builder<tauri::Wry> {
         commands::insert_due_schedules,
         commands::accounts_admin,
         commands::create_account,
+        commands::add_default_categories,
         commands::update_account,
         commands::set_account_closed,
         commands::reorder_accounts,

@@ -105,7 +105,8 @@ export function CategoriesManager() {
     commands.mergeCategories(a.from, a.into),
   );
   const remove = useWalletMutation((id: number) => commands.deleteCategory(id));
-  const error = create.error ?? update.error ?? remove.error;
+  const addDefaults = useWalletMutation(() => commands.addDefaultCategories());
+  const error = addDefaults.error ?? create.error ?? update.error ?? remove.error;
 
   const all = useMemo(() => categories.data ?? [], [categories.data]);
   const parents = all.filter((c) => c.parentId === null);
@@ -248,7 +249,27 @@ export function CategoriesManager() {
           row(parent, false),
           ...children.map((c) => row(c, true)),
         ])}
-        {tree.length === 0 && (
+        {all.length === 0 && !categories.isPending && (
+          <li className="flex flex-col items-start gap-3 px-4 py-8 text-sm">
+            <p className="text-muted-foreground">
+              Aucune catégorie pour l'instant. Pars d'une liste toute prête (alimentation, logement,
+              santé, revenus…), que tu pourras renommer, masquer ou supprimer.
+            </p>
+            <Button
+              size="sm"
+              disabled={addDefaults.isPending}
+              onClick={() =>
+                addDefaults.mutate(undefined, {
+                  onSuccess: (r) => setNotice(`${r.added} catégories ajoutées.`),
+                })
+              }
+            >
+              <Plus />
+              Ajouter les catégories courantes
+            </Button>
+          </li>
+        )}
+        {tree.length === 0 && all.length > 0 && (
           <li className="px-4 py-8 text-sm text-muted-foreground">
             Aucune catégorie ne correspond.
           </li>
