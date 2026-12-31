@@ -7,6 +7,7 @@
 //! - exports XHB, QIF et CSV : module [`export`].
 
 pub mod csv;
+pub mod default_categories;
 pub mod export;
 pub mod homebank;
 pub mod lists;

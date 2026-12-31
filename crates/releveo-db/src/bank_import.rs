@@ -16,6 +16,10 @@
 //!      d'affectation, historique des libellés, tiers reconnu dans le libellé),
 //!      ou la catégorie donnée par le fichier si elle existe dans Releveo
 //!      (export de Money ou de Quicken) ;
+//!
+//!    L'export d'un logiciel de comptes (Money, Quicken) apporte en plus ses
+//!    tiers, catégories, virements, ventilations et statuts : ils sont repris,
+//!    et ce qui manque dans Releveo est créé si l'utilisateur le veut ;
 //! 2. **l'import** refait l'aperçu (la base n'a pas changé entre-temps) et
 //!    applique les choix de l'utilisateur.
 
@@ -24,13 +28,15 @@ use std::collections::{HashMap, HashSet};
 use chrono::NaiveDate;
 use releveo_core::Money;
 use releveo_core::bank::{BankLine, BankStatement, normalize_label};
-use releveo_core::model::{AssignMode, CategorySource, Id, Payment, RuleField, Status, YearMonth};
+use releveo_core::model::{
+    AssignMode, CategoryKind, CategorySource, Id, Payment, RuleField, Status, YearMonth,
+};
 use releveo_core::rules::{Assignment, CompiledRule, Rule, apply_first};
 use rusqlite::{Connection, OptionalExtension, params};
 use serde::Serialize;
 use specta::Type;
 
-use crate::write::{NewTransaction, Writer};
+use crate::write::{NewSplit, NewTransaction, Writer};
 use crate::{DbError, Result};
 
 /// Écart de dates toléré entre une ligne de la banque et une opération saisie
@@ -115,6 +121,8 @@ pub struct ImportLine {
     pub guess: Option<GuessSource>,
     /// Échéance attendue que cette nouvelle ligne remplace.
     pub expected: Option<ExpectedSchedule>,
+    /// Nombre de lignes de ventilation (0 : pas ventilée).
+    pub split_count: u32,
 }
 
 /// Aperçu d'un relevé.
@@ -132,6 +140,15 @@ pub struct StatementPreview {
     #[specta(type = Option<specta_typescript::Number>)]
     pub closing_balance: Option<i64>,
     pub closing_on: Option<String>,
+    /// Export d'un logiciel de comptes (Money, Quicken) : ses tiers et ses
+    /// catégories peuvent être repris.
+    pub software: bool,
+    /// Solde du compte avant sa première opération, si le fichier le donne.
+    #[specta(type = Option<specta_typescript::Number>)]
+    pub opening_balance: Option<i64>,
+    /// Catégories et tiers du fichier que Releveo n'a pas encore.
+    pub new_categories: Vec<String>,
+    pub new_payees: Vec<String>,
     /// Compte Releveo choisi ou reconnu ; `None` : à choisir.
     #[specta(type = Option<specta_typescript::Number>)]
     pub account_id: Option<Id>,
@@ -153,6 +170,9 @@ pub struct ImportPlan {
     pub skip: Vec<u32>,
     /// Lignes « déjà saisies » à importer quand même comme nouvelles.
     pub force_new: Vec<u32>,
+    /// Créer les tiers et les catégories du fichier qui manquent (export d'un
+    /// logiciel de comptes seulement).
+    pub create_missing: bool,
 }
 
 /// Résultat d'un import.
@@ -162,6 +182,8 @@ pub struct ImportOutcome {
     #[specta(type = specta_typescript::Number)]
     pub account_id: Id,
     pub created: u32,
+    /// Parmi elles, celles qui restent à pointer.
+    pub to_check: u32,
     pub linked: u32,
     pub duplicates: u32,
     pub skipped: u32,
@@ -268,6 +290,11 @@ struct Guesser {
     payee_defaults: HashMap<Id, Option<Id>>,
     category_names: HashMap<Id, String>,
     account_names: HashMap<Id, String>,
+    /// Compte d'un virement du fichier : nom (ou nom dans le logiciel
+    /// d'origine, retenu à l'import), en minuscules → compte ouvert.
+    account_lookup: HashMap<String, Id>,
+    /// Nom d'un tiers, en minuscules → tiers.
+    payee_lookup: HashMap<String, Id>,
     /// Nom complet (« alimentation:courses ») ou nom seul, en minuscules →
     /// catégorie ; `None` si le nom seul est ambigu.
     category_lookup: HashMap<String, Option<Id>>,
@@ -359,6 +386,7 @@ impl Guesser {
 
         let mut payees = Vec::new();
         let mut payee_names = HashMap::new();
+        let mut payee_lookup = HashMap::new();
         let mut payee_defaults = HashMap::new();
         let mut stmt =
             conn.prepare("SELECT id, name, default_category_id, hidden FROM payees ORDER BY id")?;
@@ -376,6 +404,7 @@ impl Guesser {
             if !hidden && key.len() >= 3 {
                 payees.push((key, id, default));
             }
+            payee_lookup.entry(lookup_key(&name)).or_insert(id);
             payee_names.insert(id, name);
             payee_defaults.insert(id, default);
         }
@@ -412,9 +441,24 @@ impl Guesser {
         }
 
         let mut account_names = HashMap::new();
-        let mut stmt = conn.prepare("SELECT id, name FROM accounts")?;
-        for row in stmt.query_map([], |r| Ok((r.get::<_, Id>(0)?, r.get::<_, String>(1)?)))? {
-            let (id, name) = row?;
+        let mut account_lookup = HashMap::new();
+        let mut stmt = conn.prepare("SELECT id, name, bank_ref, closed FROM accounts")?;
+        for row in stmt.query_map([], |r| {
+            Ok((
+                r.get::<_, Id>(0)?,
+                r.get::<_, String>(1)?,
+                r.get::<_, Option<String>>(2)?,
+                r.get::<_, bool>(3)?,
+            ))
+        })? {
+            let (id, name, bank_ref, closed) = row?;
+            if !closed {
+                // Le nom du logiciel d'origine l'emporte sur un homonyme.
+                if let Some(origin) = bank_ref.as_deref().and_then(|r| r.strip_prefix("qif:")) {
+                    account_lookup.insert(origin.to_owned(), id);
+                }
+                account_lookup.entry(lookup_key(&name)).or_insert(id);
+            }
             account_names.insert(id, name);
         }
 
@@ -427,6 +471,8 @@ impl Guesser {
             category_names,
             category_lookup,
             account_names,
+            account_lookup,
+            payee_lookup,
         })
     }
 
@@ -434,18 +480,44 @@ impl Guesser {
     /// catégorie donnée par le fichier l'emporte, si Releveo la connaît.
     fn guess(&self, line: &BankLine) -> (Assignment, Option<GuessSource>) {
         let (mut a, source) = self.guess_from_label(line);
-        match line.category.as_deref().and_then(|c| {
-            self.category_lookup
-                .get(&c.trim().to_lowercase())
-                .copied()
-                .flatten()
-        }) {
+        match line.category.as_deref().and_then(|c| self.category(c)) {
             Some(category) => {
                 a.category_id = Some(category);
                 (a, Some(GuessSource::File))
             }
             None => (a, source),
         }
+    }
+
+    fn category(&self, path: &str) -> Option<Id> {
+        self.category_lookup
+            .get(&lookup_key(path))
+            .copied()
+            .flatten()
+    }
+
+    /// Ligne d'un logiciel de comptes : son tiers, sa catégorie et son
+    /// virement font foi. On ne devine que la catégorie qu'il n'a pas.
+    fn guess_software(&self, line: &BankLine) -> (Assignment, Option<GuessSource>) {
+        let (guessed, source) = self.guess(line);
+        let mut a = Assignment {
+            payee_id: self.payee_lookup.get(&lookup_key(&line.label)).copied(),
+            payment: (line.payment != Payment::None).then_some(line.payment),
+            ..Assignment::default()
+        };
+        if let Some(target) = &line.extra.transfer {
+            a.transfer_account_id = self.account_lookup.get(&lookup_key(target)).copied();
+            return (a, None);
+        }
+        if !line.extra.splits.is_empty() {
+            return (a, None);
+        }
+        if line.category.is_some() {
+            a.category_id = line.category.as_deref().and_then(|c| self.category(c));
+            return (a, a.category_id.map(|_| GuessSource::File));
+        }
+        a.category_id = guessed.category_id;
+        (a, source.filter(|_| guessed.category_id.is_some()))
     }
 
     fn guess_from_label(&self, line: &BankLine) -> (Assignment, Option<GuessSource>) {
@@ -499,6 +571,47 @@ impl Guesser {
     }
 }
 
+/// Clé de comparaison d'un nom (tiers, catégorie, compte).
+fn lookup_key(name: &str) -> String {
+    name.trim().to_lowercase()
+}
+
+/// Les catégories qu'une ligne utilise : la sienne et celles de sa ventilation.
+fn categories_of(line: &BankLine) -> impl Iterator<Item = (&str, i64)> {
+    let own = line
+        .category
+        .as_deref()
+        .filter(|_| line.extra.splits.is_empty())
+        .map(|c| (c, line.amount.cents()));
+    own.into_iter().chain(
+        line.extra
+            .splits
+            .iter()
+            .filter_map(|s| Some((s.category.as_deref()?, s.amount.cents()))),
+    )
+}
+
+/// Note d'une opération venue d'un logiciel de comptes : la sienne, et le
+/// compte d'un virement que Releveo ne connaît pas (rien n'est perdu). Son
+/// tiers y figure s'il n'est pas repris comme tiers.
+fn software_memo(line: &BankLine, payee_known: bool, transfer_known: bool) -> Option<String> {
+    let transfer = line
+        .extra
+        .transfer
+        .as_ref()
+        .filter(|_| !transfer_known)
+        .map(|t| format!("Virement : {t}"));
+    let memo = if payee_known {
+        line.memo.clone()
+    } else {
+        Some(line.full_label()).filter(|l| !l.is_empty())
+    };
+    match (memo, transfer) {
+        (Some(m), Some(t)) => Some(format!("{m} · {t}")),
+        (m, t) => m.or(t),
+    }
+}
+
 /// Compte Releveo associé à ce compte bancaire, sinon un compte dont le numéro
 /// correspond. `(compte, reconnu)`.
 fn detect_account(conn: &Connection, st: &BankStatement) -> Result<(Option<Id>, bool)> {
@@ -515,7 +628,21 @@ fn detect_account(conn: &Connection, st: &BankStatement) -> Result<(Option<Id>, 
     // Le numéro saisi dans HomeBank contient souvent le numéro de compte
     // (que seuls les relevés OFX donnent).
     if !st.account_ref.starts_with("ofx:") {
-        return Ok((None, false));
+        // Un logiciel de comptes donne le nom du compte : le même, sinon rien.
+        let same_name = match &st.account_name {
+            Some(name) => {
+                let mut stmt = conn
+                    .prepare("SELECT id, name FROM accounts WHERE closed = 0 ORDER BY position")?;
+                let rows =
+                    stmt.query_map([], |r| Ok((r.get::<_, Id>(0)?, r.get::<_, String>(1)?)))?;
+                rows.collect::<std::result::Result<Vec<_>, _>>()?
+                    .into_iter()
+                    .find(|(_, n)| lookup_key(n) == lookup_key(name))
+                    .map(|(id, _)| id)
+            }
+            None => None,
+        };
+        return Ok((same_name, false));
     }
     let acct: String = st
         .account_ref
@@ -592,6 +719,8 @@ pub(crate) fn preview(
         Some(id) => crate::schedules::expected(conn, id)?,
         None => Vec::new(),
     };
+    let mut new_categories: Vec<String> = Vec::new();
+    let mut new_payees: Vec<String> = Vec::new();
     let mut used: HashSet<Id> = HashSet::new();
     let mut seen_refs: HashSet<&str> = HashSet::new();
     let mut lines = Vec::with_capacity(st.lines.len());
@@ -640,6 +769,7 @@ pub(crate) fn preview(
         }
 
         let (mut assignment, guess) = match action {
+            LineAction::New if st.software.is_some() => guesser.guess_software(line),
             LineAction::New => guesser.guess(line),
             _ => (Assignment::default(), None),
         };
@@ -647,6 +777,23 @@ pub(crate) fn preview(
         if assignment.transfer_account_id.is_some() && assignment.transfer_account_id == account_id
         {
             assignment.transfer_account_id = None;
+        }
+        // Ce que le fichier nomme et que Releveo n'a pas encore.
+        let from_file = st.software.is_some() && action == LineAction::New;
+        if from_file {
+            let add = |list: &mut Vec<String>, name: &str| {
+                if !list.iter().any(|n| lookup_key(n) == lookup_key(name)) {
+                    list.push(name.trim().to_owned());
+                }
+            };
+            for (path, _) in categories_of(line) {
+                if guesser.category(path).is_none() {
+                    add(&mut new_categories, path);
+                }
+            }
+            if assignment.payee_id.is_none() && !line.label.trim().is_empty() {
+                add(&mut new_payees, &line.label);
+            }
         }
         let expected = match action {
             LineAction::New => schedules
@@ -674,17 +821,25 @@ pub(crate) fn preview(
             payee_id: assignment.payee_id,
             payee: assignment
                 .payee_id
-                .and_then(|id| guesser.payee_names.get(&id).cloned()),
+                .and_then(|id| guesser.payee_names.get(&id).cloned())
+                .or_else(|| Some(line.label.clone()).filter(|l| from_file && !l.trim().is_empty())),
             category_id: assignment.category_id,
             category: assignment
                 .category_id
-                .and_then(|id| guesser.category_names.get(&id).cloned()),
+                .and_then(|id| guesser.category_names.get(&id).cloned())
+                .or_else(|| line.category.clone().filter(|_| from_file)),
             transfer_account_id: assignment.transfer_account_id,
             transfer_account: assignment
                 .transfer_account_id
-                .and_then(|id| guesser.account_names.get(&id).cloned()),
+                .and_then(|id| guesser.account_names.get(&id).cloned())
+                .or_else(|| line.extra.transfer.clone().filter(|_| from_file)),
             guess,
             expected,
+            split_count: if from_file {
+                u32::try_from(line.extra.splits.len()).unwrap_or(u32::MAX)
+            } else {
+                0
+            },
         });
     }
     pool.clear();
@@ -701,6 +856,14 @@ pub(crate) fn preview(
         end: st.end.map(|d| d.to_string()),
         closing_balance: st.closing.map(|(m, _)| m.cents()),
         closing_on: st.closing.map(|(_, d)| d.to_string()),
+        software: st.software.is_some(),
+        opening_balance: st
+            .software
+            .as_ref()
+            .and_then(|s| s.opening)
+            .map(Money::cents),
+        new_categories,
+        new_payees,
         account_id,
         account_known,
         new_count: count(LineAction::New),
@@ -711,6 +874,57 @@ pub(crate) fn preview(
 }
 
 impl Writer<'_> {
+    /// Crée les tiers et les catégories que nomment les lignes à importer.
+    /// Une catégorie principale nouvelle est un revenu si ses opérations
+    /// rapportent plus qu'elles ne coûtent.
+    fn create_missing(&self, st: &BankStatement, lines: &[(&BankLine, bool)]) -> Result<()> {
+        let mut net: HashMap<String, i64> = HashMap::new();
+        for (path, cents) in st.lines.iter().flat_map(categories_of) {
+            let top = path.split(':').next().unwrap_or_default();
+            *net.entry(lookup_key(top)).or_default() += cents;
+        }
+        let guesser = Guesser::load(self.tx)?;
+        let mut known: HashMap<String, Id> = guesser
+            .category_names
+            .iter()
+            .map(|(id, name)| (lookup_key(name), *id))
+            .collect();
+        let mut payees = guesser.payee_lookup.clone();
+        for (line, _) in lines.iter().filter(|(_, wanted)| *wanted) {
+            for (path, _) in categories_of(line) {
+                if guesser.category(path).is_some() || known.contains_key(&lookup_key(path)) {
+                    continue;
+                }
+                let (top, child) = match path.split_once(':') {
+                    Some((top, child)) => (top, Some(child)),
+                    None => (path, None),
+                };
+                let kind = if net.get(&lookup_key(top)).is_some_and(|n| *n > 0) {
+                    CategoryKind::Income
+                } else {
+                    CategoryKind::Expense
+                };
+                let top_id = match known.get(&lookup_key(top)) {
+                    Some(id) => *id,
+                    None => {
+                        let id = self.create_category(top, None, kind)?;
+                        known.insert(lookup_key(top), id);
+                        id
+                    }
+                };
+                if let Some(child) = child {
+                    let id = self.create_category(child, Some(top_id), kind)?;
+                    known.insert(lookup_key(path), id);
+                }
+            }
+            let name = line.label.trim();
+            if !name.is_empty() && !payees.contains_key(&lookup_key(name)) {
+                payees.insert(lookup_key(name), self.payee_by_name(name)?);
+            }
+        }
+        Ok(())
+    }
+
     /// Importe un relevé selon les choix de l'utilisateur.
     pub fn import_bank_statement(
         &self,
@@ -740,7 +954,37 @@ impl Writer<'_> {
             ));
         }
 
-        let preview = preview(self.tx, st, Some(plan.account_id))?;
+        let mut preview = preview(self.tx, st, Some(plan.account_id))?;
+        if plan.create_missing && st.software.is_some() {
+            let lines: Vec<(&BankLine, bool)> = st
+                .lines
+                .iter()
+                .zip(&preview.lines)
+                .map(|(line, p)| {
+                    let new = match p.action {
+                        LineAction::New => true,
+                        LineAction::Matched => plan.force_new.contains(&p.index),
+                        LineAction::Duplicate => false,
+                    };
+                    (line, new && !plan.skip.contains(&p.index))
+                })
+                .collect();
+            self.create_missing(st, &lines)?;
+            preview = self::preview(self.tx, st, Some(plan.account_id))?;
+        }
+        // Le solde initial du logiciel d'origine, pour un compte qui n'en a pas
+        // et dont Releveo ne connaît encore aucune opération propre (au plus
+        // des moitiés de virements venues d'un autre compte).
+        if let Some(opening) = st.software.as_ref().and_then(|s| s.opening) {
+            self.tx.execute(
+                "UPDATE accounts SET initial_balance = ?2
+                 WHERE id = ?1 AND initial_balance = 0
+                   AND NOT EXISTS (SELECT 1 FROM transactions t
+                                   WHERE t.account_id = ?1 AND t.transfer_id IS NULL)",
+                params![plan.account_id, opening.cents()],
+            )?;
+        }
+        let guesser = Guesser::load(self.tx)?;
         let mut outcome = ImportOutcome {
             account_id: plan.account_id,
             ..ImportOutcome::default()
@@ -769,25 +1013,61 @@ impl Writer<'_> {
                          WHERE id = ?1",
                         params![existing.id, line.bank_ref, line.full_label()],
                     )?;
+                    // Pointée ou rapprochée dans le logiciel d'origine : jamais
+                    // en arrière.
+                    match line.extra.status {
+                        Some(Status::Reconciled) => {
+                            self.tx.execute(
+                                "UPDATE transactions SET status = 'reconciled'
+                                 WHERE id = ?1 AND status IN ('none', 'cleared')",
+                                [existing.id],
+                            )?;
+                        }
+                        Some(Status::Cleared) => {
+                            self.tx.execute(
+                                "UPDATE transactions SET status = 'cleared'
+                                 WHERE id = ?1 AND status = 'none'",
+                                [existing.id],
+                            )?;
+                        }
+                        _ => {}
+                    }
                     outcome.linked += 1;
                 }
                 LineAction::New => {
+                    // Le tiers du fichier est un vrai tiers : inutile de le
+                    // répéter dans la note.
+                    let memo = if st.software.is_some() {
+                        software_memo(line, p.payee_id.is_some(), p.transfer_account_id.is_some())
+                    } else {
+                        Some(line.full_label())
+                    };
+                    let splits = line
+                        .extra
+                        .splits
+                        .iter()
+                        .map(|s| NewSplit {
+                            category_id: s.category.as_deref().and_then(|c| guesser.category(c)),
+                            amount: s.amount,
+                            memo: s.memo.clone(),
+                        })
+                        .collect();
                     let id = self.insert_transaction(&NewTransaction {
                         account_id: plan.account_id,
                         date: line.date,
                         amount: line.amount,
-                        status: Status::None,
+                        status: line.extra.status.unwrap_or(Status::None),
                         pending: false,
                         payment: p.payment.parse().unwrap_or(line.payment),
                         number: line.number.clone(),
                         payee_id: p.payee_id,
                         category_id: p.category_id,
-                        memo: Some(line.full_label()),
+                        memo,
                         raw_label: Some(line.full_label()),
                         flag: None,
                         bank_ref: line.bank_ref.clone(),
                         external_id: None,
-                        splits: Vec::new(),
+                        splits,
                         tag_ids: Vec::new(),
                     })?;
                     let source = match p.guess {
@@ -815,6 +1095,9 @@ impl Writer<'_> {
                         outcome.schedules += 1;
                     }
                     outcome.created += 1;
+                    if line.extra.status.is_none() {
+                        outcome.to_check += 1;
+                    }
                 }
             }
             let month = YearMonth::of(line.date);

@@ -11,6 +11,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { AccountDialog } from "@/features/comptes/account-dialog";
 import { CsvMappingPanel } from "@/features/import-bancaire/csv-mapping";
 import { PAYMENTS } from "@/features/releves/payments";
 import { useAccounts, useBankImportPreview, useImportBankFile } from "@/features/wallet/queries";
@@ -47,8 +48,14 @@ function period(start: string | null, end: string | null) {
   return `du ${f(start, start.slice(0, 4) !== end.slice(0, 4))} au ${f(end, true)}`;
 }
 
+const NEW_ACCOUNT = "nouveau";
+
+const plural = (n: number, one: string, many: string) => `${n} ${n > 1 ? many : one}`;
+
 type Choices = {
   remember: boolean[];
+  /** Créer les tiers et catégories du fichier qui manquent (oui par défaut). */
+  createMissing: boolean[];
   /** Clé `relevé:ligne`. */
   skip: Set<string>;
   forceNew: Set<string>;
@@ -56,6 +63,7 @@ type Choices = {
 
 function LineRow({
   line,
+  withYear,
   currency,
   included,
   forced,
@@ -63,6 +71,8 @@ function LineRow({
   onForce,
 }: {
   line: ImportLine;
+  /** Le fichier couvre plusieurs années : dates complètes. */
+  withYear: boolean;
   currency: string;
   included: boolean;
   forced: boolean;
@@ -89,7 +99,9 @@ function LineRow({
           className="size-4 accent-primary"
         />
       )}
-      <span className="tabular">{formatShortDay(line.date)}</span>
+      <span className="tabular">
+        {withYear ? line.date.split("-").reverse().join("/") : formatShortDay(line.date)}
+      </span>
       <span className="min-w-0">
         <span className={cn("block truncate", !included && "line-through")}>{line.label}</span>
         {paymentLabel(line.payment) && line.payment !== "none" && (
@@ -136,7 +148,9 @@ function LineRow({
                 line.payee,
                 line.transferAccount
                   ? `Virement avec ${line.transferAccount}`
-                  : line.category?.replace(":", " / "),
+                  : line.splitCount > 0
+                    ? `Ventilée en ${line.splitCount}`
+                    : line.category?.replace(":", " / "),
               ]
                 .filter(Boolean)
                 .join(" · ") || <span className="text-muted-foreground">À catégoriser</span>}
@@ -189,6 +203,7 @@ function StatementSection({
   setChoices: (update: (c: Choices) => Choices) => void;
   onAccount: (id: number) => void;
 }) {
+  const [creating, setCreating] = useState(false);
   const accounts = useAccounts();
   const open = (accounts.data ?? []).filter((a) => !a.closed);
   const [showDuplicates, setShowDuplicates] = useState(false);
@@ -218,12 +233,21 @@ function StatementSection({
               <Amount cents={st.closingBalance} currency={currency} className="text-foreground" />
             </p>
           )}
+          {st.openingBalance !== null && st.openingBalance !== 0 && (
+            <p className="text-xs text-muted-foreground">
+              Solde initial dans le fichier :{" "}
+              <Amount cents={st.openingBalance} currency={currency} className="text-foreground" />
+            </p>
+          )}
         </div>
         <label className="flex items-center gap-2 text-sm">
           <span className="text-muted-foreground">Dans le compte</span>
           <select
             value={st.accountId ?? ""}
-            onChange={(e) => onAccount(Number(e.target.value))}
+            onChange={(e) => {
+              if (e.target.value === NEW_ACCOUNT) setCreating(true);
+              else onAccount(Number(e.target.value));
+            }}
             className={cn(
               "h-8 rounded-md border bg-transparent px-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring",
               st.accountId === null ? "border-expense/60" : "border-input",
@@ -237,9 +261,24 @@ function StatementSection({
                 {a.name}
               </option>
             ))}
+            <option value={NEW_ACCOUNT}>Nouveau compte…</option>
           </select>
         </label>
       </div>
+      {creating && (
+        <AccountDialog
+          preset={{
+            name: st.accountName ?? "",
+            kind: /livret|épargne|epargne/i.test(st.accountName ?? "")
+              ? "savings"
+              : (st.kind ?? undefined),
+            initialBalance: st.openingBalance,
+          }}
+          ownCategories={st.software}
+          onClose={() => setCreating(false)}
+          onSaved={onAccount}
+        />
+      )}
 
       {st.accountId !== null &&
         (st.accountKnown ? (
@@ -265,6 +304,31 @@ function StatementSection({
             {rememberLabel(st, format)}
           </label>
         ))}
+
+      {(st.newCategories.length > 0 || st.newPayees.length > 0) && (
+        <label className="-mt-1 flex items-center gap-2 text-xs text-muted-foreground">
+          <input
+            type="checkbox"
+            checked={choices.createMissing[si] ?? true}
+            onChange={(e) =>
+              setChoices((c) => {
+                const createMissing = [...c.createMissing];
+                createMissing[si] = e.target.checked;
+                return { ...c, createMissing };
+              })
+            }
+            className="size-3.5 accent-primary"
+          />
+          Créer dans Releveo ce qui manque :{" "}
+          {[
+            st.newCategories.length > 0 &&
+              plural(st.newCategories.length, "catégorie", "catégories"),
+            st.newPayees.length > 0 && `${st.newPayees.length} tiers`,
+          ]
+            .filter(Boolean)
+            .join(" et ")}
+        </label>
+      )}
 
       <p className="flex flex-wrap gap-x-4 gap-y-1 text-[13px]">
         <span>
@@ -294,6 +358,7 @@ function StatementSection({
           <LineRow
             key={l.index}
             line={l}
+            withYear={st.start?.slice(0, 4) !== st.end?.slice(0, 4)}
             currency={currency}
             included={!choices.skip.has(key(l))}
             forced={choices.forceNew.has(key(l))}
@@ -330,6 +395,7 @@ export function BankImportDialog({
   const importer = useImportBankFile();
   const [choices, setChoices] = useState<Choices>({
     remember: [],
+    createMissing: [],
     skip: new Set(),
     forceNew: new Set(),
   });
@@ -377,6 +443,7 @@ export function BankImportDialog({
         statement: si,
         accountId: st.accountId ?? 0,
         remember: !st.accountKnown && (choices.remember[si] ?? true),
+        createMissing: st.software && (choices.createMissing[si] ?? true),
         skip: indexes(choices.skip),
         forceNew: indexes(choices.forceNew),
       };
@@ -390,8 +457,10 @@ export function BankImportDialog({
         <DialogHeader>
           <DialogTitle>Importer un relevé</DialogTitle>
           <DialogDescription>
-            {preview.data?.fileName ?? "Lecture du fichier…"} · Les nouvelles opérations arrivent à
-            pointer ; celles que tu avais déjà saisies sont reliées, sans doublon.
+            {preview.data?.fileName ?? "Lecture du fichier…"} ·{" "}
+            {statements.some((s) => s.software)
+              ? "Export d'un logiciel de comptes : tiers, catégories et virements sont repris, et ce qui y était rapproché le reste."
+              : "Les nouvelles opérations arrivent à pointer ; celles que tu avais déjà saisies sont reliées, sans doublon."}
           </DialogDescription>
         </DialogHeader>
 

@@ -1,0 +1,30 @@
+!Type:Bank
+D01/08'1999
+T0.00
+CX
+PSolde initial
+L[Compte Principal]
+^
+D28/08'1999
+CX
+T-152.45
+PCamille
+L[Livret Bleu]
+^
+D03/09'1999
+C*
+T-80.00
+PHypermarché
+LAlimentation:Épicerie
+SAlimentation:Épicerie
+Ecourses
+$-60.00
+SMaison
+$-20.00
+^
+D05/09'1999
+N1042
+T-1,120.50
+PGarage Martin
+LAuto:Entretien:Pneus
+^

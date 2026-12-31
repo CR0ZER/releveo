@@ -4,14 +4,22 @@ import { useState } from "react";
 import { AppIcon } from "@/components/brand/logo";
 import { Button } from "@/components/ui/button";
 import { AccountDialog } from "@/features/comptes/account-dialog";
+import { chooseMoneyFile } from "@/features/import-bancaire/request";
 import { type ImportReport, useImportHomebank } from "@/features/wallet/queries";
 import { errorMessage } from "@/lib/errors";
 
 /**
- * Premier lancement : le portefeuille est vide. On propose de reprendre tout
- * l'historique depuis HomeBank.
+ * Premier lancement : le portefeuille est vide. On propose de reprendre
+ * l'historique de HomeBank ou de Microsoft Money, ou de partir de zéro.
  */
-export function HomebankImport({ onImported }: { onImported: (report: ImportReport) => void }) {
+export function HomebankImport({
+  onImported,
+  onMoney,
+}: {
+  onImported: (report: ImportReport) => void;
+  /** Export QIF choisi : la page ouvre la fenêtre d'import. */
+  onMoney: (path: string) => void;
+}) {
   const importer = useImportHomebank();
   const [creating, setCreating] = useState(false);
 
@@ -26,17 +34,31 @@ export function HomebankImport({ onImported }: { onImported: (report: ImportRepo
     importer.mutate(path, { onSuccess: onImported });
   };
 
+  const chooseMoney = async () => {
+    const path = await chooseMoneyFile();
+    if (path) onMoney(path);
+  };
+
   return (
     <div className="mx-auto flex min-h-full max-w-xl flex-col items-start justify-center gap-8 px-8 py-16">
       <AppIcon className="size-16" />
       <div className="flex flex-col gap-3">
         <h1 className="font-display text-[40px] leading-[1.05] font-semibold tracking-[-0.035em]">
-          Reprends ton historique HomeBank
+          Reprends ton historique
         </h1>
         <p className="text-[15px] leading-relaxed text-muted-foreground">
-          Choisis ton fichier <span className="font-medium text-foreground">.xhb</span>. Releveo en
-          importe les comptes, les opérations, les catégories, les tiers, les règles et les
-          échéances. Ton fichier HomeBank n'est pas modifié, et tout reste sur ton PC.
+          <span className="font-medium text-foreground">Depuis HomeBank</span>, choisis ton fichier
+          .xhb : comptes, opérations, catégories, tiers, règles et échéances sont repris.
+        </p>
+        <p className="text-[15px] leading-relaxed text-muted-foreground">
+          <span className="font-medium text-foreground">Depuis Microsoft Money</span>, exporte
+          chaque compte en QIF (Fichier, puis Exporter), et importe-les l'un après l'autre :
+          opérations, catégories, tiers et virements sont repris.
+        </p>
+        <p className="text-[15px] leading-relaxed text-muted-foreground">
+          <span className="font-medium text-foreground">De zéro</span>, Releveo te prépare des
+          catégories courantes. Dans tous les cas, tes fichiers ne sont pas modifiés et tout reste
+          sur ton PC.
         </p>
       </div>
 
@@ -54,10 +76,19 @@ export function HomebankImport({ onImported }: { onImported: (report: ImportRepo
           <Button
             size="lg"
             variant="outline"
+            onClick={() => void chooseMoney()}
+            className="h-11 rounded-lg px-5 text-[15px]"
+          >
+            <FileUp />
+            Choisir un export Money
+          </Button>
+          <Button
+            size="lg"
+            variant="outline"
             onClick={() => setCreating(true)}
             className="h-11 rounded-lg px-5 text-[15px]"
           >
-            Ou partir de zéro : créer un compte
+            Partir de zéro : créer un compte
           </Button>
         </div>
       )}

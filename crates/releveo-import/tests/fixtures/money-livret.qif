@@ -1,0 +1,37 @@
+!Type:Bank
+D27/08'1999
+T150.00
+CX
+PSolde initial
+L[Livret Bleu]
+^
+D28/08'1999
+CX
+T152.45
+PCamille
+L[Compte Principal]
+^
+D01/01'2002
+CX
+T2.66
+PBanque du Lac
+LRevenus d'investissement:Intérêts
+^
+D18/02'2003
+CX
+Mcadeau de Noël
+T1,000.00
+PTante Jeanne
+LAutres revenus:Cadeaux reçus
+^
+D31/12'2003
+CX
+T12.10
+PBanque du Lac
+LRevenus d'investissement:Intérêts
+^
+D10/01'2004
+T-40.00
+PCamille
+L[Ancien compte]
+^

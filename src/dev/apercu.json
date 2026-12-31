@@ -227,6 +227,7 @@
                 "payee": null,
                 "payeeId": null,
                 "payment": "debit_card",
+                "splitCount": 0,
                 "transferAccount": null,
                 "transferAccountId": null
               },
@@ -244,6 +245,7 @@
                 "payee": "Employeur",
                 "payeeId": 2,
                 "payment": "bank_transfer",
+                "splitCount": 0,
                 "transferAccount": null,
                 "transferAccountId": null
               },
@@ -261,6 +263,7 @@
                 "payee": null,
                 "payeeId": null,
                 "payment": "direct_debit",
+                "splitCount": 0,
                 "transferAccount": null,
                 "transferAccountId": null
               },
@@ -278,6 +281,7 @@
                 "payee": null,
                 "payeeId": null,
                 "payment": "debit_card",
+                "splitCount": 0,
                 "transferAccount": null,
                 "transferAccountId": null
               },
@@ -295,12 +299,17 @@
                 "payee": null,
                 "payeeId": null,
                 "payment": "debit_card",
+                "splitCount": 0,
                 "transferAccount": null,
                 "transferAccountId": null
               }
             ],
             "matchedCount": 0,
+            "newCategories": [],
             "newCount": 5,
+            "newPayees": [],
+            "openingBalance": null,
+            "software": false,
             "start": "2026-11-02"
           }
         ]
@@ -410,6 +419,7 @@
                 "payee": null,
                 "payeeId": null,
                 "payment": "debit_card",
+                "splitCount": 0,
                 "transferAccount": null,
                 "transferAccountId": null
               },
@@ -427,6 +437,7 @@
                 "payee": "Employeur",
                 "payeeId": 2,
                 "payment": "bank_transfer",
+                "splitCount": 0,
                 "transferAccount": null,
                 "transferAccountId": null
               },
@@ -444,6 +455,7 @@
                 "payee": null,
                 "payeeId": null,
                 "payment": "direct_debit",
+                "splitCount": 0,
                 "transferAccount": null,
                 "transferAccountId": null
               },
@@ -461,6 +473,7 @@
                 "payee": null,
                 "payeeId": null,
                 "payment": "debit_card",
+                "splitCount": 0,
                 "transferAccount": null,
                 "transferAccountId": null
               },
@@ -478,12 +491,17 @@
                 "payee": null,
                 "payeeId": null,
                 "payment": "debit_card",
+                "splitCount": 0,
                 "transferAccount": null,
                 "transferAccountId": null
               }
             ],
             "matchedCount": 1,
+            "newCategories": [],
             "newCount": 4,
+            "newPayees": [],
+            "openingBalance": null,
+            "software": false,
             "start": "2026-11-02"
           }
         ]
@@ -521,6 +539,7 @@
                 "payee": null,
                 "payeeId": null,
                 "payment": "debit_card",
+                "splitCount": 0,
                 "transferAccount": null,
                 "transferAccountId": null
               },
@@ -538,6 +557,7 @@
                 "payee": "Employeur",
                 "payeeId": 2,
                 "payment": "bank_transfer",
+                "splitCount": 0,
                 "transferAccount": null,
                 "transferAccountId": null
               },
@@ -555,6 +575,7 @@
                 "payee": null,
                 "payeeId": null,
                 "payment": "debit_card",
+                "splitCount": 0,
                 "transferAccount": null,
                 "transferAccountId": null
               },
@@ -572,6 +593,7 @@
                 "payee": null,
                 "payeeId": null,
                 "payment": "direct_debit",
+                "splitCount": 0,
                 "transferAccount": null,
                 "transferAccountId": null
               },
@@ -589,6 +611,7 @@
                 "payee": "Supermarché",
                 "payeeId": 1,
                 "payment": "debit_card",
+                "splitCount": 0,
                 "transferAccount": null,
                 "transferAccountId": null
               },
@@ -606,6 +629,7 @@
                 "payee": null,
                 "payeeId": null,
                 "payment": "debit_card",
+                "splitCount": 0,
                 "transferAccount": null,
                 "transferAccountId": null
               },
@@ -623,12 +647,17 @@
                 "payee": null,
                 "payeeId": null,
                 "payment": "fee",
+                "splitCount": 0,
                 "transferAccount": null,
                 "transferAccountId": null
               }
             ],
             "matchedCount": 0,
+            "newCategories": [],
             "newCount": 7,
+            "newPayees": [],
+            "openingBalance": null,
+            "software": false,
             "start": "2026-11-01"
           }
         ]
@@ -671,6 +700,7 @@
                 "payee": null,
                 "payeeId": null,
                 "payment": "debit_card",
+                "splitCount": 0,
                 "transferAccount": null,
                 "transferAccountId": null
               },
@@ -688,6 +718,7 @@
                 "payee": "Employeur",
                 "payeeId": 2,
                 "payment": "bank_transfer",
+                "splitCount": 0,
                 "transferAccount": null,
                 "transferAccountId": null
               },
@@ -712,6 +743,7 @@
                 "payee": null,
                 "payeeId": null,
                 "payment": "debit_card",
+                "splitCount": 0,
                 "transferAccount": null,
                 "transferAccountId": null
               },
@@ -729,6 +761,7 @@
                 "payee": null,
                 "payeeId": null,
                 "payment": "direct_debit",
+                "splitCount": 0,
                 "transferAccount": null,
                 "transferAccountId": null
               },
@@ -746,6 +779,7 @@
                 "payee": "Supermarché",
                 "payeeId": 1,
                 "payment": "debit_card",
+                "splitCount": 0,
                 "transferAccount": null,
                 "transferAccountId": null
               },
@@ -770,6 +804,7 @@
                 "payee": null,
                 "payeeId": null,
                 "payment": "debit_card",
+                "splitCount": 0,
                 "transferAccount": null,
                 "transferAccountId": null
               },
@@ -787,13 +822,270 @@
                 "payee": null,
                 "payeeId": null,
                 "payment": "fee",
+                "splitCount": 0,
                 "transferAccount": null,
                 "transferAccountId": null
               }
             ],
             "matchedCount": 3,
+            "newCategories": [],
             "newCount": 4,
+            "newPayees": [],
+            "openingBalance": null,
+            "software": false,
             "start": "2026-11-01"
+          }
+        ]
+      }
+    },
+    "money-livret.qif": {
+      "auto": {
+        "csv": null,
+        "fileName": "money-livret.qif",
+        "format": "QIF",
+        "statements": [
+          {
+            "accountHint": "",
+            "accountId": null,
+            "accountKnown": false,
+            "accountName": "Livret Bleu",
+            "closingBalance": null,
+            "closingOn": null,
+            "currency": null,
+            "duplicateCount": 0,
+            "end": "2004-01-10",
+            "kind": "bank",
+            "lines": [
+              {
+                "action": "new",
+                "amount": 15245,
+                "category": null,
+                "categoryId": null,
+                "date": "1999-08-28",
+                "existing": null,
+                "expected": null,
+                "guess": null,
+                "index": 0,
+                "label": "Camille",
+                "payee": "Camille",
+                "payeeId": null,
+                "payment": "none",
+                "splitCount": 0,
+                "transferAccount": "Compte Principal",
+                "transferAccountId": null
+              },
+              {
+                "action": "new",
+                "amount": 266,
+                "category": "Revenus d'investissement:Intérêts",
+                "categoryId": null,
+                "date": "2002-01-01",
+                "existing": null,
+                "expected": null,
+                "guess": null,
+                "index": 1,
+                "label": "Banque du Lac",
+                "payee": "Banque du Lac",
+                "payeeId": null,
+                "payment": "none",
+                "splitCount": 0,
+                "transferAccount": null,
+                "transferAccountId": null
+              },
+              {
+                "action": "new",
+                "amount": 100000,
+                "category": "Autres revenus:Cadeaux reçus",
+                "categoryId": null,
+                "date": "2003-02-18",
+                "existing": null,
+                "expected": null,
+                "guess": null,
+                "index": 2,
+                "label": "Tante Jeanne cadeau de Noël",
+                "payee": "Tante Jeanne",
+                "payeeId": null,
+                "payment": "none",
+                "splitCount": 0,
+                "transferAccount": null,
+                "transferAccountId": null
+              },
+              {
+                "action": "new",
+                "amount": 1210,
+                "category": "Revenus d'investissement:Intérêts",
+                "categoryId": null,
+                "date": "2003-12-31",
+                "existing": null,
+                "expected": null,
+                "guess": null,
+                "index": 3,
+                "label": "Banque du Lac",
+                "payee": "Banque du Lac",
+                "payeeId": null,
+                "payment": "none",
+                "splitCount": 0,
+                "transferAccount": null,
+                "transferAccountId": null
+              },
+              {
+                "action": "new",
+                "amount": -4000,
+                "category": null,
+                "categoryId": null,
+                "date": "2004-01-10",
+                "existing": null,
+                "expected": null,
+                "guess": null,
+                "index": 4,
+                "label": "Camille",
+                "payee": "Camille",
+                "payeeId": null,
+                "payment": "none",
+                "splitCount": 0,
+                "transferAccount": "Ancien compte",
+                "transferAccountId": null
+              }
+            ],
+            "matchedCount": 0,
+            "newCategories": [
+              "Revenus d'investissement:Intérêts",
+              "Autres revenus:Cadeaux reçus"
+            ],
+            "newCount": 5,
+            "newPayees": [
+              "Camille",
+              "Banque du Lac",
+              "Tante Jeanne"
+            ],
+            "openingBalance": 15000,
+            "software": true,
+            "start": "1999-08-28"
+          }
+        ]
+      },
+      "courant": {
+        "csv": null,
+        "fileName": "money-livret.qif",
+        "format": "QIF",
+        "statements": [
+          {
+            "accountHint": "",
+            "accountId": 1,
+            "accountKnown": false,
+            "accountName": "Livret Bleu",
+            "closingBalance": null,
+            "closingOn": null,
+            "currency": null,
+            "duplicateCount": 0,
+            "end": "2004-01-10",
+            "kind": "bank",
+            "lines": [
+              {
+                "action": "new",
+                "amount": 15245,
+                "category": null,
+                "categoryId": null,
+                "date": "1999-08-28",
+                "existing": null,
+                "expected": null,
+                "guess": null,
+                "index": 0,
+                "label": "Camille",
+                "payee": "Camille",
+                "payeeId": null,
+                "payment": "none",
+                "splitCount": 0,
+                "transferAccount": "Compte Principal",
+                "transferAccountId": null
+              },
+              {
+                "action": "new",
+                "amount": 266,
+                "category": "Revenus d'investissement:Intérêts",
+                "categoryId": null,
+                "date": "2002-01-01",
+                "existing": null,
+                "expected": null,
+                "guess": null,
+                "index": 1,
+                "label": "Banque du Lac",
+                "payee": "Banque du Lac",
+                "payeeId": null,
+                "payment": "none",
+                "splitCount": 0,
+                "transferAccount": null,
+                "transferAccountId": null
+              },
+              {
+                "action": "new",
+                "amount": 100000,
+                "category": "Autres revenus:Cadeaux reçus",
+                "categoryId": null,
+                "date": "2003-02-18",
+                "existing": null,
+                "expected": null,
+                "guess": null,
+                "index": 2,
+                "label": "Tante Jeanne cadeau de Noël",
+                "payee": "Tante Jeanne",
+                "payeeId": null,
+                "payment": "none",
+                "splitCount": 0,
+                "transferAccount": null,
+                "transferAccountId": null
+              },
+              {
+                "action": "new",
+                "amount": 1210,
+                "category": "Revenus d'investissement:Intérêts",
+                "categoryId": null,
+                "date": "2003-12-31",
+                "existing": null,
+                "expected": null,
+                "guess": null,
+                "index": 3,
+                "label": "Banque du Lac",
+                "payee": "Banque du Lac",
+                "payeeId": null,
+                "payment": "none",
+                "splitCount": 0,
+                "transferAccount": null,
+                "transferAccountId": null
+              },
+              {
+                "action": "new",
+                "amount": -4000,
+                "category": null,
+                "categoryId": null,
+                "date": "2004-01-10",
+                "existing": null,
+                "expected": null,
+                "guess": null,
+                "index": 4,
+                "label": "Camille",
+                "payee": "Camille",
+                "payeeId": null,
+                "payment": "none",
+                "splitCount": 0,
+                "transferAccount": "Ancien compte",
+                "transferAccountId": null
+              }
+            ],
+            "matchedCount": 0,
+            "newCategories": [
+              "Revenus d'investissement:Intérêts",
+              "Autres revenus:Cadeaux reçus"
+            ],
+            "newCount": 5,
+            "newPayees": [
+              "Camille",
+              "Banque du Lac",
+              "Tante Jeanne"
+            ],
+            "openingBalance": 15000,
+            "software": true,
+            "start": "1999-08-28"
           }
         ]
       }
@@ -827,16 +1119,17 @@
                 "guess": "file",
                 "index": 0,
                 "label": "Supermarché du Centre Courses de la semaine",
-                "payee": null,
+                "payee": "Supermarché du Centre",
                 "payeeId": null,
                 "payment": "none",
+                "splitCount": 0,
                 "transferAccount": null,
                 "transferAccountId": null
               },
               {
                 "action": "new",
                 "amount": -12000,
-                "category": null,
+                "category": "Auto:Entretien",
                 "categoryId": null,
                 "date": "2026-10-05",
                 "existing": null,
@@ -844,9 +1137,10 @@
                 "guess": null,
                 "index": 1,
                 "label": "Garage Martin",
-                "payee": null,
+                "payee": "Garage Martin",
                 "payeeId": null,
                 "payment": "check",
+                "splitCount": 0,
                 "transferAccount": null,
                 "transferAccountId": null
               },
@@ -861,10 +1155,11 @@
                 "guess": null,
                 "index": 2,
                 "label": "Virement épargne",
-                "payee": null,
+                "payee": "Virement épargne",
                 "payeeId": null,
                 "payment": "none",
-                "transferAccount": null,
+                "splitCount": 0,
+                "transferAccount": "Livret A",
                 "transferAccountId": null
               },
               {
@@ -878,9 +1173,10 @@
                 "guess": null,
                 "index": 3,
                 "label": "Hypermarché",
-                "payee": null,
+                "payee": "Hypermarché",
                 "payeeId": null,
                 "payment": "none",
+                "splitCount": 2,
                 "transferAccount": null,
                 "transferAccountId": null
               },
@@ -895,15 +1191,29 @@
                 "guess": "file",
                 "index": 4,
                 "label": "Employeur SA",
-                "payee": "Employeur",
-                "payeeId": 2,
+                "payee": "Employeur SA",
+                "payeeId": null,
                 "payment": "none",
+                "splitCount": 0,
                 "transferAccount": null,
                 "transferAccountId": null
               }
             ],
             "matchedCount": 0,
+            "newCategories": [
+              "Auto:Entretien",
+              "Maison"
+            ],
             "newCount": 5,
+            "newPayees": [
+              "Supermarché du Centre",
+              "Garage Martin",
+              "Virement épargne",
+              "Hypermarché",
+              "Employeur SA"
+            ],
+            "openingBalance": 125000,
+            "software": true,
             "start": "2026-10-03"
           },
           {
@@ -929,15 +1239,22 @@
                 "guess": null,
                 "index": 0,
                 "label": "Virement épargne",
-                "payee": null,
+                "payee": "Virement épargne",
                 "payeeId": null,
                 "payment": "none",
-                "transferAccount": null,
+                "splitCount": 0,
+                "transferAccount": "Compte chèques",
                 "transferAccountId": null
               }
             ],
             "matchedCount": 0,
+            "newCategories": [],
             "newCount": 1,
+            "newPayees": [
+              "Virement épargne"
+            ],
+            "openingBalance": 300000,
+            "software": true,
             "start": "2026-10-10"
           }
         ]
@@ -970,16 +1287,17 @@
                 "guess": "file",
                 "index": 0,
                 "label": "Supermarché du Centre Courses de la semaine",
-                "payee": null,
+                "payee": "Supermarché du Centre",
                 "payeeId": null,
                 "payment": "none",
+                "splitCount": 0,
                 "transferAccount": null,
                 "transferAccountId": null
               },
               {
                 "action": "new",
                 "amount": -12000,
-                "category": null,
+                "category": "Auto:Entretien",
                 "categoryId": null,
                 "date": "2026-10-05",
                 "existing": null,
@@ -987,9 +1305,10 @@
                 "guess": null,
                 "index": 1,
                 "label": "Garage Martin",
-                "payee": null,
+                "payee": "Garage Martin",
                 "payeeId": null,
                 "payment": "check",
+                "splitCount": 0,
                 "transferAccount": null,
                 "transferAccountId": null
               },
@@ -1004,10 +1323,11 @@
                 "guess": null,
                 "index": 2,
                 "label": "Virement épargne",
-                "payee": null,
+                "payee": "Virement épargne",
                 "payeeId": null,
                 "payment": "none",
-                "transferAccount": null,
+                "splitCount": 0,
+                "transferAccount": "Livret A",
                 "transferAccountId": null
               },
               {
@@ -1021,9 +1341,10 @@
                 "guess": null,
                 "index": 3,
                 "label": "Hypermarché",
-                "payee": null,
+                "payee": "Hypermarché",
                 "payeeId": null,
                 "payment": "none",
+                "splitCount": 2,
                 "transferAccount": null,
                 "transferAccountId": null
               },
@@ -1038,15 +1359,29 @@
                 "guess": "file",
                 "index": 4,
                 "label": "Employeur SA",
-                "payee": "Employeur",
-                "payeeId": 2,
+                "payee": "Employeur SA",
+                "payeeId": null,
                 "payment": "none",
+                "splitCount": 0,
                 "transferAccount": null,
                 "transferAccountId": null
               }
             ],
             "matchedCount": 0,
+            "newCategories": [
+              "Auto:Entretien",
+              "Maison"
+            ],
             "newCount": 5,
+            "newPayees": [
+              "Supermarché du Centre",
+              "Garage Martin",
+              "Virement épargne",
+              "Hypermarché",
+              "Employeur SA"
+            ],
+            "openingBalance": 125000,
+            "software": true,
             "start": "2026-10-03"
           },
           {
@@ -1072,15 +1407,22 @@
                 "guess": null,
                 "index": 0,
                 "label": "Virement épargne",
-                "payee": null,
+                "payee": "Virement épargne",
                 "payeeId": null,
                 "payment": "none",
-                "transferAccount": null,
+                "splitCount": 0,
+                "transferAccount": "Compte chèques",
                 "transferAccountId": null
               }
             ],
             "matchedCount": 0,
+            "newCategories": [],
             "newCount": 1,
+            "newPayees": [
+              "Virement épargne"
+            ],
+            "openingBalance": 300000,
+            "software": true,
             "start": "2026-10-10"
           }
         ]

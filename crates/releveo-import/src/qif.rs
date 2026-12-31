@@ -12,11 +12,19 @@
 //! Le format n'impose ni l'ordre des dates (jj/mm ou mm/jj, années sur 2
 //! chiffres avec une apostrophe) ni le séparateur décimal : les deux sont
 //! devinés sur l'ensemble du fichier. Les comptes de placement, les listes de
-//! catégories et les opérations mémorisées sont ignorés. Les ventilations sont
-//! importées comme une seule opération, de leur montant total.
+//! catégories et les opérations mémorisées sont ignorés.
+//!
+//! L'export « un compte à la fois » de Money n'a pas de bloc `!Account` : le
+//! nom du compte ne figure que dans son solde initial, écrit comme un virement
+//! du compte vers lui-même (`L[Livret A]`).
+//!
+//! Un fichier qui donne des catégories ou des virements vient d'un logiciel de
+//! comptes : ses tiers, ses catégories, ses statuts (`C`) et ses ventilations
+//! (`S`, `E`, `$`) sont alors repris.
 
-use releveo_core::bank::{BankLine, BankStatement};
-use releveo_core::model::{AccountKind, Payment, StatementSource};
+use releveo_core::Money;
+use releveo_core::bank::{BankLine, BankStatement, LineExtra, LineSplit, SoftwareExport};
+use releveo_core::model::{AccountKind, Payment, StatementSource, Status};
 
 use crate::text::{decode, detect_date_order, parse_date, parse_money};
 
@@ -68,6 +76,39 @@ struct RawLine {
     memo: Option<String>,
     number: Option<String>,
     category: Option<String>,
+    status: Option<Status>,
+    /// Ventilation : (catégorie, mémo, montant), tels qu'écrits.
+    splits: Vec<(String, Option<String>, String)>,
+}
+
+/// `X` ou `R` : rapprochée ; `*` ou `C` : pointée.
+fn status_of(value: Option<&str>) -> Option<Status> {
+    match value?.trim().to_ascii_uppercase().as_str() {
+        "X" | "R" => Some(Status::Reconciled),
+        "*" | "C" => Some(Status::Cleared),
+        _ => None,
+    }
+}
+
+/// Le compte d'un virement `[Compte]`.
+fn transfer_of(value: Option<&str>) -> Option<String> {
+    let name = value?.trim().strip_prefix('[')?.split(']').next()?.trim();
+    (!name.is_empty()).then(|| name.to_owned())
+}
+
+/// Les lignes `S` (catégorie), `E` (mémo) et `$` (montant) d'une ventilation.
+fn splits_of(fields: &[(char, String)]) -> Vec<(String, Option<String>, String)> {
+    let mut out: Vec<(String, Option<String>, String)> = Vec::new();
+    for (code, value) in fields {
+        let value = value.trim().to_owned();
+        match (code, out.last_mut()) {
+            ('S', _) => out.push((value, None, String::new())),
+            ('E', Some(last)) => last.1 = Some(value).filter(|v| !v.is_empty()),
+            ('$', Some(last)) => last.2 = value,
+            _ => {}
+        }
+    }
+    out
 }
 
 /// Opérations d'un compte du fichier.
@@ -127,7 +168,39 @@ fn category_of(value: Option<&str>) -> Option<String> {
         return None;
     }
     let v = v.split('/').next().unwrap_or_default().trim();
-    (!v.is_empty()).then(|| v.to_owned())
+    // Deux niveaux dans Releveo : les suivants restent dans le nom.
+    let path = match v.split_once(':') {
+        Some((top, child)) if !child.trim().is_empty() => {
+            format!("{}:{}", top.trim(), child.trim().replace(':', " - "))
+        }
+        Some((top, _)) => top.trim().to_owned(),
+        None => v.to_owned(),
+    };
+    (!path.is_empty()).then_some(path)
+}
+
+/// La ventilation d'une opération, ou rien si ses montants sont illisibles ou
+/// ne retombent pas sur le total : l'opération entière reste juste.
+fn splits_of_line(l: &RawLine, total: Money) -> Vec<LineSplit> {
+    let splits: Option<Vec<LineSplit>> = l
+        .splits
+        .iter()
+        .map(|(category, memo, amount)| {
+            // Une part virée vers un autre compte : gardée en note.
+            let transfer = transfer_of(Some(category)).map(|t| format!("Virement : {t}"));
+            Some(LineSplit {
+                category: category_of(Some(category)),
+                amount: parse_money(amount, None)?,
+                memo: match (memo.clone(), transfer) {
+                    (Some(m), Some(t)) => Some(format!("{m} · {t}")),
+                    (m, t) => m.or(t),
+                },
+            })
+        })
+        .collect();
+    splits
+        .filter(|s| s.iter().map(|s| s.amount.cents()).sum::<i64>() == total.cents())
+        .unwrap_or_default()
 }
 
 /// Lit un fichier QIF : un relevé par compte qu'il contient.
@@ -190,6 +263,8 @@ pub fn parse_qif(bytes: &[u8]) -> Result<Vec<BankStatement>, QifError> {
                     memo: get('M'),
                     number: get('N'),
                     category: get('L'),
+                    status: status_of(get('C').as_deref()),
+                    splits: splits_of(fields),
                 });
             }
             Section::Start | Section::Ignored => {}
@@ -255,16 +330,34 @@ pub fn parse_qif(bytes: &[u8]) -> Result<Vec<BankStatement>, QifError> {
             .iter()
             .flat_map(|s| s.lines.iter().map(|l| l.date.as_str())),
     );
+    // Une banque ne donne ni catégorie ni virement : c'est l'export d'un
+    // logiciel de comptes.
+    let software = statements
+        .iter()
+        .flat_map(|s| &s.lines)
+        .any(|l| l.category.is_some() || !l.splits.is_empty());
     let mut out = Vec::new();
-    for raw in statements {
+    for mut raw in statements {
         let mut lines = Vec::with_capacity(raw.lines.len());
+        let mut opening = None;
         for (i, l) in raw.lines.iter().enumerate() {
+            let bad = |what: &str| QifError::Invalid(format!("opération n° {} : {what}", l.record));
             if is_opening_balance(l, raw.name.as_deref(), i == 0) {
+                opening = parse_money(&l.amount, None);
+                if raw.name.is_none() {
+                    raw.name = transfer_of(l.category.as_deref());
+                }
                 continue;
             }
-            let bad = |what: &str| QifError::Invalid(format!("opération n° {} : {what}", l.record));
             let date = parse_date(&l.date, order).ok_or_else(|| bad("date illisible"))?;
             let amount = parse_money(&l.amount, None).ok_or_else(|| bad("montant illisible"))?;
+            let splits = splits_of_line(l, amount);
+            // Une seule ligne de ventilation : c'est la catégorie.
+            let category = match &splits[..] {
+                [only] => only.category.clone(),
+                [] => category_of(l.category.as_deref()),
+                _ => None,
+            };
             let label = l
                 .payee
                 .clone()
@@ -281,7 +374,12 @@ pub fn parse_qif(bytes: &[u8]) -> Result<Vec<BankStatement>, QifError> {
                     .clone()
                     .filter(|n| n.bytes().all(|b| b.is_ascii_digit())),
                 payment: payment_of(l.number.as_deref()),
-                category: category_of(l.category.as_deref()),
+                category,
+                extra: LineExtra {
+                    status: l.status.filter(|_| software),
+                    transfer: transfer_of(l.category.as_deref()).filter(|_| splits.is_empty()),
+                    splits: if splits.len() > 1 { splits } else { Vec::new() },
+                },
             });
         }
         if lines.is_empty() {
@@ -305,6 +403,7 @@ pub fn parse_qif(bytes: &[u8]) -> Result<Vec<BankStatement>, QifError> {
             start: None,
             end: None,
             closing: None,
+            software: software.then_some(SoftwareExport { opening }),
             lines,
         };
         st.fill_missing_refs();

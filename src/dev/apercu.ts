@@ -5,7 +5,8 @@
  *
  * Actif uniquement en développement, hors de l'app Tauri, et seulement si
  * l'URL contient `?apercu` (`?apercu=vide` pour l'écran d'import). Le relevé
- * bancaire proposé à l'import est l'OFX, ou `&releve=csv` / `&releve=qif`.
+ * bancaire proposé à l'import est l'OFX, ou `&releve=csv` /
+ * `&releve=qif` / `&releve=money` (un compte de Microsoft Money).
  *
  * `?apercu=vitrine` : le portefeuille inventé des captures du README
  * (`vitrine.json`, quinze mois sur trois comptes), au lieu de celui des tests.
@@ -24,9 +25,12 @@ export function installApercu() {
   const data: typeof apercuData = vitrine ? JSON.parse(vitrineJson) : apercuData;
   const today = (data as { today?: string }).today ?? "2026-11-30";
   const bankFile =
-    ({ csv: "banque-a.csv", qif: "money.qif" } as Record<string, keyof typeof data.bankImport>)[
-      params.get("releve") ?? ""
-    ] ?? "exemple.ofx";
+    (
+      { csv: "banque-a.csv", qif: "money.qif", money: "money-livret.qif" } as Record<
+        string,
+        keyof typeof data.bankImport
+      >
+    )[params.get("releve") ?? ""] ?? "exemple.ofx";
   let empty = mode === "vide";
 
   // Référentiels modifiables le temps de la session, pour essayer les écrans.
@@ -36,7 +40,7 @@ export function installApercu() {
     defaultPayment: string | null;
   };
   type Tag = (typeof data.tagsAdmin)[number];
-  let cats: Cat[] = structuredClone(data.categoriesAdmin);
+  let cats: Cat[] = empty ? [] : structuredClone(data.categoriesAdmin);
   let payees: Payee[] = structuredClone(data.payees);
   let tags: Tag[] = structuredClone(data.tagsAdmin);
   let nextId = 1000;
@@ -341,6 +345,7 @@ export function installApercu() {
     "plugin:dialog|open": (a) => {
       const options = JSON.stringify(a ?? {});
       if (options.includes('"directory":true')) return "D:\\OneDrive\\Releveo";
+      if (options.includes("Microsoft Money")) return "money-livret.qif";
       return options.includes("ofx") ? bankFile : "exemple.xhb";
     },
     // Une version plus récente, pour voir le bandeau.
@@ -388,7 +393,15 @@ export function installApercu() {
           (l) => l.action === "matched" && !plan.forceNew.includes(l.index),
         ).length;
         const created = lines.filter((l) => l.action !== "duplicate").length - linked;
-        return { accountId: 1, created, linked, duplicates: 0, skipped: 0, months: ["2026-11"] };
+        return {
+          accountId: 1,
+          created,
+          toCheck: created,
+          linked,
+          duplicates: 0,
+          skipped: 0,
+          months: ["2026-11"],
+        };
       });
     },
     import_homebank: () => data.importReport,
@@ -916,6 +929,10 @@ export function installApercu() {
     },
     restore_backup: () => "avant-restauration_(aperçu).db",
     open_backups_folder: () => null,
+    add_default_categories: () => {
+      cats = structuredClone(data.categoriesAdmin);
+      return { added: cats.length, existing: 0, skipped: [] };
+    },
     create_category: (a) => {
       const parent = cats.find((c) => c.id === a?.parentId);
       cats.push({

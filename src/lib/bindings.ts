@@ -191,8 +191,14 @@ export const commands = {
 	insertDueSchedules: (options?: InvokeOptions) => __TAURI_INVOKE<InsertedSchedules>("insert_due_schedules", undefined, options),
 	/**  Les comptes, avec tout ce qui se modifie. */
 	accountsAdmin: (options?: InvokeOptions) => __TAURI_INVOKE<AccountAdmin_Serialize[]>("accounts_admin", undefined, options),
-	/**  Crée un compte. Renvoie son identifiant. */
-	createAccount: (input: AccountInput_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<number>("create_account", { input }, options),
+	/**
+	 *  Crée un compte. Renvoie son identifiant. `default_categories` : si le
+	 *  portefeuille n'a encore aucune catégorie, y mettre celles de départ (pas
+	 *  quand le compte est créé pour un import qui apporte les siennes).
+	 */
+	createAccount: (input: AccountInput_Deserialize, defaultCategories: boolean, options?: InvokeOptions) => __TAURI_INVOKE<number>("create_account", { input, defaultCategories }, options),
+	/**  Ajoute les catégories de départ (portefeuille commencé sans import). */
+	addDefaultCategories: (options?: InvokeOptions) => __TAURI_INVOKE<ListImport>("add_default_categories", undefined, options),
 	updateAccount: (accountId: number, input: AccountInput_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<null>("update_account", { accountId, input }, options),
 	/**  Clôture (ou rouvre) un compte : son historique est conservé. */
 	setAccountClosed: (accountId: number, closed: boolean, options?: InvokeOptions) => __TAURI_INVOKE<null>("set_account_closed", { accountId, closed }, options),
@@ -1092,6 +1098,8 @@ export type ImportLine_Deserialize = {
 	guess?: GuessSource | null,
 	/**  Échéance attendue que cette nouvelle ligne remplace. */
 	expected?: ExpectedSchedule | null,
+	/**  Nombre de lignes de ventilation (0 : pas ventilée). */
+	splitCount: number,
 };
 
 /**  Une ligne du relevé dans l'aperçu. */
@@ -1114,12 +1122,16 @@ export type ImportLine_Serialize = {
 	guess: GuessSource | null,
 	/**  Échéance attendue que cette nouvelle ligne remplace. */
 	expected: ExpectedSchedule | null,
+	/**  Nombre de lignes de ventilation (0 : pas ventilée). */
+	splitCount: number,
 };
 
 /**  Résultat d'un import. */
 export type ImportOutcome = {
 	accountId: number,
 	created: number,
+	/**  Parmi elles, celles qui restent à pointer. */
+	toCheck: number,
 	linked: number,
 	duplicates: number,
 	skipped: number,
@@ -1728,6 +1740,11 @@ export type StatementPlanInput = {
 	remember: boolean,
 	skip: number[],
 	forceNew: number[],
+	/**
+	 *  Créer les tiers et les catégories du fichier qui manquent (export de
+	 *  Money ou de Quicken).
+	 */
+	createMissing: boolean,
 };
 
 /**  Aperçu d'un relevé. */
@@ -1745,6 +1762,16 @@ export type StatementPreview_Deserialize = {
 	end?: string | null,
 	closingBalance?: number | null,
 	closingOn?: string | null,
+	/**
+	 *  Export d'un logiciel de comptes (Money, Quicken) : ses tiers et ses
+	 *  catégories peuvent être repris.
+	 */
+	software: boolean,
+	/**  Solde du compte avant sa première opération, si le fichier le donne. */
+	openingBalance?: number | null,
+	/**  Catégories et tiers du fichier que Releveo n'a pas encore. */
+	newCategories: string[],
+	newPayees: string[],
 	/**  Compte Releveo choisi ou reconnu ; `None` : à choisir. */
 	accountId?: number | null,
 	/**  Le compte a été reconnu (déjà associé à ce compte bancaire). */
@@ -1767,6 +1794,16 @@ export type StatementPreview_Serialize = {
 	end: string | null,
 	closingBalance: number | null,
 	closingOn: string | null,
+	/**
+	 *  Export d'un logiciel de comptes (Money, Quicken) : ses tiers et ses
+	 *  catégories peuvent être repris.
+	 */
+	software: boolean,
+	/**  Solde du compte avant sa première opération, si le fichier le donne. */
+	openingBalance: number | null,
+	/**  Catégories et tiers du fichier que Releveo n'a pas encore. */
+	newCategories: string[],
+	newPayees: string[],
 	/**  Compte Releveo choisi ou reconnu ; `None` : à choisir. */
 	accountId: number | null,
 	/**  Le compte a été reconnu (déjà associé à ce compte bancaire). */

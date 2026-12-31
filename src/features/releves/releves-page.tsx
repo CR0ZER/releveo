@@ -29,7 +29,7 @@ import { RuleDialog } from "@/features/regles/rule-dialog";
 import { BulkEditDialog } from "@/features/releves/bulk-edit-dialog";
 import { SearchDialog } from "@/features/releves/search-dialog";
 import { useSearchRequests } from "@/features/releves/search-request";
-import { useOpenRequests } from "@/features/releves/open-request";
+import { requestOpen, useOpenRequests } from "@/features/releves/open-request";
 import { CategoryBreakdown } from "@/features/releves/category-breakdown";
 import {
   type LedgerFilter,
@@ -888,13 +888,19 @@ function MonthsView() {
             reset();
             const created = outcomes.reduce((n, o) => n + o.created, 0);
             const linked = outcomes.reduce((n, o) => n + o.linked, 0);
+            const toCheck = outcomes.reduce((n, o) => n + o.toCheck, 0);
             setNotice(
               [
                 `${created} opération${created > 1 ? "s" : ""} importée${created > 1 ? "s" : ""}`,
                 linked > 0 && `${linked} reliée${linked > 1 ? "s" : ""} à tes saisies`,
               ]
                 .filter(Boolean)
-                .join(", ") + (created > 0 ? ". Les nouvelles sont à pointer." : "."),
+                .join(", ") +
+                (toCheck === 0
+                  ? "."
+                  : toCheck === created
+                    ? ". Les nouvelles sont à pointer."
+                    : `. ${toCheck} à pointer.`),
             );
           }}
         />
@@ -1050,11 +1056,28 @@ function MonthsView() {
 export function RelevesPage() {
   const stats = useWalletStats();
   const [report, setReport] = useState<ImportReport | null>(null);
+  // Tenue ici et non dans l'écran de départ : la fenêtre d'import crée le
+  // premier compte, ce qui fait disparaître cet écran.
+  const [moneyPath, setMoneyPath] = useState<string | null>(null);
 
   if (report) return <ImportReportView report={report} onContinue={() => setReport(null)} />;
   if (stats.isPending) return null;
-  if (stats.error || !stats.data || stats.data.accounts === 0) {
-    return <HomebankImport onImported={setReport} />;
-  }
-  return <MonthsView />;
+  const start = stats.error || !stats.data || stats.data.accounts === 0;
+  return (
+    <>
+      {start ? <HomebankImport onImported={setReport} onMoney={setMoneyPath} /> : <MonthsView />}
+      {moneyPath && (
+        <BankImportDialog
+          path={moneyPath}
+          onClose={() => setMoneyPath(null)}
+          onImported={(outcomes) => {
+            setMoneyPath(null);
+            const last = outcomes.at(-1);
+            const month = last?.months.at(-1);
+            if (last && month) requestOpen({ month, accountId: last.accountId });
+          }}
+        />
+      )}
+    </>
+  );
 }

@@ -1216,6 +1216,7 @@ fn bank_line(day: u32, cents: i64, label: &str, bank_ref: &str) -> releveo_core:
         number: None,
         payment: Payment::DebitCard,
         category: None,
+        extra: Default::default(),
     }
 }
 
@@ -1230,6 +1231,7 @@ fn bank_statement(lines: Vec<releveo_core::bank::BankLine>) -> releveo_core::ban
         start: Some(d(11, 1)),
         end: Some(d(11, 30)),
         closing: Some((Money::from_cents(123_456), d(11, 30))),
+        software: None,
         lines,
     }
 }
@@ -1409,6 +1411,7 @@ fn choix_de_l_utilisateur_et_historique() {
         remember: false,
         skip: vec![2],
         force_new: vec![1],
+        create_missing: false,
     };
     let out = f.db.write(|w| w.import_bank_statement(&st, &plan)).unwrap();
     assert_eq!((out.created, out.linked, out.skipped), (3, 1, 1));

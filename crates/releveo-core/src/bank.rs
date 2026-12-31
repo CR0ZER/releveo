@@ -7,7 +7,7 @@
 use chrono::NaiveDate;
 
 use crate::Money;
-use crate::model::{AccountKind, Payment, StatementSource};
+use crate::model::{AccountKind, Payment, StatementSource, Status};
 
 /// Un relevé : les opérations d'un compte bancaire sur une période.
 #[derive(Debug, Clone, PartialEq)]
@@ -30,7 +30,17 @@ pub struct BankStatement {
     pub end: Option<NaiveDate>,
     /// Solde indiqué par la banque, et sa date.
     pub closing: Option<(Money, NaiveDate)>,
+    /// Le fichier vient d'un logiciel de comptes (Money, Quicken) et non d'une
+    /// banque : ses tiers et ses catégories sont ceux de l'utilisateur.
+    pub software: Option<SoftwareExport>,
     pub lines: Vec<BankLine>,
+}
+
+/// Ce que donne en plus l'export d'un logiciel de comptes.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct SoftwareExport {
+    /// Solde du compte avant sa première opération.
+    pub opening: Option<Money>,
 }
 
 /// Une ligne du relevé.
@@ -50,6 +60,27 @@ pub struct BankLine {
     /// Catégorie donnée par le fichier (« Alimentation:Courses »), si le
     /// logiciel qui l'a produit en a une.
     pub category: Option<String>,
+    /// Ce que seul un logiciel de comptes connaît.
+    pub extra: LineExtra,
+}
+
+/// Détails d'une ligne exportée par un logiciel de comptes (Money, Quicken).
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct LineExtra {
+    /// Pointée ou rapprochée dans ce logiciel.
+    pub status: Option<Status>,
+    /// Virement avec ce compte (son nom dans ce logiciel).
+    pub transfer: Option<String>,
+    /// Ventilation : la somme des lignes vaut le montant de l'opération.
+    pub splits: Vec<LineSplit>,
+}
+
+/// Une ligne de ventilation.
+#[derive(Debug, Clone, PartialEq)]
+pub struct LineSplit {
+    pub category: Option<String>,
+    pub amount: Money,
+    pub memo: Option<String>,
 }
 
 impl BankLine {
@@ -158,6 +189,7 @@ mod tests {
             number: None,
             payment: Payment::DebitCard,
             category: None,
+            extra: LineExtra::default(),
         };
         assert_eq!(line.full_label(), "CB SHOP");
         line.memo = Some("PARIS".into());
@@ -181,6 +213,7 @@ mod tests {
             number: None,
             payment: Payment::None,
             category: None,
+            extra: LineExtra::default(),
         };
         let mut st = BankStatement {
             account_ref: String::new(),
@@ -192,6 +225,7 @@ mod tests {
             start: None,
             end: None,
             closing: None,
+            software: None,
             lines: vec![
                 line(3, "Boulangerie 12", None),
                 line(3, "BOULANGERIE 15", None),

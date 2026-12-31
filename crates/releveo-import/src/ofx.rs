@@ -14,7 +14,7 @@
 
 use chrono::NaiveDate;
 use releveo_core::Money;
-use releveo_core::bank::{BankLine, BankStatement};
+use releveo_core::bank::{BankLine, BankStatement, LineExtra};
 use releveo_core::model::{AccountKind, Payment, StatementSource};
 
 use crate::text::decode;
@@ -291,6 +291,7 @@ fn statement(st: &Node, credit_card: bool) -> Result<BankStatement, OfxError> {
             number: t.text("CHECKNUM").map(str::to_owned),
             payment: payment(t.text("TRNTYPE")),
             category: None,
+            extra: LineExtra::default(),
         });
     }
     // Les banques listent souvent du plus récent au plus ancien.
@@ -313,6 +314,7 @@ fn statement(st: &Node, credit_card: bool) -> Result<BankStatement, OfxError> {
         start: list.and_then(|l| l.text("DTSTART")).and_then(parse_date),
         end: list.and_then(|l| l.text("DTEND")).and_then(parse_date),
         closing,
+        software: None,
         lines,
     })
 }
