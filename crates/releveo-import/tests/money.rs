@@ -226,13 +226,16 @@ fn categories_de_depart() {
     let r = db.write(|w| add_default_categories(w, &[])).unwrap();
     assert!(r.skipped.is_empty(), "{:?}", r.skipped);
     let cats = db.category_options().unwrap();
-    assert_eq!(cats.len(), r.added as usize);
+    assert_eq!(cats.len(), 138);
     let kind = |name: &str| {
         let c = cats.iter().find(|c| c.full_name == name);
         c.map(|c| c.kind.clone())
     };
-    assert_eq!(kind("Alimentation:Courses").as_deref(), Some("expense"));
-    assert_eq!(kind("Revenus:Salaire").as_deref(), Some("income"));
+    assert_eq!(kind("Alimentation:Épicerie").as_deref(), Some("expense"));
+    assert_eq!(
+        kind("Traitements et salaires:Salaire net").as_deref(),
+        Some("income")
+    );
     // Une deuxième fois : rien en double.
     let r = db.write(|w| add_default_categories(w, &cats)).unwrap();
     assert_eq!(r.added, 0);

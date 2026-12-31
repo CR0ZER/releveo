@@ -231,7 +231,7 @@ Puis le **README complet** pour la sortie de la v1.0 : captures d'écran (portef
 ### Retours d'usage, après la v1.0
 
 - **Reprise de Microsoft Money** (décembre 2026, d'après un vrai export QIF) : un fichier par compte, importés l'un après l'autre. Nom du compte et solde initial lus dans le fichier, compte créé depuis la fenêtre d'import, tiers, catégories, virements, ventilations et statuts repris ; un deuxième import n'ajoute rien. Bouton « Choisir un export Money » à l'écran de départ.
-- **Catégories de départ** pour qui commence sans import : ajoutées avec le premier compte, ou à la demande dans Réglages → Catégories quand la liste est vide.
+- **Catégories de départ** (la liste française de HomeBank) pour qui commence sans import : ajoutées avec le premier compte, ou à la demande dans Réglages → Catégories quand la liste est vide.
 
 ## Étape 7 — v2.0, l'IA légère
 
